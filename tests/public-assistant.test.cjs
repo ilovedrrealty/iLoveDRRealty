@@ -282,3 +282,77 @@ test('actual rollout defaults to existing Tidio and selecting first-party mode r
     assert.equal(u.find(n => n.type === 'div' && Object.hasOwn(n.props, 'data-assistant-enabled')).props['data-assistant-enabled'], String(Boolean(enabled)))
   }
 })
+
+test('a retired confirmation settling after an explicit retry cannot unlock or replace the current attempt', async () => {
+  for (const completion of ['reject', 'resolve']) {
+    const old = deferred(), retry = deferred(); let attempts = 0
+    const e = command({ confirm: () => ++attempts === 1 ? old.promise : retry.promise })
+    await e.controller.prepare('en', draft())
+    const first = e.controller.confirm(true); await until(() => attempts === 1)
+    e.controller.retire(); assert.equal(e.controller.getSnapshot().stage, 'uncertain')
+    const second = e.controller.confirm(true); await until(() => attempts === 2)
+    if (completion === 'reject') old.reject(new e.api.AssistantError('assistant_session_required'))
+    else old.resolve(receipt())
+    await first
+    assert.equal(e.controller.getSnapshot().stage, 'confirming')
+    assert.equal(e.controller.getSnapshot().issue, null)
+    assert.equal(e.controller.getSnapshot().receipt, null)
+    assert.equal(e.store.getItem(e.key), 'pending')
+    await e.controller.confirm(true); assert.equal(attempts, 2)
+    const submits = e.calls.filter(x => x.kind === 'confirm')
+    assert.equal(submits[0].signal.aborted, true); assert.equal(submits[1].signal.aborted, false)
+    assert.equal(submits[0].body, submits[1].body); assert.deepEqual(submits[0].session, submits[1].session)
+    await e.controller.session(); assert.equal(e.calls.filter(x => x.kind === 'session').length, 1)
+    retry.resolve({ ...receipt(), replayed: true }); await second
+    assert.equal(e.controller.getSnapshot().stage, 'recorded')
+    assert.equal(e.controller.getSnapshot().receipt.replayed, true)
+    assert.equal(e.store.getItem(e.key), null)
+  }
+})
+
+test('overlapping session consumers share one issuance and aborting one waiter does not cancel the others', async () => {
+  const e = command(), held = deferred(), first = new AbortController(), second = new AbortController()
+  let issued = 0, sharedSignal = 'not called'
+  e.wire.session = signal => { issued++; sharedSignal = signal; return held.promise }
+  const retired = new AbortController(); retired.abort()
+  await assert.rejects(e.controller.session(retired.signal), error => error.code === 'network')
+  assert.equal(issued, 0)
+  const a = e.controller.session(first.signal), b = e.controller.session(second.signal)
+  const aRejected = assert.rejects(a, error => error.code === 'network')
+  assert.equal(issued, 1); assert.equal(sharedSignal, undefined)
+  first.abort(); await aRejected
+  const c = e.controller.session()
+  assert.equal(issued, 1); assert.equal(second.signal.aborted, false)
+  const expected = session(); held.resolve(expected)
+  assert.equal(await b, expected); assert.equal(await c, expected)
+  assert.equal(await e.controller.session(), expected); assert.equal(issued, 1)
+})
+
+test('all retired session waiters leave issuance bounded and failure does not automatically issue a replacement', async () => {
+  const e = command(), held = deferred(), next = deferred(), a = new AbortController(), b = new AbortController()
+  let issued = 0
+  e.wire.session = signal => { assert.equal(signal, undefined); return ++issued === 1 ? held.promise : next.promise }
+  const first = e.controller.session(a.signal), second = e.controller.session(b.signal)
+  const rejected = [assert.rejects(first, error => error.code === 'network'), assert.rejects(second, error => error.code === 'network')]
+  a.abort(); b.abort(); await Promise.all(rejected)
+  assert.equal(issued, 1)
+  held.reject(new e.api.AssistantError('assistant_unavailable'))
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  assert.equal(issued, 1)
+  const explicit = e.controller.session(); assert.equal(issued, 2)
+  const expected = session(); next.resolve(expected)
+  assert.equal(await explicit, expected); assert.equal(issued, 2)
+})
+
+test('an unresolved attempted command refuses session replacement after expiry without changing its marker or body', async () => {
+  const e = command({ confirm: async () => { throw new Error('owned unknown commit') } })
+  await e.controller.prepare('en', draft()); await e.controller.confirm(true)
+  const original = e.calls.find(x => x.kind === 'confirm').body
+  e.clock((NOW + 3601) * 1000)
+  await assert.rejects(e.controller.session(), error => error.code === 'manual_recovery')
+  assert.equal(e.calls.filter(x => x.kind === 'session').length, 1)
+  assert.equal(e.calls.filter(x => x.kind === 'confirm').length, 1)
+  assert.equal(e.calls.find(x => x.kind === 'confirm').body, original)
+  assert.equal(e.store.getItem(e.key), 'pending')
+  assert.equal(e.controller.getSnapshot().stage, 'uncertain')
+})

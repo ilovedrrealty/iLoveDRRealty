@@ -12,6 +12,7 @@ export class PublicAssistantContact {
   private value: AssistantContactState = initial()
   private readonly listeners = new Set<() => void>()
   private sessionValue: AssistantSession | null = null
+  private sessionPending: Promise<AssistantSession> | null = null
   private preparedSession: AssistantSession | null = null
   private approved: { prepared: PreparedReview; session: AssistantSession; body: string } | null = null
   private prepareAbort: AbortController | null = null
@@ -39,13 +40,30 @@ export class PublicAssistantContact {
 
   async session(signal?: AbortSignal): Promise<AssistantSession> {
     this.restorePending()
+    if (signal?.aborted) throw new AssistantError('network')
     if (this.sessionValue && this.sessionValue.session_expires_at * 1000 > this.now()) return this.sessionValue
     // Issuing a replacement session could invalidate an unresolved signed command.
     if (this.value.attempted) throw new AssistantError('manual_recovery')
-    const session = await this.api.session(signal)
-    if (signal?.aborted) throw new AssistantError('network')
-    this.sessionValue = session
-    return session
+    if (!this.sessionPending) {
+      // The API owns its existing 15-second bound. Retiring one consumer must
+      // not cancel shared cookie issuance or start a competing session request.
+      const pending = this.api.session().then(session => { this.sessionValue = session; return session })
+      this.sessionPending = pending
+      const clear = () => { if (this.sessionPending === pending) this.sessionPending = null }
+      void pending.then(clear, clear)
+    }
+    const pending = this.sessionPending
+    if (!signal) return pending
+    return new Promise<AssistantSession>((resolve, reject) => {
+      const abort = () => { signal.removeEventListener('abort', abort); reject(new AssistantError('network')) }
+      signal.addEventListener('abort', abort, { once: true })
+      pending.then(session => {
+        signal.removeEventListener('abort', abort)
+        if (signal.aborted) reject(new AssistantError('network'))
+        else resolve(session)
+      }, error => { signal.removeEventListener('abort', abort); reject(error) })
+      if (signal.aborted) abort()
+    })
   }
 
   sessionLost = () => {
@@ -111,13 +129,13 @@ export class PublicAssistantContact {
     this.set({ stage: 'confirming', prepared, receipt: null, issue: null, attempted: true })
     try {
       const receipt = await this.api.confirm(approved.session, approved.body, controller.signal)
-      if (controller.signal.aborted || this.approved !== approved) return
+      if (controller.signal.aborted || this.confirmAbort !== controller || this.approved !== approved) return
       // Only a validated recorded receipt resolves the marker, never an error/expiry.
       try { this.storage().removeItem(ASSISTANT_PENDING_KEY) } catch { /* Durable receipt remains truthful; reload stays conservative. */ }
       this.approved = null; this.preparedSession = null
       this.set({ ...initial(), stage: 'recorded', receipt })
     } catch (error) {
-      if (this.approved !== approved) return
+      if (controller.signal.aborted || this.confirmAbort !== controller || this.approved !== approved) return
       const issue = this.issue(error)
       if (issue === 'assistant_session_required') this.sessionValue = null
       const stage = issue === 'review_expired' ? 'expired' : ['network', 'protocol', 'submission_unknown', 'assistant_busy'].includes(issue) ? 'uncertain' : 'recovery'
