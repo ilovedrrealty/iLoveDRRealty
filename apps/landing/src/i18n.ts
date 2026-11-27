@@ -41,6 +41,8 @@ import enProfessionals from './locales/en/professionals.json'
 import esProfessionals from './locales/es/professionals.json'
 import enTracking from './locales/en/tracking.json'
 import esTracking from './locales/es/tracking.json'
+import enPublicAssistant from './locales/en/public_assistant.json'
+import esPublicAssistant from './locales/es/public_assistant.json'
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -65,6 +67,7 @@ i18n.use(initReactI18next).init({
       get_started: enGetStarted,
       professionals: enProfessionals,
       tracking: enTracking,
+      public_assistant: enPublicAssistant,
     },
     es: {
       common: esCommon,
@@ -87,11 +90,12 @@ i18n.use(initReactI18next).init({
       get_started: esGetStarted,
       professionals: esProfessionals,
       tracking: esTracking,
+      public_assistant: esPublicAssistant,
     },
   },
   lng: 'en',
   fallbackLng: 'en',
-  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals'],
+  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals', 'public_assistant'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })
