@@ -63,7 +63,7 @@ function dialog(fetcher) {
   const find = predicate => { const values = nodes().filter(predicate); assert.equal(values.length, 1); return values[0] }
   const button = label => find(node => node.type === 'button' && node.props.children === label)
   const permit = async () => { const inputs = nodes().filter(node => node.type === 'input' && node.props.type === 'checkbox'); inputs.at(-1).props.onChange({ target: { checked: true } }); await flush() }
-  return { render, flush, find, button, permit, copied, windows, native, locations, get html() { return html }, unmount() { for (const slot of slots) slot.cleanup?.() }, closed: () => closed }
+  return { render, flush, find, button, permit, copied, windows, native, locations, checkboxes: () => nodes().filter(node => node.type === 'input' && node.props.type === 'checkbox'), get html() { return html }, unmount() { for (const slot of slots) slot.cleanup?.() }, closed: () => closed }
 }
 test('scoped dialog displays no cached private fields and remains unavailable after current access refusal', async () => {
   const held = deferred(), u = dialog(() => held.promise)
@@ -94,7 +94,29 @@ test('concurrent copy clicks share no duplicate action and closed stale refresh 
 test('WhatsApp reserves a blank composer but closes it on revoked access without putting contact in its URL', async () => {
   let reads = 0; const u = dialog(async () => { if (++reads === 1) return contact; throw new Error('Revoked') })
   await u.flush(); await u.permit()
-  const link = u.find(node => node.type === 'a' && node.props.children === 'compose_whatsapp')
-  let prevented = false; link.props.onClick({ preventDefault() { prevented = true } }); await u.flush()
-  assert.equal(prevented, true); assert.equal(u.windows.length, 1); assert.equal(u.windows[0].closed, true); assert.equal(u.windows[0].url, undefined)
+  const compose = u.button('compose_whatsapp')
+  assert.equal(compose.props.href, undefined); compose.props.onClick(); await u.flush()
+  assert.equal(u.windows.length, 1); assert.equal(u.windows[0].closed, true); assert.equal(u.windows[0].url, undefined)
+})
+
+test('withdrawing a selected field or permission during fresh verification retires every pending external action', async () => {
+  for (const action of ['copy', 'native_share', 'compose_email', 'compose_whatsapp']) for (const withdrawal of ['field', 'permission']) {
+    let reads = 0; const held = deferred(), u = dialog(() => ++reads === 1 ? Promise.resolve(contact) : held.promise)
+    await u.flush()
+    u.checkboxes()[1].props.onChange({ target: { checked: true } }); await u.flush(); await u.permit()
+    u.button(action).props.onClick(); await u.flush(); assert.equal(reads, 2)
+    const inputs = u.checkboxes()
+    ;(withdrawal === 'field' ? inputs[1] : inputs.at(-1)).props.onChange({ target: { checked: false } })
+    held.resolve(contact); await u.flush()
+    assert.equal(u.copied.length + u.native.length + u.locations.length, 0)
+    assert.ok(u.windows.every(popup => popup.closed && popup.url === undefined))
+  }
+})
+
+test('scoped composers expose buttons without private payload hrefs or alternate anchor actions', async () => {
+  const u = dialog(async () => contact); await u.flush(); await u.permit()
+  for (const kind of ['compose_email', 'compose_whatsapp']) {
+    const control = u.button(kind); assert.equal(control.props.href, undefined); assert.equal(control.props.onAuxClick, undefined)
+  }
+  assert.equal(u.html.includes('href="mailto:'), false); assert.equal(u.html.includes('href="https://wa.me/'), false)
 })

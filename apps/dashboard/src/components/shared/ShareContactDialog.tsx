@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Share2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -19,12 +19,20 @@ function ShareContactDialog({ contact, source, onClose }: { contact: ShareContac
   const [loadIssue, setLoadIssue] = useState('')
   const [reload, setReload] = useState(0)
   const active = useRef(true), request = useRef<AbortController | null>(null), busy = useRef(false)
+  const actionGeneration = useRef(0), pendingPopup = useRef<Window | null>(null)
+  const authorization = useRef<{ fields: string; contact: string; permission: boolean } | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId(), noteId = useId(), previewId = useId()
   const close = useRef(onClose); close.current = onClose
   const safe = shareableContact(current ?? { name: '' })
   const preview = contactPreview(safe, selected, { name: t('name'), email: t('email'), phone: t('phone') })
   const links = current && permission && !sharing ? contactComposeLinks(preview, t('subject')) : null
+  authorization.current = { fields: JSON.stringify(selected), contact: JSON.stringify(safe), permission }
+  function retireAction() {
+    actionGeneration.current += 1; authorization.current = null
+    request.current?.abort(); pendingPopup.current?.close(); pendingPopup.current = null
+    busy.current = false; setSharing(false)
+  }
   useEffect(() => {
     active.current = true
     if (source) {
@@ -34,7 +42,7 @@ function ShareContactDialog({ contact, source, onClose }: { contact: ShareContac
         if (!controller.signal.aborted && active.current) setCurrent(value)
       }).catch(() => { if (!controller.signal.aborted && active.current) setLoadIssue('review_unavailable') })
     }
-    return () => { active.current = false; request.current?.abort() }
+    return () => { active.current = false; actionGeneration.current += 1; request.current?.abort(); pendingPopup.current?.close(); pendingPopup.current = null }
   }, [source?.kind, source?.id, reload])
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -55,57 +63,71 @@ function ShareContactDialog({ contact, source, onClose }: { contact: ShareContac
     document.addEventListener('keydown', keydown, true)
     return () => { document.removeEventListener('keydown', keydown, true); document.body.style.overflow = overflow; previous?.focus() }
   }, [])
-  const change = (key: keyof typeof selected, checked: boolean) => { setSelected(current => ({ ...current, [key]: checked })); setCopyResult('') }
-  async function verifyCurrent() {
+  const change = (key: keyof typeof selected, checked: boolean) => { retireAction(); setSelected(current => ({ ...current, [key]: checked })); setCopyResult('') }
+  function beginAction() {
+    if (!links || busy.current || !authorization.current?.permission) return null
+    const controller = new AbortController(), generation = ++actionGeneration.current
+    const snapshot = { ...authorization.current }
+    request.current?.abort(); request.current = controller; busy.current = true; setSharing(true)
+    return { controller, generation, snapshot }
+  }
+  type Attempt = NonNullable<ReturnType<typeof beginAction>>
+  function currentAction(attempt: Attempt) {
+    return active.current && actionGeneration.current === attempt.generation && request.current === attempt.controller
+      && !attempt.controller.signal.aborted && authorization.current?.permission === true
+      && authorization.current.fields === attempt.snapshot.fields && authorization.current.contact === attempt.snapshot.contact
+  }
+  function finishAction(attempt: Attempt) {
+    if (actionGeneration.current !== attempt.generation) return
+    pendingPopup.current = null; busy.current = false; if (active.current) setSharing(false)
+  }
+  async function verifyCurrent(attempt: Attempt) {
+    if (!currentAction(attempt)) return false
     if (!source) return true
-    const controller = new AbortController(); request.current?.abort(); request.current = controller
+    const { controller } = attempt
     try {
       const fresh = await getContactSharePreview(source, controller.signal)
-      if (!active.current || controller.signal.aborted) return false
+      if (!currentAction(attempt)) return false
       if (JSON.stringify(shareableContact(fresh)) !== JSON.stringify(safe)) {
-        setCurrent(fresh); setPermission(false); setSelected(minimalContactSelection()); setCopyResult(t('review_changed'))
+        retireAction(); setCurrent(fresh); setPermission(false); setSelected(minimalContactSelection()); setCopyResult(t('review_changed'))
         return false
       }
       return true
     } catch {
-      if (active.current && !controller.signal.aborted) { setCurrent(null); setPermission(false); setLoadIssue('review_unavailable') }
+      if (currentAction(attempt)) { retireAction(); setCurrent(null); setPermission(false); setLoadIssue('review_unavailable') }
       return false
     }
   }
   async function copy() {
-    if (!links || busy.current) return
-    busy.current = true; setSharing(true)
-    try { if (await verifyCurrent()) { await navigator.clipboard.writeText(preview); if (active.current) setCopyResult(t('copied')) } }
-    catch { if (active.current) setCopyResult(t('copy_failed')) }
-    finally { busy.current = false; if (active.current) setSharing(false) }
+    const attempt = beginAction(); if (!attempt) return
+    try { if (await verifyCurrent(attempt) && currentAction(attempt)) { await navigator.clipboard.writeText(preview); if (currentAction(attempt)) setCopyResult(t('copied')) } }
+    catch { if (currentAction(attempt)) setCopyResult(t('copy_failed')) }
+    finally { finishAction(attempt) }
   }
-  async function compose(event: MouseEvent<HTMLAnchorElement>, channel: 'email' | 'whatsapp') {
+  async function compose(channel: 'email' | 'whatsapp') {
     if (!source) return
-    event.preventDefault()
-    if (!links || busy.current) return
-    busy.current = true
+    const attempt = beginAction(); if (!attempt || !links) return
     // A blank window reserves the user's click; it receives no contact until current access is verified.
     let popup: Window | null = null
     setSharing(true)
     try {
       popup = channel === 'whatsapp' ? window.open('about:blank', '_blank') : null
-      if (popup) popup.opener = null
-      if (!(await verifyCurrent())) { popup?.close(); return }
+      if (popup) { popup.opener = null; pendingPopup.current = popup }
+      if (!(await verifyCurrent(attempt)) || !currentAction(attempt)) { popup?.close(); return }
       if (channel === 'email') window.location.assign(links.email)
       else if (popup) popup.location.replace(links.whatsapp)
       else setCopyResult(t('native_failed'))
-    } catch { popup?.close(); if (active.current) setCopyResult(t('native_failed')) }
-    finally { busy.current = false; if (active.current) setSharing(false) }
+    } catch { popup?.close(); if (currentAction(attempt)) setCopyResult(t('native_failed')) }
+    finally { finishAction(attempt) }
   }
   async function nativeShare() {
-    if (!links || busy.current || typeof navigator.share !== 'function') return
-    busy.current = true
-    setSharing(true)
+    if (typeof navigator.share !== 'function') return
+    const attempt = beginAction(); if (!attempt) return
     setCopyResult('')
-    try { if (await verifyCurrent()) await navigator.share({ text: preview }) }
+    try { if (await verifyCurrent(attempt) && currentAction(attempt)) await navigator.share({ text: preview }) }
     catch (error) {
-      if (active.current && (error as { name?: string } | null)?.name !== 'AbortError') setCopyResult(t('native_failed'))
-    } finally { busy.current = false; if (active.current) setSharing(false) }
+      if (currentAction(attempt) && (error as { name?: string } | null)?.name !== 'AbortError') setCopyResult(t('native_failed'))
+    } finally { finishAction(attempt) }
   }
   return createPortal(<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-2 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={noteId} tabIndex={-1} className="max-h-[94dvh] w-full min-w-0 max-w-xl overflow-y-auto rounded-2xl bg-paper p-4 sm:p-6 outline-none">
@@ -113,9 +135,9 @@ function ShareContactDialog({ contact, source, onClose }: { contact: ShareContac
       <p id={noteId} className="mt-3 text-sm leading-relaxed text-ink2">{t('explanation')}</p>
       {!current ? <div className="mt-5" role={loadIssue ? 'alert' : 'status'}><p>{t(loadIssue || 'loading')}</p>{loadIssue ? <button type="button" onClick={() => setReload(value => value + 1)} className="min-h-11 underline">{t('retry')}</button> : null}</div> : <>
       <fieldset className="mt-5 space-y-2"><legend className="mb-2 text-sm font-bold text-ink">{t('choose_fields')}</legend>{(['name', 'email', 'phone'] as const).map(key => <label key={key} className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={selected[key]} disabled={!safe[key]} onChange={event => change(key, event.target.checked)} /><span className="min-w-0 break-words">{t(key)}: {safe[key] || t('unavailable')}</span></label>)}</fieldset>
-      <label className="mt-3 flex min-h-11 items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><input className="mt-1" type="checkbox" checked={permission} onChange={event => { setPermission(event.target.checked); setCopyResult('') }} />{t('permission')}</label>
+      <label className="mt-3 flex min-h-11 items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><input className="mt-1" type="checkbox" checked={permission} onChange={event => { retireAction(); setPermission(event.target.checked); setCopyResult('') }} />{t('permission')}</label>
       <section className="mt-5" aria-labelledby={previewId}><h3 id={previewId} className="mb-2 text-sm font-bold text-ink">{t('preview')}</h3><ContactSharePreview text={preview} empty={t('empty')} /></section>
-      <div className="mt-4 flex flex-wrap gap-3">{links ? <><a href={links.email} onClick={event => void compose(event, 'email')} className="inline-flex min-h-11 items-center rounded-xl bg-sea px-4 text-sm font-bold text-white">{t('compose_email')}</a><a href={links.whatsapp} onClick={event => void compose(event, 'whatsapp')} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-bold text-ink">{t('compose_whatsapp')}</a></> : <p className="text-sm text-dim">{t(sharing ? 'checking_access' : !permission ? 'permission_needed' : 'empty')}</p>}<button type="button" disabled={!links} onClick={() => void copy()} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50">{t('copy')}</button>{typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? <button type="button" disabled={!links || sharing} onClick={() => void nativeShare()} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50">{t('native_share')}</button> : null}</div>
+      <div className="mt-4 flex flex-wrap gap-3">{links ? source ? <><button type="button" onClick={() => void compose('email')} className="inline-flex min-h-11 items-center rounded-xl bg-sea px-4 text-sm font-bold text-white">{t('compose_email')}</button><button type="button" onClick={() => void compose('whatsapp')} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-bold text-ink">{t('compose_whatsapp')}</button></> : <><a href={links.email} className="inline-flex min-h-11 items-center rounded-xl bg-sea px-4 text-sm font-bold text-white">{t('compose_email')}</a><a href={links.whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-bold text-ink">{t('compose_whatsapp')}</a></> : <p className="text-sm text-dim">{t(sharing ? 'checking_access' : !permission ? 'permission_needed' : 'empty')}</p>}<button type="button" disabled={!links} onClick={() => void copy()} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50">{t('copy')}</button>{typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? <button type="button" disabled={!links || sharing} onClick={() => void nativeShare()} className="min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50">{t('native_share')}</button> : null}</div>
       </>}
       {copyResult ? <p role="status" className="mt-3 text-sm text-ink2">{copyResult}</p> : null}<p className="mt-4 text-xs leading-relaxed text-dim">{t('no_delivery_claim')}</p>
     </div>

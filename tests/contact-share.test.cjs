@@ -108,7 +108,7 @@ test('private lead sharing uses current scoped review for Admin and assigned Rea
   const dialog = read('components/shared/ShareContactDialog.tsx')
   assert.match(dialog, /\[permission, setPermission\] = useState\(false\)/)
   assert.match(dialog, /const links = current && permission && !sharing \? contactComposeLinks/)
-  assert.match(dialog, /if \(!links \|\| busy\.current\) return/)
+  assert.match(dialog, /if \(!links \|\| busy\.current \|\| !authorization\.current\?\.permission\) return null/)
   assert.doesNotMatch(dialog, /privateContact|dangerouslySetInnerHTML|fetch\(|client\.(post|put)|localStorage|listingUrl/)
 })
 
