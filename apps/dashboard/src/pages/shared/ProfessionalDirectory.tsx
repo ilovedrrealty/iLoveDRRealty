@@ -10,6 +10,9 @@ import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfessionalPreview } from '../../components/shared/ProfessionalPreview'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
 import { ShareContactButton } from '../../components/shared/ShareContactDialog'
+import { ContactExportActions } from '../../components/shared/ContactExportDialog'
+import { CONTACT_EXPORT_SELECTION_LIMIT, toggleContactSelection } from '../../lib/contactExport'
+import { exportProfessionals, professionalExportFields } from '../../lib/directoryContactExport'
 import { professionalButton, professionalInput, professionalPrimary } from '../../components/shared/ProfessionalFields'
 import { landingBaseUrl } from '../../lib/siteUrls'
 import { dashboardLoginHint } from '../../../../../packages/dashboard-links'
@@ -31,6 +34,7 @@ function FilterChoices({ title, options, values, change, max }: { title: string;
 export default function ProfessionalDirectory() {
   const { t, i18n } = useTranslation('professionals')
   const { t: networkT } = useTranslation('property_network')
+  const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const [params, setParams] = useSearchParams()
   const paramsString = params.toString()
   const filters = useMemo(() => {
@@ -42,6 +46,8 @@ export default function ProfessionalDirectory() {
       offset: Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.min(9984, Math.floor(rawOffset / LIMIT) * LIMIT) : 0 }
   }, [paramsString])
   const filterKey = JSON.stringify(filters)
+  const selectionKey = JSON.stringify({ ...filters, offset: 0 })
+  const [checkedIds, setCheckedIds] = useState<string[]>([])
   const selectedId = params.get('profile') ?? ''
   const [query, setQuery] = useState(filters.q)
   const [categories, setCategories] = useState(filters.category)
@@ -59,6 +65,8 @@ export default function ProfessionalDirectory() {
   const [detail, setDetail] = useState<PublicProfessional | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState(false)
+
+  useEffect(() => { setCheckedIds([]) }, [selectionKey, refresh, authError, i18n.language])
 
   useEffect(() => {
     const revalidate = () => { if (document.visibilityState === 'visible') setRefresh(value => value + 1) }
@@ -129,17 +137,25 @@ export default function ProfessionalDirectory() {
     </header>
     <form onSubmit={event => { event.preventDefault(); apply() }} className="rounded-2xl border border-line bg-white p-4 sm:p-6 space-y-4">
       <label className="block text-sm font-bold text-ink"><span className="block mb-2">{t('directory_search.search')}</span><input maxLength={100} value={query} onChange={event => setQuery(event.target.value)} placeholder={t('directory_search.search_placeholder')} className={professionalInput} /></label>
+      <details className="rounded-xl border border-line p-3"><summary className="cursor-pointer text-sm font-bold text-ink">{exportT('filter_panel')}</summary><div className="mt-4 space-y-4">
       <div className="grid sm:grid-cols-2 gap-3 items-start"><FilterChoices title={t('categories')} options={options.categories} values={categories} change={setCategories} max={8} /><FilterChoices title={t('areas')} options={options.areas} values={areas} change={setAreas} max={20} /></div>
       <label className="block text-sm font-semibold text-ink"><span className="mb-2 block">{t('languages')}</span><select className={professionalInput} value={language} onChange={event => setLanguage(event.target.value)}><option value="">{t('directory_language_any')}</option>{options.languages.map(option => <option key={option.id} value={option.id}>{professionalLabel(option.label, i18n.language)}</option>)}</select></label>
       <p className="text-xs text-dim">{t('directory_search.filter_help')}</p>
+      </div></details>
       <div className="flex flex-wrap gap-3"><button type="submit" className={professionalPrimary}>{t('directory_search.apply')}</button><button type="button" className={professionalButton} onClick={() => { setQuery(''); setCategories([]); setAreas([]); setLanguage(''); apply(true) }}>{t('directory_search.clear')}</button></div>
     </form>
     {authError ? <div role="alert" className="rounded-xl border border-line bg-white p-5 space-y-3"><p>{t('directory_search.auth_error')}</p><a className={professionalPrimary} href={`${LANDING_URL.replace(/\/$/, '')}/login/${dashboardLoginHint('professional-directory', params) ?? '?directory=professionals'}`}>{t('directory_search.login')}</a></div> : loading || loadedKey !== filterKey ? <p role="status" className="text-sm text-ink2">{t('directory_search.loading')}</p> : error ? <div role="alert" className="rounded-xl border border-line p-5 space-y-3"><p>{t('directory_search.error')}</p><button className={professionalButton} onClick={() => setRefresh(value => value + 1)}>{t('retry')}</button></div> : <>
       {map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area} locationStatus={filters.location_status}
         onArea={key => chooseLocation(key, 'all')} onLocationStatus={status => chooseLocation('', status)} onClear={() => apply(true)} />}
       <p role="status" className="text-sm text-dim">{t('directory_search.results', { count: page.total })}</p>
+      <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(profile => profile.id)} onSelection={setCheckedIds}
+        total={page.total} columns={professionalExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))}
+        contextKey={JSON.stringify([selectionKey, refresh, i18n.language])} filename="professionals"
+        load={request => exportProfessionals(request, { ...filters, language: filters.language || undefined, map_area: filters.map_area || undefined, location_status: filters.location_status === 'all' ? undefined : filters.location_status, limit: LIMIT }, options, i18n.language)}
+        onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions); setCheckedIds([]) }} />
       {!page.items.length && <div className="rounded-2xl border border-line bg-white p-6"><h2 className="font-bold text-lg text-ink">{t('directory_search.empty')}</h2><p className="text-sm text-ink2 mt-2">{t('directory_search.empty_help')}</p></div>}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{page.items.map(profile => <article key={profile.id} className="min-w-0 rounded-2xl border border-line bg-white p-5 flex flex-col gap-4">
+        <label className="flex items-start gap-2 text-sm font-semibold text-ink"><input type="checkbox" className="mt-1 accent-coral" checked={checkedIds.includes(profile.id)} disabled={!checkedIds.includes(profile.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onChange={event => setCheckedIds(ids => toggleContactSelection(ids, profile.id, event.target.checked))} /><span>{exportT('select_contact', { name: profile.business_name || profile.contact_name })}</span></label>
         <div className="flex gap-3 items-start">{profile.photo_url && <img src={profile.photo_url} alt="" loading="lazy" className="h-16 w-16 rounded-xl object-cover shrink-0" />}<h2 className="text-xl font-bold text-ink break-words">{profile.business_name || profile.contact_name}</h2></div>
         {profile.contact_name && profile.contact_name !== profile.business_name && <p className="text-sm text-ink2">{profile.contact_name}</p>}
         <p className="break-words text-xs font-semibold text-coral">{professionalServiceLabels(profile, options.categories, i18n.language).join(' · ')}</p>

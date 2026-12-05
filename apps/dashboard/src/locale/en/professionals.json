@@ -171,6 +171,43 @@
   "private_badge": "Private draft",
   "not_pending": "Only a submitted profile can be approved or returned for changes.",
   "company_help": "Real estate professionals: enter your company or independent business name above, and your own name as the contact person. Professionals from other companies are welcome; a directory profile does not give access to iLoveDR Realty team accounts.",
+  "contact_export": {
+    "filter_panel": "Filters",
+    "open": "Export contacts",
+    "title": "Choose contacts to download",
+    "help": "Use the search and dropdown filters first, or check individual contacts across pages. Only the columns you choose will be included. Contact details are read again using your current access before the file is prepared.",
+    "scope": "Which contacts?",
+    "selected_scope": "Checked contacts ({{count}})",
+    "filtered_scope": "All contacts matching the applied filters ({{count}})",
+    "selected": "{{count}} checked · up to {{limit}} individual contacts",
+    "select_contact": "Select {{name}} for export",
+    "check_page": "Check this page",
+    "uncheck_page": "Uncheck this page",
+    "clear": "Clear checked contacts",
+    "columns": "Columns to include",
+    "download": "Download CSV",
+    "close": "Close",
+    "cancel": "Cancel export",
+    "loading": "Preparing {{count}} contacts…",
+    "ready": "Your CSV download is ready. Blank cells mean the directory has no value for that field.",
+    "filter_limit": "Narrow your filters to {{limit}} contacts or fewer, or check individual contacts.",
+    "missing_contact": "No phone, email or website is recorded for this contact yet.",
+    "errors": {
+      "limit": "This export is too large. Narrow the filters or select fewer contacts or columns.",
+      "changed": "The directory changed while preparing the file. Refresh the results and try again.",
+      "protocol": "The contact data could not be verified. Refresh the results before trying again.",
+      "empty": "No contacts are available for this selection.",
+      "failed": "We could not prepare the export. Nothing was downloaded. Try again when ready.",
+      "canceled": "The export was canceled or timed out. You can try again."
+    },
+    "fields": {
+      "business_name": "Business name", "name": "Business or organization", "contact_name": "Contact person", "contact_title": "Contact title",
+      "category": "Category", "categories": "Services", "subtype": "Business type", "province": "Province", "locality": "City or locality",
+      "service_area": "Service area", "service_areas": "Service areas", "languages": "Languages", "description": "Business details",
+      "phone": "Phone", "email": "Email", "whatsapp": "WhatsApp", "website": "Website", "address": "Address", "postal_code": "Postal code",
+      "source_authority": "Information source", "source_url": "Source link", "verified_on": "Source checked on", "verification_status": "Source status"
+    }
+  },
   "directory_search": {
     "search": "Search services or businesses",
     "search_placeholder": "Business name or service…",
