@@ -72,6 +72,7 @@ test('email and WhatsApp links round-trip exactly, without recipient or header i
 test('actual React preview escapes hostile text and retains readable exact plain-text content', () => {
   const component = load('apps/dashboard/src/components/shared/ShareContactDialog.tsx', {
     '../../lib/contactShare': model,
+    '../../api/contactSharing': { getContactSharePreview: async () => { throw new Error('Not used by preview') } },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
   })
   const text = '<img src=x onerror=alert(1)> & "quoted"\nCorreo: synthetic@example.com'
@@ -83,7 +84,7 @@ test('actual React preview escapes hostile text and retains readable exact plain
   assert.ok(html.includes('whitespace-pre-wrap'))
 })
 
-test('private lead sharing stays limited to Admin details and the scoped Owner feed', () => {
+test('private lead sharing uses current scoped review for Admin and assigned Realtor leads; Owner feed stays scoped', () => {
   const read = relative => fs.readFileSync(path.join(root, 'apps/dashboard/src', relative), 'utf8')
   const panel = read('components/admin/LeadDetailPanel.tsx')
   const owner = read('pages/owner/Leads.tsx')
@@ -96,14 +97,18 @@ test('private lead sharing stays limited to Admin details and the scoped Owner f
   assert.match(read('api/ownerLeads.ts'), /client\.get\('\/owner\/leads'/)
   assert.equal([...owner.matchAll(contactProjection)].length, 1)
   assert.match(owner, /data\.items\.map\(lead =>[\s\S]+<ShareContactButton[\s\S]+<InquiryHistory scope="owner"/)
-  for (const relative of ['pages/realtor/Leads.tsx', 'pages/realtor/Pipeline.tsx', 'pages/buyer/Inquiries.tsx',
+  assert.match(panel, /source=\{\{ kind: 'lead', id: lead\.id \}\}/)
+  for (const relative of ['pages/realtor/Leads.tsx', 'pages/realtor/Pipeline.tsx']) {
+    assert.match(read(relative), /allowContactShare=\{!!user && selectedLead\?\.assigned_realtor_id === user\.id\}/)
+  }
+  for (const relative of ['pages/buyer/Inquiries.tsx',
     'components/dashboard/InquiryHistory.tsx', 'components/shared/ProfessionalPreview.tsx']) {
     assert.doesNotMatch(read(relative), /allowContactShare|ShareContactButton/)
   }
   const dialog = read('components/shared/ShareContactDialog.tsx')
   assert.match(dialog, /\[permission, setPermission\] = useState\(false\)/)
-  assert.match(dialog, /const links = permission \? contactComposeLinks/)
-  assert.match(dialog, /if \(!links\) return/)
+  assert.match(dialog, /const links = current && permission && !sharing \? contactComposeLinks/)
+  assert.match(dialog, /if \(!links \|\| busy\.current\) return/)
   assert.doesNotMatch(dialog, /privateContact|dangerouslySetInnerHTML|fetch\(|client\.(post|put)|localStorage|listingUrl/)
 })
 

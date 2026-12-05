@@ -227,7 +227,7 @@ export function LeadDetailPanel({ lead, realtors, onClose, onAssigned, onStatusU
               <div className="text-[10.5px] font-bold uppercase tracking-widest text-dim mb-4">{t('lead_panel.section_contact')}</div>
               {allowContactShare ? (
                 <div className="mb-4">
-                  <ShareContactButton key={lead.id} contact={{ name: lead.name, email: lead.email, phone: lead.phone }} />
+                  <ShareContactButton key={lead.id} contact={{ name: lead.name, email: lead.email, phone: lead.phone }} source={{ kind: 'lead', id: lead.id }} />
                 </div>
               ) : null}
               <div className="space-y-3.5">

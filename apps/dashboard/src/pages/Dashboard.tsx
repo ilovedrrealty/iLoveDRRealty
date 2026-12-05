@@ -24,6 +24,7 @@ import { OwnerSubmitListing } from './owner/SubmitListing'
 import { RealtorCalendar } from './realtor/Calendar'
 import { RealtorLeads } from './realtor/Leads'
 import { Pipeline } from './realtor/Pipeline'
+import { RealtorClients } from './realtor/Clients'
 import { RealtorBookings } from './realtor/Bookings'
 import { AdminBookings } from './admin/Bookings'
 import { UserSettings } from './Settings'
@@ -79,6 +80,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
   const goToTool = (target: string, workspace?: ToolWorkspace) => go(target, undefined, workspace)
 
   function getPageTitle(v: string): string {
+    if (v === 'clients') return tNav('clients')
     if (v === 'transactions' || v === 'transaction-lead') return tNav('transactions')
     if ((v === 'shortlists' || v === 'viewings') && canUseShortlists) return tNav(v)
     if (['resources', 'research', 'professional-profile', 'professional-directory', 'buyer-tools', 'owner-tools', 'realtor-tools', 'property-management', 'property-network'].includes(v)) return tNav(v)
@@ -145,6 +147,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
       case 'earnings':   return <Earnings tone={tone} go={go} />
       // Realtor
       case 'pipeline':   return <Pipeline user={user} />
+      case 'clients': return user.role === 'realtor' || user.role === 'admin' ? <RealtorClients /> : <p>{tNav('section_unavailable')}</p>
       case 'research':   return <ResearchTools user={user} />
       case 'professional-profile': return <ProfessionalProfile />
       case 'professional-directory': return <ProfessionalDirectory />

@@ -265,7 +265,7 @@ export function UserDetailPanel({
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <ShareContactButton key={user.id} contact={{ name: user.display_name ?? '', email: user.email, phone: user.phone }} />
+                <ShareContactButton key={user.id} contact={{ name: user.display_name ?? '', email: user.email, phone: user.phone }} source={{ kind: 'user', id: user.id }} />
                 {user.user_code != null ? <ProfileShareActions kind="member" identifier={user.user_code} /> : null}
               </div>
             </div>

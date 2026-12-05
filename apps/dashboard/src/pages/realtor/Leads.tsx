@@ -411,6 +411,7 @@ export function RealtorLeads({ go, user, onOpenTransaction }: { go?: (v: string)
       </div>
 
       <LeadDetailPanel
+        allowContactShare={!!user && selectedLead?.assigned_realtor_id === user.id}
         lead={selectedLead}
         realtors={[]}
         onClose={() => setSelectedLead(null)}

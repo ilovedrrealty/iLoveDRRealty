@@ -65,6 +65,7 @@ const NAV: Record<Exclude<Role, 'Admin'>, { Icon: LucideIcon; view: string }[]> 
     { Icon: ClipboardList, view: 'leads'             },
     { Icon: Bell,          view: 'realtor-bookings'  },
     { Icon: GitBranch,     view: 'pipeline'          },
+    { Icon: Contact,       view: 'clients'           },
     { Icon: CalendarDays,  view: 'calendar'          },
     { Icon: BookOpen,      view: 'research'          },
   ],
