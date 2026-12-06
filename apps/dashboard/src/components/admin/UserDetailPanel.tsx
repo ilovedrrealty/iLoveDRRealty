@@ -286,7 +286,7 @@ export function UserDetailPanel({
               </div>
             )}
 
-            <AssignmentPanel key={`assignment:account:${user.id}`} scope="account" targetId={user.id}
+            <AssignmentPanel key={`assignment:account:${user.id}:${user.role}`} scope="account" targetId={user.id}
               initial={{ realtor_id: user.assigned_realtor_id, realtor_name: user.assigned_realtor_name }} agents={realtors}
               readOnly={!['buyer', 'owner', 'admin'].includes(user.role)}
               onCurrent={current => onAssignmentCurrent?.(user.id, current)} />

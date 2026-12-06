@@ -12,7 +12,7 @@ const clone = value => JSON.parse(JSON.stringify(value))
 const notice = (changes = {}) => ({ kind: 'lead_assigned_agent', status: 'accepted', attempts: 1, created_at: TIME, attempted_at: TIME, accepted_at: TIME, outcome_uncertain: false, ...changes })
 const event = (changes = {}) => ({ id: EVENT, action: 'assigned', created_at: TIME, notices: [notice()], ...changes })
 const report = (items = [event()], changes = {}) => ({ total: items.length, limit: 10, offset: 0, tracked: items.length > 0, items, ...changes })
-const currentRow = (changes = {}) => ({ id: TARGET, assigned_realtor_id: LATER, assigned_realtor_name: 'Current agent', status: 'closed', assigned_at: TIME, ...changes })
+const currentRow = (changes = {}) => ({ id: TARGET, role: 'buyer', assigned_realtor_id: LATER, assigned_realtor_name: 'Current agent', status: 'closed', assigned_at: TIME, ...changes })
 const code = new Map()
 function compile(file) {
   if (!code.has(file)) code.set(file, ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText)
@@ -21,21 +21,28 @@ function compile(file) {
 
 function api({ get = async url => url.endsWith('assignment-history') ? report() : [currentRow()], put = async () => ({ status: 204 }) } = {}) {
   const calls = [], modules = new Map(); let next = 20
-  const client = { get: async (...args) => { calls.push({ method: 'get', args }); return { data: await get(...args) } },
+  const client = { getUri: ({ url }) => url, get: async (...args) => { calls.push({ method: 'get', args }); return { data: await get(...args) } },
     put: async (...args) => { calls.push({ method: 'put', args }); return put(...args) }, post: () => assert.fail('Unexpected POST') }
   function load(file) {
     if (modules.has(file)) return modules.get(file)
     const module = { exports: {} }
-    vm.runInNewContext(compile(file), { module, exports: module.exports, crypto: { randomUUID: () => ID(++next) }, require(name) {
+    vm.runInNewContext(compile(file), { module, exports: module.exports, AbortController, TextDecoder, Uint8Array, setTimeout, clearTimeout,
+      fetch: async (url, options) => {
+        calls.push({ method: 'get', args: [url, { signal: options.signal }], nativeOptions: options })
+        try { return new Response(JSON.stringify(await get(url, { signal: options.signal })), { status: 200, headers: { 'Content-Type': 'application/json' } }) }
+        catch (error) { if ([401, 403].includes(error?.response?.status)) return new Response('{}', { status: error.response.status, headers: { 'Content-Type': 'application/json' } }); throw error }
+      }, crypto: { randomUUID: () => ID(++next) }, require(name) {
       if (name === './axios') return { __esModule: true, default: client }
-      assert.ok(['./admin', './leads'].includes(name), name); return load('api/' + name.slice(2) + '.ts')
+      if (name === '../lib/accountAssignment') return load('lib/accountAssignment.ts')
+      assert.ok(['./admin', './leads', './accountAssignment'].includes(name), name); return load('api/' + name.slice(2) + '.ts')
     } })
     modules.set(file, module.exports); return module.exports
   }
-  return { ...load('api/assignments.ts'), calls, legacyAdmin: load('api/admin.ts'), legacyLead: load('api/leads.ts') }
+  return { ...load('api/assignments.ts'), accountErrors: load('lib/accountAssignment.ts'), calls, legacyAdmin: load('api/admin.ts'), legacyLead: load('api/leads.ts') }
 }
 
 function ui(component = 'AssignmentHistory', transport = {}, language = 'en', extra = {}) {
+  const window = new EventTarget()
   const f = api(transport), modules = new Map(), frames = new Map(), wrappers = new Map(), effects = [], values = []
   const copy = ns => JSON.parse(fs.readFileSync(path.join(root, 'locale', language, ns + '.json'), 'utf8'))
   const copies = { communications: copy('communications'), admin: copy('admin') }
@@ -48,8 +55,9 @@ function ui(component = 'AssignmentHistory', transport = {}, language = 'en', ex
     useState(initial) { const state = slot('state'); if (!Object.hasOwn(state, 'value')) state.value = typeof initial === 'function' ? initial() : initial; return [state.value, next => { state.value = typeof next === 'function' ? next(state.value) : next; dirty = true }] },
     useRef(initial) { const state = slot('ref'); return state.value ??= { current: initial } },
     useCallback(fn, deps) { const state = slot('callback'); if (!state.deps || deps.some((x, i) => x !== state.deps[i])) { state.deps = [...deps]; state.value = fn } return state.value },
-    useEffect(callback, deps) { const state = slot('effect'); if (!state.deps || deps.some((x, i) => x !== state.deps[i])) { state.deps = [...deps]; effects.push({ state, callback }) } },
+    useEffect(callback, deps) { const state = slot('effect'); state.callback = callback; if (!state.deps || deps.some((x, i) => x !== state.deps[i])) { state.deps = [...deps]; effects.push({ state, callback }) } },
   }
+  hooks.useLayoutEffect = hooks.useEffect
   function wrap(type, key) {
     if (!wrappers.has(type)) wrappers.set(type, new Map())
     const group = wrappers.get(type), identity = key ?? 'root'
@@ -65,11 +73,12 @@ function ui(component = 'AssignmentHistory', transport = {}, language = 'en', ex
   function load(file) {
     if (modules.has(file)) return modules.get(file)
     const module = { exports: {} }
-    vm.runInNewContext(compile(file), { module, exports: module.exports, AbortController, Intl, require(name) {
+    vm.runInNewContext(compile(file), { module, exports: module.exports, AbortController, Intl, window, require(name) {
       if (name === 'react') return hooks
       if (name === 'react/jsx-runtime') return { ...jsxRuntime, jsx, jsxs }
       if (name === 'react-i18next') return { useTranslation: ns => ({ t: (key, data) => t(key, data, ns), i18n: { language } }) }
       if (name === '../../api/assignments') return f
+      if (name === '../../lib/accountAssignment') return f.accountErrors
       if (name === '../../lib/agentChoices') return load('lib/agentChoices.ts')
       if (name === '../shared/ConfirmModal') return { ConfirmModal: p => jsx('button', { onClick: p.onConfirm, children: p.confirmLabel }) }
       assert.equal(name, './AssignmentHistory'); return load('components/admin/AssignmentHistory.tsx')
@@ -87,6 +96,8 @@ function ui(component = 'AssignmentHistory', transport = {}, language = 'en', ex
   function nodes() { const result = []; function visit(value) { if (Array.isArray(value)) return value.forEach(visit); if (!React.isValidElement(value)) return; if (value.type.frame) return visit(value.type.frame.tree); result.push(value); visit(value.props.children) } visit(tree); return result }
   function button(key, ns) { const found = nodes().filter(n => n.type === 'button' && text(n) === t(key, {}, ns)); assert.equal(found.length, 1, key); return found[0] }
   return { f, t, values, render, settle, nodes, text: () => text(tree), button, html: () => html,
+    navigate() { window.dispatchEvent(new Event('ildr:before-dashboard-navigation')) },
+    strictReplay() { for (const frame of frames.values()) if (frame.mounted) for (const state of frame.slots) if (state.kind === 'effect' && state.callback) { state.cleanup?.(); state.cleanup = state.callback() } },
     setProps(next) { props = { ...props, ...next } }, unmount() { for (const frame of frames.values()) for (const state of frame.slots) state.cleanup?.() } }
 }
 
@@ -116,7 +127,7 @@ test('new intent replays exact frozen body while legacy clients still omit reque
 test('authoritative current read uses exact source ID and preserves a later assignment/status', async () => {
   const f = api({ get: async () => [currentRow({ id: OTHER }), currentRow()] }), signal = new AbortController().signal
   assert.deepEqual(clone(await f.getCurrentAssignment('lead', TARGET, signal)), { realtor_id: LATER, realtor_name: 'Current agent', status: 'closed', assigned_at: TIME }); assert.equal(f.calls[0].args[1].signal, signal)
-  assert.deepEqual(clone(await f.getCurrentAssignment('account', TARGET, signal)), { realtor_id: LATER, realtor_name: 'Current agent' }); assert.equal(f.calls[1].args[0], '/admin/users')
+  assert.deepEqual(clone(await f.getCurrentAssignment('account', TARGET, signal)), { realtor_id: LATER, realtor_name: 'Current agent', account_role: 'buyer' }); assert.equal(f.calls[1].args[0], '/admin/users'); assert.equal(f.calls[1].nativeOptions.cache, 'no-store'); assert.equal(f.calls[1].nativeOptions.credentials, 'include')
   for (const rows of [[], [currentRow(), currentRow()], [currentRow({ assigned_realtor_id: 'private-invalid' })]]) await assert.rejects(api({ get: async () => rows }).getCurrentAssignment('lead', TARGET))
 })
 
@@ -225,4 +236,67 @@ test('selected agent404 refusal refreshes a valid target and retains its current
   assert.ok(deleted.text().includes(deleted.t('assignment.current_unavailable'))); assert.ok(deleted.text().includes(deleted.t('assignment.refused_read_error')))
   assert.ok(!deleted.text().includes('Original agent')); assert.ok(!deleted.text().includes(deleted.t('assignment.access_lost')))
   assert.equal(deleted.button('assignment.save').props.disabled, true); assert.equal(deleted.f.calls.filter(c => c.method === 'put').length, 1)
+})
+
+
+test('merged account panel requires fresh authorized role/current before enabling any mutation in EN/ES', async () => {
+  for (const language of ['en', 'es']) {
+    let finish
+    const h = ui('AssignmentPanel', { get: () => new Promise(resolve => { finish = resolve }) }, language, { scope: 'account' })
+    await h.settle(); assert.equal(h.f.calls.length, 1); assert.ok(!h.text().includes('Original agent'))
+    assert.equal(h.nodes().find(n => n.type === 'select').props.disabled, true)
+    const staleSave = h.button('assignment.save'); staleSave.props.onClick(); await h.settle(); assert.equal(h.f.calls.filter(x => x.method === 'put').length, 0)
+    finish([currentRow({ role: 'realtor' })]); await h.settle()
+    assert.ok(h.text().includes('Current agent')); assert.equal(h.nodes().find(n => n.type === 'select').props.disabled, true)
+    assert.equal(h.button('assignment.save').props.disabled, true); assert.equal(h.values[0].account_role, 'realtor')
+    h.unmount()
+  }
+})
+
+test('merged account initial failure recovers by GET and confirmed read failure never repeats PUT', async () => {
+  let reads = 0
+  const h = ui('AssignmentPanel', { get: async () => { if (++reads === 1 || reads === 3) throw Error('private read unavailable'); return [currentRow()] } }, 'en', { scope: 'account' })
+  await h.settle(); assert.ok(h.text().includes(h.t('assignment.current_unavailable'))); assert.equal(h.button('assignment.save').props.disabled, true)
+  h.button('assignment.refresh_current').props.onClick(); await h.settle(); assert.equal(reads, 2)
+  h.nodes().find(n => n.type === 'select').props.onChange({ target: { value: FIRST } }); await h.settle()
+  h.button('assignment.save').props.onClick(); await h.settle(); assert.ok(h.text().includes(h.t('assignment.saved_read_error')))
+  assert.equal(h.f.calls.filter(x => x.method === 'put').length, 1); assert.equal(h.button('assignment.save').props.disabled, true)
+  const body = clone(h.f.calls.find(x => x.method === 'put').args[1]); assert.equal(body.realtor_id, FIRST); assert.match(body.request_id, /^[a-f0-9-]{36}$/)
+  h.button('assignment.refresh_current').props.onClick(); await h.settle()
+  assert.equal(reads, 4); assert.equal(h.f.calls.filter(x => x.method === 'put').length, 1); assert.equal(h.nodes().find(n => n.type === 'select').props.value, LATER)
+})
+
+test('merged navigation permanently retires held write and lazy history before logout settles', async () => {
+  let finish
+  const h = ui('AssignmentPanel', { put: () => new Promise(resolve => { finish = resolve }) })
+  await h.settle(); h.button('assignment.open_history').props.onClick(); await h.settle(); assert.ok(h.nodes().some(n => n.type === 'li'))
+  const oldSave = h.button('assignment.save'); oldSave.props.onClick(); await h.settle()
+  const before = h.f.calls.length; h.navigate(); await h.settle()
+  assert.ok(h.text().includes(h.t('assignment_refresh.unconfirmed', {}, 'admin')))
+  assert.equal(h.nodes().filter(n => ['button', 'select', 'li'].includes(n.type)).length, 0)
+  oldSave.props.onClick(); await h.settle(); assert.equal(h.f.calls.length, before)
+  finish({ status: 204 }); await h.settle(); oldSave.props.onClick(); await h.settle()
+  assert.equal(h.f.calls.length, before); assert.equal(h.values.length, 0)
+  assert.ok(h.text().includes(h.t('assignment_refresh.unconfirmed', {}, 'admin')))
+})
+
+test('merged account StrictMode effect replay refuses old initial read and preserves fresh current', async () => {
+  let finish, reads = 0
+  const h = ui('AssignmentPanel', { get: () => ++reads === 1 ? new Promise(resolve => { finish = resolve }) : Promise.resolve([currentRow()]) }, 'en', { scope: 'account' })
+  await h.settle(); const firstSignal = h.f.calls[0].args[1].signal
+  h.strictReplay(); await h.settle(); assert.equal(firstSignal.aborted, true); assert.equal(reads, 2)
+  assert.equal(h.values.length, 1); assert.ok(h.text().includes('Current agent'))
+  finish([currentRow({ assigned_realtor_id: FIRST, assigned_realtor_name: 'Retired stale agent' })]); await h.settle()
+  assert.equal(h.values.length, 1); assert.ok(!h.text().includes('Retired stale agent')); assert.equal(h.nodes().find(n => n.type === 'select').props.value, LATER)
+})
+
+test('merged account navigation after read failure refuses captured refresh and later private result', async () => {
+  let reads = 0, finish
+  const h = ui('AssignmentPanel', { get: () => { if (++reads === 1) throw Error('initial failed'); return new Promise(resolve => { finish = resolve }) } }, 'es', { scope: 'account' })
+  await h.settle(); const refresh = h.button('assignment.refresh_current'); refresh.props.onClick(); await h.settle()
+  h.navigate(); await h.settle(); const before = h.f.calls.length
+  refresh.props.onClick(); await h.settle(); assert.equal(h.f.calls.length, before)
+  finish([currentRow()]); await h.settle(); refresh.props.onClick(); await h.settle()
+  assert.equal(h.f.calls.length, before); assert.equal(h.values.length, 0); assert.ok(!h.text().includes('Current agent'))
+  assert.equal(h.nodes().filter(n => ['button', 'select', 'li'].includes(n.type)).length, 0)
 })

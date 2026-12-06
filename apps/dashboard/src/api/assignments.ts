@@ -1,5 +1,5 @@
 import client from './axios'
-import { getAdminUsers } from './admin'
+import { getAdminAccountAssignment } from './accountAssignment'
 import { getAdminLeads } from './leads'
 
 export type AssignmentScope = 'lead' | 'account'
@@ -12,7 +12,7 @@ export type AssignmentNotice = {
 export type AssignmentEvent = { id: string; action: 'assigned' | 'cleared'; created_at: string; notices: AssignmentNotice[] }
 export type AssignmentHistory = { total: number; limit: number; offset: number; tracked: boolean; items: AssignmentEvent[] }
 export type CurrentAssignment = {
-  realtor_id: string | null; realtor_name: string | null
+  realtor_id: string | null; realtor_name: string | null; account_role?: 'buyer' | 'owner' | 'realtor' | 'admin'
   status?: 'new' | 'assigned' | 'schedule' | 'contacted' | 'closed'; assigned_at?: string | null
 }
 
@@ -93,7 +93,11 @@ export async function getAssignmentHistory(kind: AssignmentScope, target: string
 
 export async function getCurrentAssignment(kind: AssignmentScope, target: string, signal?: AbortSignal): Promise<CurrentAssignment> {
   if (!scope(kind) || !id(target)) throw new Error('Invalid assignment request')
-  const rows: unknown = kind === 'lead' ? await getAdminLeads(undefined, signal) : await getAdminUsers(undefined, undefined, signal)
+  if (kind === 'account') {
+    const value = await getAdminAccountAssignment(target, signal ?? new AbortController().signal)
+    return { realtor_id: value.realtorId, realtor_name: value.realtorName, account_role: value.role as CurrentAssignment['account_role'] }
+  }
+  const rows: unknown = await getAdminLeads(undefined, signal)
   if (!Array.isArray(rows)) throw new Error('Current assignment unavailable')
   const matches = rows.filter((row: unknown) => record(row) && typeof row.id === 'string' && row.id.toLowerCase() === target.toLowerCase())
   if (matches.length !== 1) throw new Error('Current assignment unavailable')
