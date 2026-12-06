@@ -10,6 +10,14 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
+    {
+      url: `${BASE}/cabarete-real-estate/`, changeFrequency: 'monthly', priority: 0.8,
+      alternates: { languages: { en: `${BASE}/cabarete-real-estate/`, 'es-DO': `${BASE}/es/bienes-raices-cabarete/` } },
+    },
+    {
+      url: `${BASE}/es/bienes-raices-cabarete/`, changeFrequency: 'monthly', priority: 0.8,
+      alternates: { languages: { en: `${BASE}/cabarete-real-estate/`, 'es-DO': `${BASE}/es/bienes-raices-cabarete/` } },
+    },
     { url: `${BASE}/rentals/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 1.0 },
     { url: `${BASE}/search/`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },

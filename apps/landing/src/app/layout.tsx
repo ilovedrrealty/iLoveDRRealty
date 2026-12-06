@@ -14,10 +14,10 @@ import MeasurementPreferences from '../components/MeasurementPreferences'
 
 export const metadata: Metadata = {
   title: {
-    default: 'I Love DR Realty — Dominican Republic Real Estate',
+    default: 'Cabarete & Dominican Republic Real Estate',
     template: '%s | I Love DR Realty',
   },
-  description: "The Dominican Republic's real estate marketplace — verified listings, ROI tools, and a bilingual team that's lived the process.",
+  description: 'Buy, sell or rent property in Cabarete, Sosúa and the Dominican Republic. Explore homes, villas, condos and land with I Love DR Realty.',
   metadataBase: new URL('https://ilovedrrealty.com'),
   verification: {
     google: 'a-IQl9jyqfB7NS0m3pHHdnlGBQdf5vxX0Kd_md7dq10',
