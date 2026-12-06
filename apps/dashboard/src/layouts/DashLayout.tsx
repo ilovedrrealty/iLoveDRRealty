@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { lazy, Suspense, useState } from 'react'
 import {
   LayoutDashboard, Heart, Search, MessageCircle, CalendarDays, Calculator,
   BookOpen, ClipboardList, Home, Bell, DollarSign,
@@ -16,6 +16,8 @@ import { ManagementNavigation } from '../components/shared/ManagementNavigation'
 import { InboxUnread } from '../components/inbox/InboxUnread'
 
 const LANDING_URL = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
+const INTERNAL_ASSISTANT_ENABLED = import.meta.env.VITE_INTERNAL_ASSISTANT_ENABLED === 'true'
+const InternalAssistantPanel = lazy(() => import('../components/internal/InternalAssistantPanel'))
 
 const ROLE_ORDER: Role[] = ['Buyer', 'Owner', 'Realtor']
 const ROLE_ACCESS: Record<string, Role[]> = {
@@ -373,6 +375,9 @@ export default function DashLayout({ role, view, go, onLogout, user, children, o
             {topbarLabel}
           </span>
           <div className="flex items-center gap-2.5">
+            {INTERNAL_ASSISTANT_ENABLED ? <Suspense fallback={null}>
+              <InternalAssistantPanel key={JSON.stringify([user.id, user.role, role])} userId={user.id} role={user.role} workspace={role} />
+            </Suspense> : null}
             <div
               className="text-xs px-2.5 py-1 rounded-full font-semibold flex items-center gap-1.5"
               style={{ background: `${tone}15`, color: tone }}

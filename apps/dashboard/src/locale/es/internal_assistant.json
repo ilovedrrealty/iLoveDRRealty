@@ -1,0 +1,25 @@
+{
+  "title": "Asistente del espacio de trabajo",
+  "open": "Abrir el asistente del espacio de trabajo",
+  "close": "Cerrar asistente",
+  "intro": "Pregunta sobre tu panel, propiedades y trabajos de tus proyectos.",
+  "information": "Información y orientación. Usa una página enlazada para hacer cambios.",
+  "question": "Tu pregunta",
+  "placeholder": "¿Cómo encuentro los proyectos de mi propiedad?",
+  "ask": "Preguntar",
+  "cancel": "Cancelar pregunta",
+  "new_question": "Nueva pregunta",
+  "try_again": "Intentar de nuevo",
+  "refresh": "Actualizar cuenta",
+  "sources": "Páginas relacionadas",
+  "states": {
+    "idle": "¿Qué te gustaría encontrar?",
+    "connecting": "Comprobando tu espacio de trabajo…",
+    "working": "Buscando información…",
+    "unavailable": "El asistente no está disponible en este momento. Puedes seguir usando tu panel.",
+    "access-changed": "No pudimos confirmar el acceso a tu cuenta. Actualiza la página para continuar.",
+    "canceled": "Pregunta cancelada.",
+    "busy": "El asistente está ocupado. Vuelve a preguntar en unos momentos.",
+    "invalid": "Escribe una pregunta más corta usando texto sencillo."
+  }
+}
