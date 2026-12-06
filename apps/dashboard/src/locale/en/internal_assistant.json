@@ -1,0 +1,25 @@
+{
+  "title": "Workspace assistant",
+  "open": "Open workspace assistant",
+  "close": "Close assistant",
+  "intro": "Ask about your dashboard, properties and current project work.",
+  "information": "Information and guidance. Use a linked page to make changes.",
+  "question": "Your question",
+  "placeholder": "How can I find my property projects?",
+  "ask": "Ask",
+  "cancel": "Cancel question",
+  "new_question": "New question",
+  "try_again": "Try again",
+  "refresh": "Refresh account",
+  "sources": "Related pages",
+  "states": {
+    "idle": "What would you like help finding?",
+    "connecting": "Checking your workspace…",
+    "working": "Looking up information…",
+    "unavailable": "The assistant is unavailable right now. You can continue using your dashboard.",
+    "access-changed": "Your account access could not be confirmed. Refresh the page to continue.",
+    "canceled": "Question canceled.",
+    "busy": "The assistant is busy. Please try your question again shortly.",
+    "invalid": "Enter a shorter question using plain text."
+  }
+}
