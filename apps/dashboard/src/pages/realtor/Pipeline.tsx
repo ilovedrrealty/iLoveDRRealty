@@ -197,6 +197,7 @@ export function Pipeline({ user }: { user?: UserInfo }) {
       <LeadDetailPanel
         allowContactShare={!!user && selectedLead?.assigned_realtor_id === user.id}
         lead={selectedLead}
+        allowManualFollowUp={!!user && selectedLead?.assigned_realtor_id === user.id}
         realtors={[]}
         onClose={() => setSelectedLead(null)}
         onAssigned={() => {}}

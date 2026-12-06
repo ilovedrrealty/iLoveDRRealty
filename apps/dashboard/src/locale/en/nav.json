@@ -1,5 +1,6 @@
 {
   "general": "General",
+  "inbox": "Inbox",
   "communications": "Email operations",
   "property-network": "Projects & member community",
   "management_portal": "Kaoba management portal",
@@ -58,5 +59,6 @@
   },
   "lead-delivery": "Lead delivery",
   "location-review": "Property locations",
-  "property-management": "Property management"
+  "property-management": "Property management",
+  "sale-properties": "All properties for sale"
 }

@@ -19,6 +19,8 @@ import { OwnerBookings } from './owner/Bookings'
 import { OwnerLeads } from './owner/Leads'
 import { Earnings } from './owner/Earnings'
 import { RealtorListings } from './realtor/Listings'
+import { RealtorSaleProperties } from './realtor/SaleProperties'
+import { canBrowseSales } from '../lib/saleCatalog'
 import { SubmitListing } from './realtor/SubmitListing'
 import { OwnerSubmitListing } from './owner/SubmitListing'
 import { RealtorCalendar } from './realtor/Calendar'
@@ -35,6 +37,7 @@ import ProfessionalDirectory from './shared/ProfessionalDirectory'
 import { ToolHub } from './shared/ToolHub'
 import { PropertyManagement } from './shared/PropertyManagement'
 import { PropertyNetwork } from './shared/PropertyNetwork'
+import { NativeInbox } from './shared/Inbox'
 import { Shortlists } from './shared/Shortlists'
 import { Viewings } from './shared/Viewings'
 import { TransactionRooms } from './shared/TransactionRooms'
@@ -81,9 +84,10 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
 
   function getPageTitle(v: string): string {
     if (v === 'clients') return tNav('clients')
+    if (v === 'inbox') return tNav('inbox')
     if (v === 'transactions' || v === 'transaction-lead') return tNav('transactions')
     if ((v === 'shortlists' || v === 'viewings') && canUseShortlists) return tNav(v)
-    if (['resources', 'research', 'professional-profile', 'professional-directory', 'buyer-tools', 'owner-tools', 'realtor-tools', 'property-management', 'property-network'].includes(v)) return tNav(v)
+    if (['resources', 'research', 'professional-profile', 'professional-directory', 'buyer-tools', 'owner-tools', 'realtor-tools', 'property-management', 'property-network', 'sale-properties'].includes(v)) return tNav(v)
     const key = `pages.${v}`
     if (role === 'Buyer')   return tBuyer(key,   { defaultValue: tBuyer('pages.home') })
     if (role === 'Owner')   return tOwner(key,   { defaultValue: tOwner('pages.home') })
@@ -126,6 +130,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
     }
 
     switch (view) {
+      case 'inbox': return <NativeInbox key={user.id} user={user} />
       // Buyer
       case 'saved':      return <SavedHomes openShortlists={canUseShortlists ? () => go('shortlists') : undefined} />
       case 'shortlists': return canUseShortlists ? <Shortlists user={user} /> : <p>{tNav('section_unavailable')}</p>
@@ -146,6 +151,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
       // Owner
       case 'earnings':   return <Earnings tone={tone} go={go} />
       // Realtor
+      case 'sale-properties': return canBrowseSales(user.role) ? <RealtorSaleProperties /> : <p>{tNav('section_unavailable')}</p>
       case 'pipeline':   return <Pipeline user={user} />
       case 'clients': return user.role === 'realtor' || user.role === 'admin' ? <RealtorClients /> : <p>{tNav('section_unavailable')}</p>
       case 'research':   return <ResearchTools user={user} />
