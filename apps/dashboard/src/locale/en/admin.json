@@ -882,6 +882,7 @@
   },
   "assignment_refresh": {
     "inactive": "Refresh current assignment details to continue.",
+    "retired": "Reopen this account to check its current assignment.",
     "reading": "Refreshing current assignment…",
     "ready": "Current assignment details are up to date.",
     "saving": "Saving assignment…",

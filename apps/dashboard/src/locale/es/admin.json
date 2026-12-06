@@ -882,6 +882,7 @@
   },
   "assignment_refresh": {
     "inactive": "Actualiza los datos de la asignación para continuar.",
+    "retired": "Abre de nuevo esta cuenta para comprobar su asignación actual.",
     "reading": "Actualizando la asignación actual…",
     "ready": "Los datos de la asignación están actualizados.",
     "saving": "Guardando la asignación…",

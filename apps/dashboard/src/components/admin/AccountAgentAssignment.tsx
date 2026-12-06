@@ -27,8 +27,8 @@ export function AccountAgentAssignment({ targetId, agents, onCurrent }: {
   return <section aria-label={t('agent_choices.assigned_agent')} aria-busy={busy} className="min-w-0 space-y-3">
     <h3 className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-widest text-dim"><UserCheck size={11} aria-hidden="true" />{t('agent_choices.assigned_agent')}</h3>
     {current ? <p className="break-words text-sm font-semibold text-ink">{current.realtorId ? current.realtorName || t('agent_choices.unavailable_current') : t('agent_choices.none')}</p> : null}
-    <p role={['denied', 'read_failed', 'saved_unverified', 'unconfirmed', 'refused'].includes(state.stage) ? 'alert' : 'status'} className="text-xs leading-relaxed text-ink2">{t(`assignment_refresh.${state.stage}`)}</p>
-    {state.stage !== 'denied' ? <>
+    <p role={['denied', 'read_failed', 'saved_unverified', 'unconfirmed', 'refused'].includes(state.stage) ? 'alert' : 'status'} className="text-xs leading-relaxed text-ink2">{t(`assignment_refresh.${state.stage === 'retired' && state.outcome === 'unknown' ? 'unconfirmed' : state.stage}`)}</p>
+    {state.stage !== 'denied' && state.stage !== 'retired' ? <>
       <label htmlFor={inputId} className="block text-xs font-semibold text-ink2">{t('agent_choices.assigned_agent')}</label>
       <div className="flex min-w-0 flex-wrap gap-2">
         <select id={inputId} value={state.selected} onChange={event => controller.choose(event.target.value)} disabled={!writable}

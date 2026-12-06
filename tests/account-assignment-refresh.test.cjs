@@ -89,6 +89,9 @@ test('unknown PUT outcome never retries and remains write-locked even after a cu
   await e.controller.refresh(); assert.equal(e.controller.getSnapshot().stage, 'unconfirmed')
   e.controller.choose(NEXT); await e.controller.save(); assert.equal(e.calls.filter(x => x.kind === 'write').length, 1)
   assert.equal(e.controller.getSnapshot().outcome, 'unknown')
+  e.controller.retire(); await e.controller.refresh(); e.controller.choose(NEXT); await e.controller.save()
+  assert.equal(e.controller.getSnapshot().stage, 'retired'); assert.equal(e.controller.getSnapshot().outcome, 'unknown')
+  assert.equal(e.calls.filter(x => x.kind === 'write').length, 1)
 })
 
 test('denied write or read clears assignment and cannot offer refresh or another write', async () => {
@@ -114,20 +117,27 @@ test('retired or disposed target ignores held initial reads and held post-save r
     if (phase === 'post') await until(() => e.calls.filter(x => x.kind === 'read').length === 2)
     const updates = e.updates.length; e.controller.dispose()
     held.resolve(e.api.decodeAccountAssignment([row(ID, AGENT)], ID)); await pending
-    assert.equal(e.controller.getSnapshot().current, null); assert.equal(e.controller.getSnapshot().stage, 'inactive')
+    assert.equal(e.controller.getSnapshot().current, null); assert.equal(e.controller.getSnapshot().stage, 'retired')
     assert.equal(e.updates.length, updates)
   }
 })
 
-test('duplicate pending saves send one PUT and late204 after logout/close retirement cannot read or claim another target', async () => {
+test('held logout permanently refuses refresh/save after retirement and ignored late204 cannot revive the account', async () => {
   for (const action of ['retire', 'dispose']) {
     const held = deferred(), e = fixture({ write: () => held.promise })
     await ready(e); e.controller.choose(AGENT); const pending = e.controller.save(); await until(() => e.calls.some(x => x.kind === 'write'))
     await e.controller.save(); assert.equal(e.calls.filter(x => x.kind === 'write').length, 1)
     e.controller[action](); assert.equal(e.calls.find(x => x.kind === 'write').signal.aborted, true)
-    held.resolve(); await pending
+    await e.controller.refresh(); e.controller.choose(NEXT); await e.controller.save()
     assert.equal(e.calls.filter(x => x.kind === 'read').length, 1)
-    assert.equal(e.controller.getSnapshot().current, null); assert.equal(e.controller.getSnapshot().stage, 'inactive')
+    assert.equal(e.calls.filter(x => x.kind === 'write').length, 1)
+    assert.equal(e.controller.getSnapshot().outcome, 'unknown')
+    held.resolve(); await pending
+    await e.controller.refresh(); e.controller.choose(NEXT); await e.controller.save()
+    assert.equal(e.calls.filter(x => x.kind === 'read').length, 1)
+    assert.equal(e.calls.filter(x => x.kind === 'write').length, 1)
+    assert.equal(e.controller.getSnapshot().current, null); assert.equal(e.controller.getSnapshot().stage, 'retired')
+    assert.equal(e.controller.getSnapshot().outcome, 'unknown')
   }
 })
 

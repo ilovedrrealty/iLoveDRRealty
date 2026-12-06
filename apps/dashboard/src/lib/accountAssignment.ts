@@ -16,7 +16,7 @@ export interface AccountAssignmentWire {
   read(targetId: string, signal: AbortSignal): Promise<AccountAssignmentCurrent>
   write(targetId: string, realtorId: string | null, signal: AbortSignal): Promise<void>
 }
-export type AccountAssignmentStage = 'inactive' | 'reading' | 'ready' | 'saving' | 'saved' | 'read_failed' | 'saved_unverified' | 'unconfirmed' | 'refused' | 'denied'
+export type AccountAssignmentStage = 'inactive' | 'retired' | 'reading' | 'ready' | 'saving' | 'saved' | 'read_failed' | 'saved_unverified' | 'unconfirmed' | 'refused' | 'denied'
 export interface AccountAssignmentState {
   targetId: string
   stage: AccountAssignmentStage
@@ -91,8 +91,10 @@ export class AccountAssignmentController {
     }
   }
   retire = () => {
+    const outcome = this.state.stage === 'saving' ? 'unknown' : this.state.outcome
+    this.disposed = true
     ++this.generation; this.active?.abort(); this.active = null
-    this.update({ targetId: this.targetId, stage: 'inactive', current: null, selected: '', outcome: 'none' })
+    this.update({ targetId: this.targetId, stage: 'retired', current: null, selected: '', outcome })
   }
   dispose = () => { this.disposed = true; this.retire() }
 }
