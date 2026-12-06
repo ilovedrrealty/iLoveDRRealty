@@ -26,7 +26,7 @@ function requireValue(value: unknown): asserts value { if (!value) throw new Int
 function object(value: unknown, keys: string[]): Record<string, unknown> {
   requireValue(value !== null && typeof value === 'object' && !Array.isArray(value))
   const row = value as Record<string, unknown>
-  requireValue(Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key)))
+  requireValue(Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key)))
   return row
 }
 function text(value: unknown, minimum: number, maximum: number): string {
@@ -124,7 +124,7 @@ async function post(path: 'session' | 'turn', body: string, signal: AbortSignal,
       const error = object(value, ['error'])
       const issues: Record<string, InternalAssistantIssue> = { assistant_busy: 'busy', invalid_assistant_request: 'invalid',
         assistant_disabled: 'unavailable', assistant_unavailable: 'unavailable', assistant_timeout: 'unavailable', assistant_canceled: 'canceled' }
-      requireValue(typeof error.error === 'string' && Object.hasOwn(issues, error.error))
+      requireValue(typeof error.error === 'string' && Object.prototype.hasOwnProperty.call(issues, error.error))
       throw new InternalAssistantError(issues[error.error])
     }
     return value
