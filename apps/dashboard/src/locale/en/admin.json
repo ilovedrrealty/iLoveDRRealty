@@ -880,6 +880,19 @@
     "util_parking": "Parking",
     "util_laundry": "Laundry"
   },
+  "assignment_refresh": {
+    "inactive": "Refresh current assignment details to continue.",
+    "reading": "Refreshing current assignment…",
+    "ready": "Current assignment details are up to date.",
+    "saving": "Saving assignment…",
+    "saved": "Assignment saved. Current details refreshed.",
+    "read_failed": "Current assignment could not be verified. Refresh the details before making a change.",
+    "saved_unverified": "Assignment saved, but current details could not be refreshed.",
+    "unconfirmed": "The assignment response was not confirmed. Refresh the page before another change.",
+    "refused": "The assignment was not saved. Refresh current details before another change.",
+    "denied": "Account access could not be confirmed. Refresh the page to continue.",
+    "refresh": "Refresh current details"
+  },
   "bulk_import_page": {
     "upload_title": "Upload CSV",
     "upload_desc": "Upload a partner CSV file to create listings in bulk. Each row becomes a listing; photos are downloaded from the photo_urls column and re-hosted on our storage.",

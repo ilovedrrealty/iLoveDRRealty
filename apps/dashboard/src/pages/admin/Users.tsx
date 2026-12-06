@@ -16,6 +16,7 @@ import { TONE, FilterPills, ROLE_COLOR, STATUS_STYLE } from './shared'
 import { AddUserPanel }    from '../../components/admin/AddUserPanel'
 import { UserDetailPanel } from '../../components/admin/UserDetailPanel'
 import { ConfirmModal }    from '../../components/shared/ConfirmModal'
+import type { AccountAssignmentCurrent } from '../../lib/accountAssignment'
 
 const ROLE_PILLS   = ['All', 'Buyer', 'Owner', 'Realtor', 'Admin']
 const STATUS_PILLS = ['All', 'Active', 'Pending', 'Suspended']
@@ -174,6 +175,12 @@ export function AdminUsers() {
   function handleRoleChange(userId: string, newRole: string) {
     setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u))
     setSelectedUser(prev => prev?.id === userId ? { ...prev, role: newRole } : prev)
+  }
+
+  function handleAssignmentCurrent(current: AccountAssignmentCurrent) {
+    const assignment = { assigned_realtor_id: current.realtorId, assigned_realtor_name: current.realtorName }
+    setUsers(previous => previous.map(user => user.id === current.id ? { ...user, ...assignment } : user))
+    setSelectedUser(previous => previous?.id === current.id ? { ...previous, ...assignment } : previous)
   }
 
   const now          = new Date()
@@ -564,6 +571,7 @@ export function AdminUsers() {
         onApproveUpgrade={handleApproveUpgrade}
         onRejectUpgrade={handleRejectUpgrade}
         onRoleChange={handleRoleChange}
+        onAssignmentCurrent={handleAssignmentCurrent}
       />
     </div>
   )

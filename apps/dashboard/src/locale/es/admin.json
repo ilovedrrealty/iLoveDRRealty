@@ -880,6 +880,19 @@
     "util_parking": "Estacionamiento",
     "util_laundry": "Lavandería"
   },
+  "assignment_refresh": {
+    "inactive": "Actualiza los datos de la asignación para continuar.",
+    "reading": "Actualizando la asignación actual…",
+    "ready": "Los datos de la asignación están actualizados.",
+    "saving": "Guardando la asignación…",
+    "saved": "Asignación guardada. Datos actuales actualizados.",
+    "read_failed": "No se pudo verificar la asignación actual. Actualiza los datos antes de hacer un cambio.",
+    "saved_unverified": "La asignación se guardó, pero no se pudieron actualizar los datos actuales.",
+    "unconfirmed": "No se confirmó la respuesta de la asignación. Actualiza la página antes de otro cambio.",
+    "refused": "La asignación no se guardó. Actualiza los datos actuales antes de otro cambio.",
+    "denied": "No se pudo confirmar el acceso a la cuenta. Actualiza la página para continuar.",
+    "refresh": "Actualizar datos actuales"
+  },
   "bulk_import_page": {
     "upload_title": "Subir CSV",
     "upload_desc": "Sube un archivo CSV de un socio para crear propiedades en masa. Cada fila se convierte en una propiedad; las fotos se descargan de la columna photo_urls y se alojan en nuestro almacenamiento.",
