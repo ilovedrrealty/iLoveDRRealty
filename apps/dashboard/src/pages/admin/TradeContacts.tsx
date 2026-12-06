@@ -14,6 +14,9 @@ import { DirectoryAreaMap } from '../../components/shared/DirectoryAreaMap'
 import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
 import { ShareContactButton } from '../../components/shared/ShareContactDialog'
+import { ContactExportActions } from '../../components/shared/ContactExportDialog'
+import { CONTACT_EXPORT_SELECTION_LIMIT, toggleContactSelection } from '../../lib/contactExport'
+import { exportTradeContacts, tradeExportFields } from '../../lib/directoryContactExport'
 import { professionalButton, professionalInput, professionalPrimary } from '../../components/shared/ProfessionalFields'
 
 const emptyFilters: TradeContactFilters = { q: '', category: '', subtype: '', province: '', locality: '', service_area: '', verification_status: '', contact_channel: '', map_area: '', location_status: 'all' }
@@ -33,14 +36,18 @@ type ImportMessage = {
 }
 type ReviewedBatch = { entries: TradeContactEntry[]; result: TradeContactImport; preserveSourceDetails?: true }
 
-function ContactRecord({ entry }: { entry: TradeContact }) {
+function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }: { entry: TradeContact; selected?: boolean; onSelect?: (checked: boolean) => void; selectionDisabled?: boolean }) {
   const { t } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
+  const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const location = [entry.locality, entry.province].filter(Boolean).join(', ')
   return <article className="min-w-0 rounded-xl border border-line bg-white p-4 sm:p-5">
+    {onSelect && <label className="mb-3 flex items-start gap-2 text-sm font-semibold text-ink"><input type="checkbox" className="mt-1 accent-coral" checked={!!selected} disabled={selectionDisabled} onChange={event => onSelect(event.target.checked)} /><span>{exportT('select_contact', { name: entry.name })}</span></label>}
     <h2 className="text-base font-bold text-ink [overflow-wrap:anywhere]">{entry.name}</h2>
     <p className="mt-1 text-sm text-ink2 [overflow-wrap:anywhere]">
       {[entry.category, entry.subtype, location].filter(Boolean).join(' · ')}
     </p>
+    {entry.address && <p className="mt-2 text-sm text-ink2 [overflow-wrap:anywhere]">{entry.address}</p>}
+    {!entry.phone && !entry.email && !entry.website && <p className="mt-2 text-sm text-ink2">{exportT('missing_contact')}</p>}
     <details className="mt-3 border-t border-line pt-3">
       <summary className="min-h-9 cursor-pointer text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-coral">
         {t('details')}
@@ -75,7 +82,7 @@ function ContactRecord({ entry }: { entry: TradeContact }) {
       </div>}
     </details>
     <div className="mt-4 space-y-3">
-      <ShareContactButton key={entry.id} contact={{ name: entry.name, email: entry.email, phone: entry.phone }} />
+      <ShareContactButton key={entry.id} contact={{ name: entry.name, email: entry.email, phone: entry.phone }} source={{ kind: 'trade', id: entry.id }} />
       <ProfileShareActions kind="contact" identifier={entry.id} />
     </div>
   </article>
@@ -110,7 +117,8 @@ function ContactEntryForm({ disabled, onPreview }: { disabled: boolean; onPrevie
 }
 
 export function AdminTradeContacts() {
-  const { t } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
+  const { t, i18n } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
+  const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const { t: shareT } = useTranslation('contact_share')
   const [params, setParams] = useSearchParams()
   const contactValues = params.getAll('contact')
@@ -119,6 +127,7 @@ export function AdminTradeContacts() {
   const accessEpoch = useRef(0)
   const [inputs, setInputs] = useState(emptyFilters)
   const [filters, setFilters] = useState(emptyFilters)
+  const [checkedIds, setCheckedIds] = useState<string[]>([])
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState(emptyPage)
   const [loading, setLoading] = useState(true)
@@ -136,6 +145,9 @@ export function AdminTradeContacts() {
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const requestKey = JSON.stringify([filters, offset, revision])
   const detailKey = JSON.stringify([contactId, revision])
+  const selectionKey = JSON.stringify(filters)
+
+  useEffect(() => { setCheckedIds([]) }, [selectionKey, revision, authError, i18n.language])
 
   useEffect(() => {
     const revalidate = () => { if (document.visibilityState === 'visible') setRevision(value => value + 1) }
@@ -257,11 +269,14 @@ export function AdminTradeContacts() {
     {receipt && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-900">
       {t('saved', receipt)}
     </p>}
-    <form className={`${panel} grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3`} onSubmit={search}>
-      {(['q', 'category', 'subtype', 'province', 'locality', 'service_area'] as const).map(key => <label key={key} className="min-w-0 text-sm font-semibold text-ink">
+    <form className={`${panel} space-y-4`} onSubmit={search}>
+      <label className="block min-w-0 text-sm font-semibold text-ink"><span className="mb-1.5 block">{t('filters.q')}</span><input className={professionalInput} type="search" value={inputs.q} maxLength={tradeContactFilterLimits.q} onChange={event => setInputs(previous => ({ ...previous, q: event.target.value }))} /></label>
+      <details className="rounded-xl border border-line p-3"><summary className="cursor-pointer text-sm font-bold text-ink">{exportT('filter_panel')}</summary><div className="mt-4 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {(['category', 'subtype', 'province', 'locality', 'service_area'] as const).map(key => <label key={key} className="min-w-0 text-sm font-semibold text-ink">
         <span className="mb-1.5 block">{t(`filters.${key}`)}</span>
-        <input className={professionalInput} type={key === 'q' ? 'search' : 'text'} value={inputs[key] ?? ''} maxLength={tradeContactFilterLimits[key]} list={key === 'q' ? undefined : `trade-contact-${key}`}
-          onChange={event => setInputs(previous => ({ ...previous, [key]: event.target.value }))} />
+        <span className="relative block"><select className={`${professionalInput} appearance-none pr-10`} value={inputs[key] ?? ''} onChange={event => setInputs(previous => ({ ...previous, [key]: event.target.value }))}><option value="">{t('any_filter')}</option>
+          {(options[key === 'category' ? 'categories' : key === 'province' ? 'provinces' : key === 'locality' ? 'localities' : key === 'subtype' ? 'subtypes' : 'service_areas'] ?? []).map(value => <option key={value} value={value}>{value}</option>)}
+        </select><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2"><path d="m5 7 5 5 5-5" stroke="currentColor" strokeWidth="1.5" /></svg></span>
       </label>)}
       {(['verification_status', 'contact_channel'] as const).map(key => <label key={key} className="min-w-0 text-sm font-semibold text-ink">
         <span className="mb-1.5 block">{t(`filters.${key}`)}</span>
@@ -274,9 +289,7 @@ export function AdminTradeContacts() {
             <option key={value} value={value}>{t(key === 'verification_status' ? `statuses.${value}` : `channels.${value}`)}</option>)}
         </select>
       </label>)}
-      {(['category', 'subtype', 'province', 'locality', 'service_area'] as const).map(key => <datalist key={key} id={`trade-contact-${key}`}>
-        {(options[key === 'category' ? 'categories' : key === 'province' ? 'provinces' : key === 'locality' ? 'localities' : key === 'subtype' ? 'subtypes' : 'service_areas'] ?? []).map(value => <option key={value} value={value} />)}
-      </datalist>)}
+      </div></details>
       <div className="flex flex-wrap gap-2"><button type="submit" className={professionalButton}>{t('search')}</button>
         <button type="button" className={professionalButton} onClick={clearFilters}>{t('clear_filters')}</button></div>
     </form>
@@ -287,9 +300,13 @@ export function AdminTradeContacts() {
         {map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area ?? ''} locationStatus={filters.location_status ?? 'all'}
           onArea={key => chooseLocation(key, 'all')} onLocationStatus={status => chooseLocation('', status)} onClear={clearFilters} />}
         <p role="status" className="text-sm text-ink2">{t('results', { count: page.total })}</p>
+        <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(entry => entry.id)} onSelection={setCheckedIds} total={page.total}
+          columns={tradeExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))} contextKey={JSON.stringify([selectionKey, revision, i18n.language])} filename="trade-contacts"
+          load={request => exportTradeContacts(request, filters)}
+          onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null); setReview(null); setReceipt(null); setImportError(null); setCheckedIds([]); setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] }) }} />
         {!page.items.length && <p className={`${panel} text-sm text-ink2`}>{t('empty')}</p>}
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} />)}
+          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} selected={checkedIds.includes(entry.id)} selectionDisabled={!checkedIds.includes(entry.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onSelect={checked => setCheckedIds(ids => toggleContactSelection(ids, entry.id, checked))} />)}
         </div>
         {page.total > TRADE_CONTACT_PAGE_SIZE && <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3">
           <button type="button" className={professionalButton} disabled={offset === 0}

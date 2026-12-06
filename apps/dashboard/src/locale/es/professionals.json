@@ -171,6 +171,43 @@
   "private_badge": "Borrador privado",
   "not_pending": "Solo un perfil enviado puede aprobarse o devolverse para cambios.",
   "company_help": "Agentes inmobiliarios: indica arriba el nombre de tu empresa o negocio independiente y tu nombre como persona de contacto. Se aceptan profesionales de otras empresas; el perfil del directorio no da acceso a las cuentas del equipo de iLoveDR Realty.",
+  "contact_export": {
+    "filter_panel": "Filtros",
+    "open": "Exportar contactos",
+    "title": "Elige los contactos para descargar",
+    "help": "Primero usa la búsqueda y los filtros desplegables, o marca contactos individuales en varias páginas. Solo se incluirán las columnas que elijas. Antes de preparar el archivo, se vuelven a consultar los datos con tu acceso actual.",
+    "scope": "¿Qué contactos?",
+    "selected_scope": "Contactos marcados ({{count}})",
+    "filtered_scope": "Todos los contactos que coinciden con los filtros aplicados ({{count}})",
+    "selected": "{{count}} marcados · hasta {{limit}} contactos individuales",
+    "select_contact": "Seleccionar {{name}} para exportar",
+    "check_page": "Marcar esta página",
+    "uncheck_page": "Desmarcar esta página",
+    "clear": "Quitar contactos marcados",
+    "columns": "Columnas a incluir",
+    "download": "Descargar CSV",
+    "close": "Cerrar",
+    "cancel": "Cancelar exportación",
+    "loading": "Preparando {{count}} contactos…",
+    "ready": "La descarga CSV está lista. Una celda vacía indica que el directorio no tiene ese dato.",
+    "filter_limit": "Reduce los filtros a {{limit}} contactos o menos, o marca contactos individuales.",
+    "missing_contact": "Este contacto todavía no tiene teléfono, correo ni sitio web registrados.",
+    "errors": {
+      "limit": "La exportación es demasiado grande. Reduce los filtros, los contactos o las columnas.",
+      "changed": "El directorio cambió mientras se preparaba el archivo. Actualiza los resultados e inténtalo de nuevo.",
+      "protocol": "No se pudieron verificar los datos. Actualiza los resultados antes de intentarlo de nuevo.",
+      "empty": "No hay contactos disponibles para esta selección.",
+      "failed": "No pudimos preparar la exportación. No se descargó ningún archivo. Puedes volver a intentarlo.",
+      "canceled": "La exportación se canceló o agotó el tiempo de espera. Puedes volver a intentarlo."
+    },
+    "fields": {
+      "business_name": "Nombre del negocio", "name": "Negocio u organización", "contact_name": "Persona de contacto", "contact_title": "Cargo del contacto",
+      "category": "Categoría", "categories": "Servicios", "subtype": "Tipo de negocio", "province": "Provincia", "locality": "Ciudad o localidad",
+      "service_area": "Área de servicio", "service_areas": "Áreas de servicio", "languages": "Idiomas", "description": "Detalles del negocio",
+      "phone": "Teléfono", "email": "Correo electrónico", "whatsapp": "WhatsApp", "website": "Sitio web", "address": "Dirección", "postal_code": "Código postal",
+      "source_authority": "Fuente de información", "source_url": "Enlace de la fuente", "verified_on": "Fecha de revisión de la fuente", "verification_status": "Estado de la fuente"
+    }
+  },
   "directory_search": {
     "search": "Buscar servicios o negocios",
     "search_placeholder": "Nombre del negocio o servicio…",
