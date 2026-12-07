@@ -3,6 +3,8 @@ import type { PropertyAction, PropertyActionReceipt, PropertyIntent } from '../a
 import type { InternalAssistantSession } from '../api/internalAssistant'
 import { internalAssistantScopeKey } from './internalAssistant'
 import type { InternalAssistantScope } from './internalAssistant'
+import { ActionContinuityConflict } from './internalActionContinuity'
+import type { ActionContinuityStore } from './internalActionContinuity'
 
 export interface ActionDraft { action: PropertyAction; target: string; fields: Readonly<Record<string, string>> }
 export interface PropertyActionWire {
@@ -16,6 +18,7 @@ export type ActionStage = 'idle' | 'previewing' | 'ready' | 'executing' | 'check
 export interface ActionViewState {
   scope: string; stage: ActionStage; draft: ActionDraft; requestId: string | null
   receipt: PropertyActionReceipt | null; confirmation: string
+  executionPossible: boolean
 }
 const emptyDraft = (action: PropertyAction = 'listing.create_draft'): ActionDraft => {
   const fields: Record<string, string> = {}
@@ -35,7 +38,7 @@ export function draftIntent(draft: ActionDraft): PropertyIntent {
   return normalizePropertyIntent({ action: draft.action, ...(draft.action === 'listing.create_draft' ? {} : { target_id: draft.target.trim() }), payload })
 }
 
-/** Memory-only action owner. No automatic execute/replay; status resolves doubt. */
+/** Private facts stay in memory; opaque continuity prevents a fresh-key replay. */
 export class InternalPropertyActionsController {
   private scope: InternalAssistantScope
   private state: ActionViewState
@@ -43,13 +46,20 @@ export class InternalPropertyActionsController {
   private generation = 0
   private retired = false
   private listeners = new Set<() => void>()
-  constructor(private readonly wire: PropertyActionWire, scope: InternalAssistantScope,
+  constructor(private readonly wire: PropertyActionWire, scope: InternalAssistantScope, private readonly continuity: ActionContinuityStore,
     private readonly uuid: () => string = () => crypto.randomUUID()) {
-    this.scope = Object.freeze({ ...scope }); this.state = this.empty()
+    this.scope = Object.freeze({ ...scope }); this.state = this.restored()
   }
   private empty(stage: ActionStage = 'idle', requestId: string | null = null): ActionViewState {
     return Object.freeze({ scope: internalAssistantScopeKey(this.scope), stage, requestId,
-      draft: emptyDraft(), receipt: null, confirmation: '' })
+      draft: emptyDraft(), receipt: null, confirmation: '', executionPossible: false })
+  }
+  private restored(): ActionViewState {
+    if (this.scope.role !== 'admin') return this.empty()
+    try {
+      const prior = this.continuity.read(this.scope.userId)
+      return prior ? Object.freeze({ ...this.empty('unknown', prior.request_id), executionPossible: prior.phase === 'execution-possible' }) : this.empty()
+    } catch { return this.empty('unavailable') }
   }
   getSnapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => this.listeners.delete(listener) }
@@ -62,11 +72,12 @@ export class InternalPropertyActionsController {
   private identity(session: InternalAssistantSession) { return session.role === 'admin' && session.user_id === this.scope.userId }
   /** Explicit mount/scope effect only; navigation retirement cannot self-revive. */
   activate(scope: InternalAssistantScope) {
-    this.stop(); this.scope = Object.freeze({ ...scope }); this.retired = false; this.update(this.empty())
+    this.stop(); this.scope = Object.freeze({ ...scope }); this.retired = false; this.update(this.restored())
   }
   hide = () => {
     this.stop()
-    this.update(this.empty(this.retired ? 'retired' : this.state.requestId ? 'unknown' : 'idle', this.state.requestId))
+    this.update({ ...this.empty(this.retired ? 'retired' : this.state.requestId ? 'unknown' : 'idle', this.state.requestId),
+      executionPossible: this.state.executionPossible })
   }
   retire = () => { this.retired = true; this.hide() }
   dispose = () => { this.retire(); this.listeners.clear() }
@@ -82,10 +93,25 @@ export class InternalPropertyActionsController {
     this.stop(); this.update({ ...this.empty(), draft: emptyDraft(action) })
   }
   newIntent = () => {
-    // A known pending preview has never dispatched execution. An unknown or
-    // in-flight result must be checked, never replaced by a fresh request UUID.
-    if (!this.admin() || busy(this.state.stage) || ['unknown', 'access-changed'].includes(this.state.stage)) return
+    // Only a never-executed preview-only reference may be discarded. Pending
+    // recovery is a point-in-time read, not proof an earlier execute is gone.
+    if (!this.admin() || busy(this.state.stage) || this.state.executionPossible || this.state.stage === 'access-changed') return
+    if (this.state.requestId) {
+      try {
+        const saved = this.continuity.read(this.scope.userId)
+        if (saved?.phase === 'execution-possible') { this.update({ ...this.empty('unknown', saved.request_id), executionPossible: true }); return }
+        if (this.state.stage === 'unknown' && saved?.phase !== 'preview-only') return
+        this.continuity.clear(this.scope.userId, this.state.requestId)
+      } catch (error) { this.continuityError(error); return }
+    }
     this.stop(); this.update(this.empty())
+  }
+  private continuityError(error: unknown) {
+    this.stop()
+    if (error instanceof ActionContinuityConflict) this.update({ ...this.empty('unknown', error.record.request_id),
+      executionPossible: error.record.phase === 'execution-possible' })
+    else this.update({ ...this.empty(this.state.requestId ? 'unknown' : 'unavailable', this.state.requestId),
+      executionPossible: this.state.executionPossible })
   }
   confirmText = (value: string) => {
     if (this.admin() && this.state.stage === 'ready') this.update({ ...this.state, confirmation: value })
@@ -93,10 +119,20 @@ export class InternalPropertyActionsController {
   private async run(kind: 'preview' | 'execute' | 'status', requestId: string, intent?: PropertyIntent) {
     if (!this.admin() || busy(this.state.stage)) return
     const previous = this.state.receipt, confirmation = this.state.confirmation
+    let executionPossible = this.state.executionPossible || kind !== 'preview'
+    try {
+      const prior = this.continuity.read(this.scope.userId)
+      // A first manual lookup is read-only. Do not durably claim an arbitrary
+      // mistyped/nonexistent reference before the server verifies it exists.
+      if (kind !== 'status') {
+        const saved = this.continuity.claim(this.scope.userId, requestId, executionPossible ? 'execution-possible' : 'preview-only')
+        executionPossible = saved.phase === 'execution-possible'
+      } else if (prior && prior.request_id !== requestId) throw new ActionContinuityConflict(prior)
+    } catch (error) { this.continuityError(error); return }
     this.stop(); const generation = this.generation, key = internalAssistantScopeKey(this.scope)
     const active = new AbortController(); this.active = active
     const stage = kind === 'preview' ? 'previewing' : kind === 'execute' ? 'executing' : 'checking'
-    this.update({ ...this.empty(stage, requestId), ...(kind === 'preview' ? { draft: this.state.draft } : {}) })
+    this.update({ ...this.empty(stage, requestId), executionPossible, ...(kind === 'preview' ? { draft: this.state.draft } : {}) })
     let dispatched = false
     try {
       const session = await this.wire.session(active.signal)
@@ -115,15 +151,27 @@ export class InternalPropertyActionsController {
       const finalSession = await this.wire.session(active.signal)
       if (!this.current(generation, key, active.signal)) return
       if (!this.identity(finalSession) || finalSession.csrf_token !== session.csrf_token) throw new PropertyActionError('access-changed')
-      this.update({ ...this.empty(receipt.state === 'pending' ? 'ready' : receipt.state, requestId), receipt })
+      if (receipt.state === 'pending') {
+        try {
+          const saved = this.continuity.claim(this.scope.userId, requestId, executionPossible ? 'execution-possible' : 'preview-only')
+          executionPossible = saved.phase === 'execution-possible'
+        } catch (error) { this.continuityError(error); return }
+      } else {
+        try { this.continuity.clear(this.scope.userId, requestId) }
+        catch (error) { this.continuityError(error); return }
+        executionPossible = false
+      }
+      this.update({ ...this.empty(receipt.state === 'pending' ? 'ready' : receipt.state, requestId), receipt, executionPossible })
     } catch (error) {
       if (!this.current(generation, key, active.signal)) return
       const issue = error && typeof error === 'object' && 'code' in error ? error.code : 'unavailable'
-      if (issue === 'access-changed') this.update(this.empty('access-changed', requestId))
-      else if (kind === 'preview' && (!dispatched || ['disabled', 'invalid', 'busy'].includes(issue as string))) {
+      if (issue === 'access-changed') this.update({ ...this.empty('access-changed', requestId), executionPossible })
+      else if (kind === 'preview' && !executionPossible && (!dispatched || ['disabled', 'invalid', 'busy'].includes(issue as string))) {
         const draft = this.state.draft
+        try { this.continuity.clear(this.scope.userId, requestId) }
+        catch (error) { this.continuityError(error); return }
         this.update({ ...this.empty(issue === 'invalid' ? 'invalid' : 'unavailable'), draft })
-      } else this.update(this.empty('unknown', requestId))
+      } else this.update({ ...this.empty('unknown', requestId), executionPossible })
     } finally { if (this.active === active) this.active = null }
   }
   preview = async () => {

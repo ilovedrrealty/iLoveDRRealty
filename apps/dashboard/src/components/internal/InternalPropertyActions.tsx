@@ -20,7 +20,8 @@ export default function InternalPropertyActions({ controller, state }: {
   return <section aria-labelledby={id + '-heading'} className="mt-4 border-t border-line pt-4">
     <h3 id={id + '-heading'} className="my-0 text-sm font-semibold text-ink">{t('actions.title')}</h3>
     <p className="text-xs leading-relaxed">{t('actions.intro')}</p>
-    <p role="status" aria-live="polite" className="text-xs leading-relaxed">{t('actions.states.' + state.stage)}</p>
+    <p role="status" aria-live="polite" className="text-xs leading-relaxed">{t(state.stage === 'unknown' && !state.executionPossible
+      ? 'actions.preview_unknown' : 'actions.states.' + state.stage)}</p>
     {!state.requestId && !['retired', 'access-changed'].includes(state.stage) ? <form onSubmit={event => {
       event.preventDefault(); void controller.preview()
     }} className="space-y-3">
@@ -92,9 +93,10 @@ export default function InternalPropertyActions({ controller, state }: {
       </> : null}
       <button type="submit" disabled={busy || !lookupId.trim()} className={button}>{t('actions.check_status')}</button>
     </form> : null}
-    {state.requestId && !busy && !['unknown', 'access-changed', 'retired'].includes(state.stage) ? <button type="button"
+    {state.stage === 'ready' && state.executionPossible ? <p className="text-xs">{t('actions.pending_recovery')}</p> : null}
+    {state.requestId && !busy && !state.executionPossible && !['access-changed', 'retired'].includes(state.stage) ? <button type="button"
       className={button + ' mt-3'} onClick={() => { setLookup(''); controller.newIntent() }}>
-      {t(state.stage === 'ready' ? 'actions.discard_preview' : 'actions.new_action')}
+      {t(['ready', 'unknown'].includes(state.stage) ? 'actions.discard_preview' : 'actions.new_action')}
     </button> : null}
   </section>
 }

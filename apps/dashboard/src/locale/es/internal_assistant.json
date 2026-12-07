@@ -101,6 +101,8 @@
       "share_image_cleared_no_external_generation": "Borra la imagen anterior para compartir; esta acción no genera una imagen de reemplazo.",
       "changed_location_clears_public_coordinates_until_existing_location_review": "Borra las coordenadas públicas hasta revisar la nueva ubicación.",
       "rejection_reason_cleared": "Borra el motivo de rechazo y devuelve la propiedad a revisión."
-    }
+    },
+    "pending_recovery": "Una confirmación anterior podría seguir procesándose. Conserva esta referencia y consulta el resultado, o confirma explícitamente esta misma acción guardada. Solo podrás iniciar otra acción después de un resultado final guardado.",
+    "preview_unknown": "El resultado de la vista previa no está confirmado. Esta vista no ha enviado una confirmación de propiedad. Consulta el estado guardado o descarta explícitamente esta referencia de vista previa."
   }
 }

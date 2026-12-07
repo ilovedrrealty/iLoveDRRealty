@@ -7,6 +7,7 @@ import type { InternalAssistantScope } from '../../lib/internalAssistant'
 import { internalPropertyActionsAPI } from '../../api/internalAssistantActions'
 import { bindPropertyActionLifecycle, InternalPropertyActionsController } from '../../lib/internalAssistantActions'
 import InternalPropertyActions from './InternalPropertyActions'
+import { browserActionContinuity } from '../../lib/internalActionContinuity'
 
 const PROPERTY_ACTIONS_ENABLED = import.meta.env.VITE_INTERNAL_ASSISTANT_ACTIONS_ENABLED === 'true'
 
@@ -14,7 +15,11 @@ export default function InternalAssistantPanel(scope: InternalAssistantScope) {
   const { t, i18n } = useTranslation('internal_assistant')
   const locale = i18n.resolvedLanguage?.startsWith('es') ? 'es' : 'en'
   const [controller] = useState(() => new InternalAssistantController(internalAssistantAPI, scope))
-  const [actions] = useState(() => new InternalPropertyActionsController(internalPropertyActionsAPI, scope))
+  const [actions] = useState(() => new InternalPropertyActionsController(internalPropertyActionsAPI, scope,
+    browserActionContinuity(() => {
+      if (!PROPERTY_ACTIONS_ENABLED) throw new Error('Actions unavailable')
+      return window.localStorage
+    })))
   const actionSnapshot = useSyncExternalStore(actions.subscribe, actions.getSnapshot, actions.getSnapshot)
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const current = snapshot.scope === internalAssistantScopeKey(scope)

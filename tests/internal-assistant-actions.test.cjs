@@ -45,6 +45,8 @@ function receipt(extra = {}) {
 function fixture(options = {}) {
   const load = loader().load, api = load('api/internalAssistantActions.ts')
   const { InternalPropertyActionsController, bindPropertyActionLifecycle } = load('lib/internalAssistantActions.ts')
+  const { browserActionContinuity } = load('lib/internalActionContinuity.ts')
+  const storage = options.storage ?? new MemoryStorage(), continuity = browserActionContinuity(() => storage)
   const calls = [], wire = {
     session: async signal => { calls.push({ kind: 'session', signal }); return options.session
       ? options.session(calls.filter(c => c.kind === 'session').length, signal) : session() },
@@ -55,8 +57,8 @@ function fixture(options = {}) {
     status: async (s, id, signal) => { calls.push({ kind: 'status', session: s, id, signal }); return options.status ? options.status(s, id, signal) : receipt({ request_id: id }) },
   }
   let ids = 0
-  const controller = new InternalPropertyActionsController(wire, options.scope ?? { userId: USER, role: 'admin', workspace: 'Admin' }, () => { ids++; return REQUEST })
-  return { api, controller, calls, bindPropertyActionLifecycle, ids: () => ids }
+  const controller = new InternalPropertyActionsController(wire, options.scope ?? { userId: USER, role: 'admin', workspace: 'Admin' }, continuity, () => { ids++; return ids === 1 ? REQUEST : '70000000-0000-4000-8000-000000000007' })
+  return { api, controller, calls, storage, continuity, bindPropertyActionLifecycle, ids: () => ids }
 }
 function editPlan(e) { e.controller.choose('listing.edit'); e.controller.edit('target', TARGET); e.controller.edit('title', 'Owned changed') }
 async function ready(e) { editPlan(e); await e.controller.preview(); assert.equal(e.controller.getSnapshot().stage, 'ready') }
@@ -66,6 +68,12 @@ class Events {
   addEventListener(name, fn) { if (!this.listeners.has(name)) this.listeners.set(name, new Set()); this.listeners.get(name).add(fn) }
   removeEventListener(name, fn) { this.listeners.get(name)?.delete(fn) }
   emit(name) { for (const fn of this.listeners.get(name) ?? []) fn() }
+}
+class MemoryStorage {
+  values = new Map()
+  getItem(key) { return this.values.get(key) ?? null }
+  setItem(key, value) { this.values.set(key, value) }
+  removeItem(key) { this.values.delete(key) }
 }
 
 test('finite core intent normalizes money and refuses authority, media, unbounded or malformed facts', () => {
@@ -253,7 +261,9 @@ test('actor or workspace replacement during a held confirmation cannot receive t
     const pending = e.controller.execute(); await until(() => e.calls.some(c => c.kind === 'execute'))
     const signal = e.calls.find(c => c.kind === 'execute').signal; e.controller.activate(scope)
     assert.equal(signal.aborted, true); held.resolve(receipt({ state: 'executed' })); await pending
-    const s = e.controller.getSnapshot(); assert.equal(s.stage, 'idle'); assert.equal(s.requestId, null)
+    const s = e.controller.getSnapshot()
+    assert.equal(s.stage, scope.userId === USER ? 'unknown' : 'idle')
+    assert.equal(s.requestId, scope.userId === USER ? REQUEST : null)
     assert.equal(s.receipt, null); assert.equal(s.confirmation, ''); assert.equal(s.draft.fields.title, undefined)
     assert.equal(e.calls.filter(c => c.kind === 'execute').length, 1)
   }
@@ -288,4 +298,89 @@ test('source wiring keeps independent default-false Admin gate and escaped struc
   assert.ok(ui.includes('controller.execute()') && ui.includes('controller.recover(lookupId)'))
   assert.equal(/dangerouslySetInnerHTML|window\.open|localStorage|sessionStorage|JSON\.parse/.test(ui), false)
   assert.ok(ui.includes('String(value)'))
+})
+
+test('pending status after an uncertain execution never permits discard or a fresh request UUID', async () => {
+  const e = fixture({ execute: async () => { throw new Error('Owned uncertain execution') } })
+  await ready(e); confirm(e); await e.controller.execute(); await e.controller.recover(REQUEST)
+  assert.equal(e.controller.getSnapshot().stage, 'ready')
+  assert.equal(e.controller.getSnapshot().executionPossible, true)
+  e.controller.newIntent(); e.controller.choose('listing.create_draft'); await e.controller.preview()
+  assert.equal(e.ids(), 1); assert.equal(e.calls.filter(c => c.kind === 'preview').length, 1)
+  assert.equal(e.calls.filter(c => c.kind === 'execute').length, 1)
+  assert.equal(e.continuity.read(USER).phase, 'execution-possible')
+})
+
+test('same-actor remount and reload retain unresolved execution until an authoritative terminal status', async () => {
+  const storage = new MemoryStorage(), first = fixture({ storage, execute: async () => { throw new Error('Owned lost reply') } })
+  await ready(first); confirm(first); await first.controller.execute(); first.controller.dispose()
+  const reopened = fixture({ storage, status: async () => receipt({ state: 'executed' }) })
+  reopened.controller.activate({ userId: USER, role: 'admin', workspace: 'Admin' })
+  assert.equal(reopened.controller.getSnapshot().stage, 'unknown')
+  assert.equal(reopened.controller.getSnapshot().requestId, REQUEST)
+  reopened.controller.newIntent(); await reopened.controller.preview(); assert.equal(reopened.ids(), 0)
+  await reopened.controller.recover(REQUEST)
+  assert.equal(reopened.controller.getSnapshot().stage, 'executed'); assert.equal(reopened.continuity.read(USER), null)
+  reopened.controller.newIntent(); assert.equal(reopened.controller.getSnapshot().stage, 'idle')
+  assert.equal(reopened.calls.filter(c => c.kind === 'execute').length, 0)
+  assert.equal(first.calls.filter(c => c.kind === 'execute').length, 1)
+})
+
+test('manual pending recovery is conservative, while an unverified mistyped lookup does not poison durable continuity', async () => {
+  const pending = fixture(); await pending.controller.recover(REQUEST)
+  assert.equal(pending.controller.getSnapshot().stage, 'ready'); assert.equal(pending.controller.getSnapshot().executionPossible, true)
+  assert.equal(pending.continuity.read(USER).phase, 'execution-possible')
+  pending.controller.newIntent(); await pending.controller.preview(); assert.equal(pending.ids(), 0)
+  const missing = fixture({ status: async () => { throw new missing.api.PropertyActionError('access-changed') } })
+  await missing.controller.recover(REQUEST)
+  assert.equal(missing.controller.getSnapshot().stage, 'access-changed')
+  assert.equal(missing.continuity.read(USER), null)
+  assert.equal(missing.calls.filter(c => c.kind === 'execute').length, 0)
+})
+
+test('unavailable, malformed or failed continuity storage refuses network writes instead of falling back', async () => {
+  const unavailable = { getItem() { throw new Error('Owned denied storage') }, setItem() {}, removeItem() {} }
+  const denied = fixture({ storage: unavailable }); editPlan(denied); await denied.controller.preview()
+  assert.equal(denied.calls.length, 0); assert.equal(denied.controller.getSnapshot().stage, 'unavailable')
+  const bad = new MemoryStorage(); bad.setItem('ildr:internal-action:v1:' + USER, '{"version":1,"private":"PRIVATE"}')
+  const malformed = fixture({ storage: bad }); editPlan(malformed); await malformed.controller.preview()
+  assert.equal(malformed.calls.length, 0)
+  const e = fixture(); await ready(e); confirm(e)
+  e.storage.setItem = () => { throw new Error('Owned write failure') }
+  await e.controller.execute()
+  assert.equal(e.calls.filter(c => c.kind === 'execute').length, 0)
+  assert.equal(e.controller.getSnapshot().stage, 'unknown')
+})
+
+test('continuity stores only exact opaque actor/request/phase metadata, refuses conflicts and cannot downgrade execution', () => {
+  const load = loader().load, { browserActionContinuity } = load('lib/internalActionContinuity.ts')
+  const storage = new MemoryStorage(), store = browserActionContinuity(() => storage)
+  store.claim(USER, REQUEST, 'execution-possible'); store.claim(USER, REQUEST, 'preview-only')
+  assert.deepEqual(JSON.parse(storage.getItem('ildr:internal-action:v1:' + USER)), { version: 1, request_id: REQUEST, phase: 'execution-possible' })
+  assert.equal(storage.values.size, 1); assert.equal(store.read(OTHER), null)
+  assert.throws(() => store.claim(USER, OTHER, 'preview-only')); assert.throws(() => store.clear(USER, OTHER))
+  assert.equal(store.read(USER).request_id, REQUEST)
+})
+
+test('only a fresh never-executed preview can be discarded; a phase raised by another view prevents it', async () => {
+  const fresh = fixture(); await ready(fresh)
+  assert.equal(fresh.controller.getSnapshot().executionPossible, false)
+  fresh.controller.newIntent(); assert.equal(fresh.continuity.read(USER), null)
+  assert.equal(fresh.controller.getSnapshot().requestId, null)
+  const changed = fixture(); await ready(changed)
+  changed.continuity.claim(USER, REQUEST, 'execution-possible')
+  changed.controller.newIntent(); await changed.controller.preview()
+  assert.equal(changed.controller.getSnapshot().stage, 'unknown')
+  assert.equal(changed.controller.getSnapshot().executionPossible, true); assert.equal(changed.ids(), 1)
+})
+
+test('an explicit discard of an uncertain preview-only reference does not wait forever for a nonexistent journal', async () => {
+  const e = fixture({ preview: async () => { throw new Error('Owned preview request never arrived') } })
+  editPlan(e); await e.controller.preview()
+  assert.equal(e.controller.getSnapshot().stage, 'unknown'); assert.equal(e.controller.getSnapshot().executionPossible, false)
+  assert.equal(e.continuity.read(USER).phase, 'preview-only')
+  e.controller.newIntent(); assert.equal(e.continuity.read(USER), null)
+  editPlan(e); await e.controller.preview()
+  assert.equal(e.ids(), 2); assert.notEqual(e.calls.filter(c => c.kind === 'preview')[0].id, e.calls.filter(c => c.kind === 'preview')[1].id)
+  assert.equal(e.calls.filter(c => c.kind === 'execute').length, 0)
 })
