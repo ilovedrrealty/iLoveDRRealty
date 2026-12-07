@@ -4,19 +4,29 @@ import { useTranslation } from 'react-i18next'
 import { internalAssistantAPI, internalCitationHref } from '../../api/internalAssistant'
 import { bindInternalAssistantLifecycle, InternalAssistantController, internalAssistantScopeKey } from '../../lib/internalAssistant'
 import type { InternalAssistantScope } from '../../lib/internalAssistant'
+import { internalPropertyActionsAPI } from '../../api/internalAssistantActions'
+import { bindPropertyActionLifecycle, InternalPropertyActionsController } from '../../lib/internalAssistantActions'
+import InternalPropertyActions from './InternalPropertyActions'
+
+const PROPERTY_ACTIONS_ENABLED = import.meta.env.VITE_INTERNAL_ASSISTANT_ACTIONS_ENABLED === 'true'
 
 export default function InternalAssistantPanel(scope: InternalAssistantScope) {
   const { t, i18n } = useTranslation('internal_assistant')
   const locale = i18n.resolvedLanguage?.startsWith('es') ? 'es' : 'en'
   const [controller] = useState(() => new InternalAssistantController(internalAssistantAPI, scope))
+  const [actions] = useState(() => new InternalPropertyActionsController(internalPropertyActionsAPI, scope))
+  const actionSnapshot = useSyncExternalStore(actions.subscribe, actions.getSnapshot, actions.getSnapshot)
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const current = snapshot.scope === internalAssistantScopeKey(scope)
-  const state = current ? snapshot : { ...snapshot, open: false, draft: '', question: '', result: null }
+  const state = current ? (actionSnapshot.stage === 'access-changed'
+    ? { ...snapshot, stage: 'access-changed' as const, draft: '', question: '', result: null } : snapshot)
+    : { ...snapshot, open: false, draft: '', question: '', result: null }
   const titleId = useId(), panelId = useId(), inputId = useId()
   const launcher = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const lifecycle = useRef<ReturnType<typeof bindInternalAssistantLifecycle> | null>(null)
   const close = () => {
+    actions.hide()
     if (lifecycle.current) lifecycle.current.close(); else controller.close()
     launcher.current?.focus()
   }
@@ -30,6 +40,18 @@ export default function InternalAssistantPanel(scope: InternalAssistantScope) {
       if (lifecycle.current === binding) lifecycle.current = null
     }
   }, [controller, scope.userId, scope.role, scope.workspace])
+
+  useLayoutEffect(() => {
+    actions.activate(scope)
+    return bindPropertyActionLifecycle(actions, window, document)
+  }, [actions, scope.userId, scope.role, scope.workspace])
+
+  useLayoutEffect(() => {
+    if (snapshot.stage === 'access-changed') actions.retire()
+  }, [actions, snapshot.stage])
+  useLayoutEffect(() => {
+    if (actionSnapshot.stage === 'access-changed') controller.cancel()
+  }, [controller, actionSnapshot.stage])
 
   useLayoutEffect(() => {
     if (state.open && state.stage === 'idle') input.current?.focus()
@@ -67,8 +89,10 @@ export default function InternalAssistantPanel(scope: InternalAssistantScope) {
         </div> : null}
         {state.stage === 'access-changed' ? <button type="button" onClick={() => window.location.reload()} className="rounded-lg border border-line bg-white px-3 py-2 font-medium cursor-pointer">{t('refresh')}</button> : null}
         {state.stage === 'unavailable' ? <button type="button" onClick={() => void controller.open()} className="rounded-lg border border-line bg-white px-3 py-2 font-medium cursor-pointer">{t('try_again')}</button> : null}
+        {PROPERTY_ACTIONS_ENABLED && scope.role === 'admin' && actionSnapshot.scope === internalAssistantScopeKey(scope)
+          && state.stage !== 'access-changed' ? <InternalPropertyActions controller={actions} state={actionSnapshot} /> : null}
       </div>
-      {!blocked ? <form onSubmit={event => { event.preventDefault(); void controller.submit(locale) }} className="border-t border-line p-4">
+      {!blocked ? <form onSubmit={event => { event.preventDefault(); actions.hide(); void controller.submit(locale) }} className="border-t border-line p-4">
         <label htmlFor={inputId} className="mb-1.5 block text-xs font-semibold text-ink2">{t('question')}</label>
         <textarea ref={input} id={inputId} value={state.draft} onChange={event => controller.edit(event.target.value)}
           disabled={waiting} maxLength={1500} rows={3} placeholder={t('placeholder')}

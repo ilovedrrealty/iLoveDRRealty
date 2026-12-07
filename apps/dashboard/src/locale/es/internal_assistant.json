@@ -21,5 +21,86 @@
     "canceled": "Pregunta cancelada.",
     "busy": "El asistente está ocupado. Vuelve a preguntar en unos momentos.",
     "invalid": "Escribe una pregunta más corta usando texto sencillo."
+  },
+  "actions": {
+    "title": "Acciones de propiedades para Admin",
+    "intro": "Prepara un borrador privado, cambia datos principales o archiva una propiedad. Revisa la vista previa del servidor y confirma la acción exacta. Las cargas de archivos, publicaciones y ajustes se realizan en sus pantallas existentes.",
+    "operation": "Acción",
+    "operations": {
+      "create_draft": "Crear un borrador privado de propiedad",
+      "edit": "Editar datos principales de la propiedad",
+      "archive": "Archivar una propiedad"
+    },
+    "target": "ID de la propiedad",
+    "target_help": "Usa el ID de la propiedad que aparece en su registro del panel.",
+    "edit_help": "Completa solo los datos que deseas cambiar. Los campos vacíos conservan su valor.",
+    "archive_help": "Archivar oculta la propiedad y conserva su registro e historial.",
+    "preview": "Preparar vista previa",
+    "request_id": "Referencia de la acción:",
+    "before": "Datos actuales",
+    "after": "Datos propuestos",
+    "status": "Estado de la propiedad",
+    "expires": "La confirmación vence:",
+    "confirm_help": "Para confirmar esta vista previa exacta, escribe la frase completa que aparece abajo.",
+    "confirm": "Confirmar esta acción",
+    "check_status": "Consultar el resultado guardado",
+    "lookup": "Recuperar una acción anterior por su referencia",
+    "discard_preview": "Descartar esta vista previa sin ejecutar",
+    "new_action": "Preparar otra acción",
+    "unchanged": "Conservar sin cambios",
+    "fields": {
+      "title": "Título",
+      "type": "Tipo de propiedad",
+      "transaction": "Venta o alquiler",
+      "price": "Precio",
+      "location": "Ubicación",
+      "currency": "Moneda",
+      "bedrooms": "Habitaciones",
+      "bathrooms": "Baños",
+      "area_sqft": "Área interior (pies cuadrados)",
+      "lot_size_sqft": "Área del terreno (pies cuadrados)",
+      "description": "Descripción en inglés",
+      "description_es": "Descripción en español"
+    },
+    "values": {
+      "villa": "Villa",
+      "apartment": "Apartamento",
+      "condo": "Condominio",
+      "land": "Terreno",
+      "commercial": "Comercial",
+      "sale": "En venta",
+      "rent": "En alquiler",
+      "both": "Venta y alquiler"
+    },
+    "statuses": {
+      "draft": "Borrador privado",
+      "pending_approval": "Pendiente de revisión",
+      "active": "Activa",
+      "rejected": "Rechazada",
+      "archived": "Archivada"
+    },
+    "states": {
+      "idle": "No se ha enviado ninguna acción de propiedad.",
+      "previewing": "Preparando la vista previa guardada. No se ha confirmado ningún cambio de propiedad.",
+      "ready": "Vista previa guardada. Revisa todos los datos y efectos antes de confirmar.",
+      "executing": "Enviando tu confirmación explícita. Conserva la referencia de esta acción.",
+      "checking": "Consultando el resultado guardado sin repetir la acción.",
+      "unknown": "El resultado no está confirmado. Consulta el estado con esta misma referencia antes de iniciar otra acción.",
+      "executed": "El servidor confirmó que esta acción se aplicó y quedó registrada.",
+      "expired": "Esta vista previa venció sin aplicar el cambio propuesto. Prepara una nueva si todavía es necesaria.",
+      "refused": "La propiedad o su revisión cambió. Esta vista previa fue rechazada sin aplicar el cambio propuesto.",
+      "unavailable": "Las acciones de propiedades no están disponibles ahora. Aquí no se confirma ningún cambio exitoso.",
+      "access-changed": "Tu cuenta o acceso cambió. Actualiza la página y usa la referencia para recuperar el resultado guardado.",
+      "invalid": "Revisa el ID de la propiedad, los campos obligatorios, los importes y los límites permitidos.",
+      "retired": "Esta vista de acción se borró. Actualiza la página de tu cuenta antes de continuar."
+    },
+    "effects": {
+      "private_draft_not_published": "Crea un borrador privado para revisión; no lo publica.",
+      "soft_archive_not_physical_delete": "Archiva la propiedad y conserva su registro e historial.",
+      "room_tour_and_staged_tour_bindings_invalidated": "Borra el recorrido fotográfico por habitaciones y las referencias de galería pendientes.",
+      "share_image_cleared_no_external_generation": "Borra la imagen anterior para compartir; esta acción no genera una imagen de reemplazo.",
+      "changed_location_clears_public_coordinates_until_existing_location_review": "Borra las coordenadas públicas hasta revisar la nueva ubicación.",
+      "rejection_reason_cleared": "Borra el motivo de rechazo y devuelve la propiedad a revisión."
+    }
   }
 }
