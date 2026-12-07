@@ -4,7 +4,7 @@ import { internalActionListingsAPI, propertyPickerStatuses } from '../../api/int
 import type { PropertyPickerStatus } from '../../api/internalActionListings'
 import type { InternalAssistantScope } from '../../lib/internalAssistant'
 import { internalAssistantScopeKey } from '../../lib/internalAssistant'
-import { bindPropertyPickerLifecycle, InternalActionPropertyPicker } from '../../lib/internalActionPropertyPicker'
+import { bindPropertyPickerLifecycle, InternalActionPropertyPicker as PropertyPickerController } from '../../lib/internalActionPropertyPicker'
 
 const button = 'rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold cursor-pointer disabled:cursor-default disabled:opacity-50'
 const field = 'w-full min-w-0 rounded-lg border border-line bg-white px-2.5 py-2 text-sm text-ink disabled:opacity-60'
@@ -13,7 +13,7 @@ export default function InternalActionPropertyPicker({ scope, target, disabled, 
 }) {
   const { t } = useTranslation('internal_assistant'), id = useId()
   // The parent keys this component by actor/workspace/action. onSelect belongs to that same action controller.
-  const [controller] = useState(() => new InternalActionPropertyPicker(internalActionListingsAPI, scope, onSelect, undefined, onAccessChanged))
+  const [controller] = useState(() => new PropertyPickerController(internalActionListingsAPI, scope, onSelect, undefined, onAccessChanged))
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
   const current = snapshot.scope === internalAssistantScopeKey(scope)
   useLayoutEffect(() => {
