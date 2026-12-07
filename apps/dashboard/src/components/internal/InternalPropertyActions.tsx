@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { coreFieldNames } from '../../api/internalAssistantActions'
 import type { PropertyAction } from '../../api/internalAssistantActions'
 import type { ActionViewState, InternalPropertyActionsController } from '../../lib/internalAssistantActions'
+import type { InternalAssistantScope } from '../../lib/internalAssistant'
+import { internalAssistantScopeKey } from '../../lib/internalAssistant'
+import InternalActionPropertyPicker from './InternalActionPropertyPicker'
 
 const button = 'rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold cursor-pointer disabled:cursor-default disabled:opacity-50'
 const field = 'w-full min-w-0 rounded-lg border border-line bg-white px-2.5 py-2 text-sm text-ink disabled:opacity-60'
-export default function InternalPropertyActions({ controller, state }: {
-  controller: InternalPropertyActionsController; state: ActionViewState
+export default function InternalPropertyActions({ controller, state, scope, onPickerAccessChanged }: {
+  controller: InternalPropertyActionsController; state: ActionViewState; scope: InternalAssistantScope; onPickerAccessChanged: () => void
 }) {
   const { t } = useTranslation('internal_assistant')
   const id = useId(), [lookup, setLookup] = useState('')
@@ -31,12 +34,9 @@ export default function InternalPropertyActions({ controller, state }: {
         {(['listing.create_draft', 'listing.edit', 'listing.archive'] as const).map(action =>
           <option key={action} value={action}>{t('actions.operations.' + action.replace('listing.', ''))}</option>)}
       </select>
-      {state.draft.action !== 'listing.create_draft' ? <div>
-        <label htmlFor={id + '-target'} className="mb-1 block text-xs font-medium">{t('actions.target')}</label>
-        <input id={id + '-target'} className={field} disabled={locked} maxLength={36} spellCheck={false} autoComplete="off"
-          value={state.draft.target} onChange={event => controller.edit('target', event.target.value)} required />
-        <p className="mb-0 text-xs">{t('actions.target_help')}</p>
-      </div> : null}
+      {state.draft.action !== 'listing.create_draft' ? <InternalActionPropertyPicker
+        key={internalAssistantScopeKey(scope) + state.draft.action} scope={scope} target={state.draft.target}
+        disabled={locked} onSelect={target => controller.edit('target', target)} onAccessChanged={onPickerAccessChanged} /> : null}
       {state.draft.action !== 'listing.archive' ? <>
         {state.draft.action === 'listing.edit' ? <p className="text-xs">{t('actions.edit_help')}</p> : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{coreFieldNames.map(key => {

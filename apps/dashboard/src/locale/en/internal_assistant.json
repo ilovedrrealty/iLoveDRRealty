@@ -104,5 +104,32 @@
     },
     "pending_recovery": "An earlier confirmation may still be processing. Keep this reference and check saved status, or explicitly confirm this same saved action. A new action is available only after a final saved outcome.",
     "preview_unknown": "The preview result is unconfirmed. This view has not sent a property confirmation. Check saved status or explicitly discard this preview-only reference."
+  },
+  "picker": {
+    "title": "Find the property",
+    "help": "Search by property name or location, then select the property you want to change.",
+    "search": "Property name or location",
+    "status": "Property status",
+    "all": "All statuses",
+    "browse": "Browse recent properties",
+    "retry": "Try search again",
+    "results": "{{total}} properties · Page {{page}}",
+    "empty": "No matching properties. Try a different name, location or status.",
+    "results_label": "Matching properties",
+    "pagination": "Property result pages",
+    "previous": "Previous",
+    "next": "Next",
+    "selected": "Selected:",
+    "manual": "Use a property ID instead",
+    "confirmation": "Selection only fills the property reference. Review the server preview and confirm separately before any change.",
+    "states": {
+      "idle": "Enter at least two characters, or browse recent properties.",
+      "waiting": "Preparing search…",
+      "loading": "Checking access and finding properties…",
+      "invalid": "Use 2–120 characters, or browse recent properties.",
+      "unavailable": "Properties could not be loaded. Try again or use a known property ID.",
+      "access-changed": "Your current Admin access could not be confirmed. Refresh your account.",
+      "retired": "Search closed."
+    }
   }
 }

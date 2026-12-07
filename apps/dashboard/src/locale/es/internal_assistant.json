@@ -104,5 +104,32 @@
     },
     "pending_recovery": "Una confirmación anterior podría seguir procesándose. Conserva esta referencia y consulta el resultado, o confirma explícitamente esta misma acción guardada. Solo podrás iniciar otra acción después de un resultado final guardado.",
     "preview_unknown": "El resultado de la vista previa no está confirmado. Esta vista no ha enviado una confirmación de propiedad. Consulta el estado guardado o descarta explícitamente esta referencia de vista previa."
+  },
+  "picker": {
+    "title": "Buscar la propiedad",
+    "help": "Busca por nombre o ubicación y selecciona la propiedad que deseas cambiar.",
+    "search": "Nombre o ubicación de la propiedad",
+    "status": "Estado de la propiedad",
+    "all": "Todos los estados",
+    "browse": "Ver propiedades recientes",
+    "retry": "Intentar la búsqueda de nuevo",
+    "results": "{{total}} propiedades · Página {{page}}",
+    "empty": "No hay coincidencias. Prueba otro nombre, ubicación o estado.",
+    "results_label": "Propiedades encontradas",
+    "pagination": "Páginas de propiedades",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "selected": "Seleccionada:",
+    "manual": "Usar un ID de propiedad",
+    "confirmation": "Seleccionar solo completa la referencia. Revisa la vista previa del servidor y confirma por separado antes de realizar cambios.",
+    "states": {
+      "idle": "Escribe al menos dos caracteres o consulta las propiedades recientes.",
+      "waiting": "Preparando la búsqueda…",
+      "loading": "Comprobando acceso y buscando propiedades…",
+      "invalid": "Usa entre 2 y 120 caracteres o consulta las propiedades recientes.",
+      "unavailable": "No se pudieron cargar las propiedades. Intenta de nuevo o usa un ID conocido.",
+      "access-changed": "No se pudo confirmar tu acceso de Admin actual. Actualiza tu cuenta.",
+      "retired": "Búsqueda cerrada."
+    }
   }
 }

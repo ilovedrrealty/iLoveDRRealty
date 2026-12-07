@@ -95,7 +95,8 @@ export default function InternalAssistantPanel(scope: InternalAssistantScope) {
         {state.stage === 'access-changed' ? <button type="button" onClick={() => window.location.reload()} className="rounded-lg border border-line bg-white px-3 py-2 font-medium cursor-pointer">{t('refresh')}</button> : null}
         {state.stage === 'unavailable' ? <button type="button" onClick={() => void controller.open()} className="rounded-lg border border-line bg-white px-3 py-2 font-medium cursor-pointer">{t('try_again')}</button> : null}
         {PROPERTY_ACTIONS_ENABLED && scope.role === 'admin' && actionSnapshot.scope === internalAssistantScopeKey(scope)
-          && state.stage !== 'access-changed' ? <InternalPropertyActions controller={actions} state={actionSnapshot} /> : null}
+          && state.stage !== 'access-changed' ? <InternalPropertyActions controller={actions} state={actionSnapshot} scope={scope}
+            onPickerAccessChanged={() => { actions.retire(); controller.close() }} /> : null}
       </div>
       {!blocked ? <form onSubmit={event => { event.preventDefault(); actions.hide(); void controller.submit(locale) }} className="border-t border-line p-4">
         <label htmlFor={inputId} className="mb-1.5 block text-xs font-semibold text-ink2">{t('question')}</label>
