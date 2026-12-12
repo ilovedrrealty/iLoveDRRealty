@@ -54,8 +54,26 @@ export default function LeadCaptureProvider({ children, assistantEnabled = false
     if (EXCLUDED_PATHS.has(normalizePath(pathname))) { controller.retire(); setOpen(false); return }
     if (controller.getSnapshot().attempted) return
     try { if (sessionStorage.getItem(STORAGE_KEY)) return } catch { /* A blocked dismissal store must not break the page. */ }
-    timerRef.current = setTimeout(() => setOpen(true), AUTO_DELAY_MS)
-    return () => { if (timerRef.current) clearTimeout(timerRef.current) }
+    const engagementSelector = 'form,input,select,textarea,[role="dialog"][aria-modal="true"]'
+    const focusedAtStart = document.activeElement
+    let engaged = focusedAtStart instanceof Element && Boolean(focusedAtStart.closest(engagementSelector))
+    const rememberEngagement = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.closest(engagementSelector)) engaged = true
+    }
+    document.addEventListener('focusin', rememberEngagement, true)
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      const dialogOpen = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+        .some(element => element.getClientRects().length > 0
+          && !['hidden', 'collapse'].includes(window.getComputedStyle(element).visibility))
+      const focused = document.activeElement
+      if (engaged || dialogOpen || (focused instanceof Element && focused.closest(engagementSelector))) return
+      setOpen(true)
+    }, AUTO_DELAY_MS)
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      document.removeEventListener('focusin', rememberEngagement, true)
+    }
   }, [pathname, assistantEnabled, controller])
 
   function handleClose() {
