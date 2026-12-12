@@ -1,6 +1,8 @@
 'use client'
 import { useNav } from '../hooks/useNav'
-import { createContext, useContext, useId, useState, useMemo, useEffect, useRef } from 'react'
+import { Suspense, createContext, useContext, useId, useState, useMemo, useEffect, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { PropertyDealAnalysis } from '../components/PropertyDealAnalysis'
 import { useTranslation } from 'react-i18next'
 import { ResourceShare } from '../../../../packages/sharing/ResourceShare'
 import { ROI_TAX_SOURCES, ROI_PAYBACK_SCALE_YEARS, ROI_PAYBACK_TICKS, calculateRoi, copyRoiLink, isRoiState, readRoiFragment, roiNetBar, roiSimplePaybackScale, roiWhatsAppUrl, type RoiLocale, type RoiState } from '../lib/roiCalculator'
@@ -120,6 +122,18 @@ function KpiCard({ label, value, kind, sub, highlight }: {
 }
 
 export default function Calculator() {
+  return <Suspense fallback={<div role="status" className="p-8">I Love DR Realty</div>}><CalculatorRoute /></Suspense>
+}
+
+function CalculatorRoute() {
+  const params = useSearchParams()
+  const { t } = useTranslation('property_deal')
+  const listingId = params.get('listing')
+  return listingId !== null ? <PropertyDealAnalysis key={listingId} listingId={listingId} />
+    : <><p className="border-b border-line bg-amber-50 px-4 py-3 text-center text-sm">{t('demo')}</p><StandaloneCalculator /></>
+}
+
+function StandaloneCalculator() {
   const go = useNav()
   const { t, i18n } = useTranslation('calculator')
   const [scenario, setScenario] = useState<Scenario>('rent')

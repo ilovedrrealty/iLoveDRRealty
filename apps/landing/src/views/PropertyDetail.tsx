@@ -992,7 +992,7 @@ function PropertyDetailInner({ id: idProp }: { id?: string }) {
                   </div>
                 ))}
               <button
-                onClick={() => go("calculator")}
+                onClick={() => go("calculator", undefined, { listing: listing.id })}
                 className="w-full flex justify-center items-center py-3 mt-4 rounded-full border-none cursor-pointer text-white font-sans text-[13.5px] font-bold bg-coral"
               >
                 {t('sidebar.analyze')}
