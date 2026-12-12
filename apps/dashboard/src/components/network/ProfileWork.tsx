@@ -16,9 +16,9 @@ function WorkspaceLink({ id }: { id: string }) {
 }
 
 /** Each read is the server's viewer-accessible ∩ target-associated projection, never a public portfolio. */
-export function ProfileWork({ code, own, categories, onAccessLost }: { code: number; own: boolean; categories: ProfessionalOptions['categories']; onAccessLost?: () => void }) {
+export function ProfileWork({ code, own, categories, initialView = null, onAccessLost }: { code: number; own: boolean; categories: ProfessionalOptions['categories']; initialView?: 'projects' | 'history' | null; onAccessLost?: () => void }) {
   const { t, i18n } = useTranslation('property_network')
-  const [view, setView] = useState<'projects' | 'history' | null>(null), [projectPage, setProjectPage] = useState(1), [historyPage, setHistoryPage] = useState(1)
+  const [view, setView] = useState<'projects' | 'history' | null>(initialView), [projectPage, setProjectPage] = useState(1), [historyPage, setHistoryPage] = useState(1)
   const denied = useRef(onAccessLost); denied.current = onAccessLost
   function rejectAccess(cause: unknown, signal: AbortSignal): never {
     if (!signal.aborted && networkError(cause) === 'error_access') denied.current?.()
@@ -39,18 +39,20 @@ export function ProfileWork({ code, own, categories, onAccessLost }: { code: num
       {error ? <p role="alert" className="text-sm text-red-800">{t(error)}</p> : null}
       {!read.data && !error ? <p role="status">{t('loading')}</p> : null}
       {view === 'projects' && projects.data ? <>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">{projects.data.items.map(project => <article key={project.id} className="min-w-0 rounded-xl border border-line bg-white p-4">
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">{projects.data.items.map(project => <article key={project.id} className="min-w-0 overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-sm">
+          <p className="mb-3 inline-flex rounded-full bg-sea/10 px-3 py-1 text-xs font-semibold text-sea">{t(`statuses.${project.status}`)}</p>
           <h3 className="break-words text-lg font-bold text-ink [overflow-wrap:anywhere]">{project.title}</h3>
           <p className="mt-2 break-words text-xs text-dim [overflow-wrap:anywhere]">{project.property_title ?? project.listing_title}</p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink2 [overflow-wrap:anywhere]">{project.summary}</p>
-          <p className="mt-3 text-xs text-dim">{t(`statuses.${project.status}`)}</p>
-          <p className="mt-1 break-words text-xs text-dim [overflow-wrap:anywhere]">{project.service_category_ids.map(id => {
+          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink2 [overflow-wrap:anywhere]">{project.summary}</p>
+          <p className="mt-4 break-words text-xs text-dim [overflow-wrap:anywhere]">{project.service_category_ids.map(id => {
             const category = categories.find(option => option.id === id)
             return category ? professionalLabel(category.label, i18n.language) : id
           }).join(' · ')}</p>
-          <p className="mt-2 text-sm font-semibold text-ink">{project.progress.percent === null ? t('no_milestones') : t('progress', {
+          <p className="mt-5 text-sm font-semibold text-ink">{project.progress.percent === null ? t('no_milestones') : t('progress', {
             completed: project.progress.completed, total: project.progress.total, percent: project.progress.percent.toLocaleString(i18n.language),
           })}</p>
+          {project.progress.percent !== null ? <div role="progressbar" aria-label={project.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={project.progress.percent}
+            className="mt-3 h-2 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-sea" style={{ width: `${project.progress.percent}%` }} /></div> : null}
           <WorkspaceLink id={project.id} />
         </article>)}</div>
         {!projects.data.items.length ? <p className="text-sm text-dim">{t('customization.projects_empty')}</p> : null}

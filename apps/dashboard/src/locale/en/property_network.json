@@ -882,5 +882,34 @@
     "discard": "Discard changes",
     "update_by": "Update by {{name}}",
     "saved": "Your profile changes were saved."
+  },
+  "social_profile": {
+    "eyebrow": "I Love DR community",
+    "your_space": "Your member profile",
+    "edit": "Edit profile",
+    "close_editor": "Close profile editor",
+    "tabs_label": "Profile sections",
+    "sidebar": "Profile introduction and connections",
+    "introduction": "Introduction",
+    "about_empty_own": "Tell the community a little about yourself. Add an introduction when you edit your profile.",
+    "about_empty": "This member has not added an introduction yet.",
+    "about_more": "More about this member",
+    "work": "Property projects & history",
+    "work_note": "Explore the property work and updates that are available to you.",
+    "groups_own": "Find your communities, share ideas and keep your property teams connected.",
+    "groups_other": "Invite this member to a group you manage. Group access and invitations stay under your control.",
+    "overview_title": "A place for your property connections",
+    "overview_own": "Share an update, add photos or explore the projects you are working on.",
+    "overview_other": "Read this member’s updates and explore the work shared with you.",
+    "photos_note": "Photos from the profile activity on this page. Use the activity pages to explore earlier photos.",
+    "posts_total": "Posts available to you: {{count}}",
+    "photos_empty": "No photos were shared in the activity on this page.",
+    "tabs": {
+      "overview": "Overview",
+      "activity": "Activity",
+      "projects": "Projects",
+      "photos": "Photos",
+      "about": "About"
+    }
   }
 }
