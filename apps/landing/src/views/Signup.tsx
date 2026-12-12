@@ -12,15 +12,16 @@ import GoogleAuthSection from '../components/GoogleAuthSection'
 import { useTranslation } from 'react-i18next'
 import { usePlatformStats } from '../hooks/usePlatformStats'
 import { professionalAuthParams, rememberProfessionalDirectory, rememberProfessionalJoin } from '../lib/professionalJoin'
+import { signupInterests, selectedSignupInterests, type SignupInterest } from '../lib/signupInterests'
 
-type Fields = { name: string; phone: string; email: string; password: string; confirmPassword: string; agreed: boolean }
+type Fields = { name: string; phone: string; email: string; password: string; confirmPassword: string; agreed: boolean; interests: SignupInterest[] }
 type FieldErrors = Partial<Record<keyof Fields, string>>
 
 export default function Signup() {
   const [professionalJoin, setProfessionalJoin] = useState(false)
   const [professionalDirectory, setProfessionalDirectory] = useState(false)
   const { t: tProfessional } = useTranslation('professionals')
-  useEffect(() => { setProfessionalJoin(rememberProfessionalJoin()); setProfessionalDirectory(rememberProfessionalDirectory()) }, [])
+  useEffect(() => { const join = rememberProfessionalJoin(); setProfessionalJoin(join); setProfessionalDirectory(rememberProfessionalDirectory()); if (join) setInterests(['professional']) }, [])
   const go = useNav()
   const router = useRouter()
   const { t } = useTranslation('auth')
@@ -40,6 +41,7 @@ export default function Signup() {
       .required(t('signup.validation.password_required')),
     confirmPassword: Yup.string().required(t('signup.validation.confirm_required')).oneOf([Yup.ref('password')], t('signup.validation.confirm_match')),
     agreed:          Yup.boolean().oneOf([true], t('signup.validation.terms_required')),
+    interests:       Yup.array().of(Yup.mixed<SignupInterest>().oneOf([...signupInterests]).required()).min(1, t('signup.types.required')).max(8).required(),
   }), [t])
 
   const [name, setName] = useState('')
@@ -48,6 +50,7 @@ export default function Signup() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
+  const [interests, setInterests] = useState<SignupInterest[]>(['buyer'])
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -60,7 +63,7 @@ export default function Signup() {
   async function handleSignup() {
     setFieldErrors({})
     try {
-      await schema.validate({ name, phone, email, password, confirmPassword, agreed }, { abortEarly: false })
+      await schema.validate({ name, phone, email, password, confirmPassword, agreed, interests }, { abortEarly: false })
     } catch (err) {
       if (err instanceof Yup.ValidationError) {
         const errs: FieldErrors = {}
@@ -71,7 +74,7 @@ export default function Signup() {
     }
     setLoading(true)
     try {
-      await register({ display_name: name, email, password, phone: phone || undefined })
+      await register({ display_name: name, email, password, phone: phone || undefined, signup_interests: selectedSignupInterests(interests) })
       toast.success(t('signup.toast.email_sent'))
       const verifyParams = new URLSearchParams({ email, ...professionalAuthParams() })
       setTimeout(() => router.push(`/verify?${verifyParams}`), 1500)
@@ -128,6 +131,17 @@ export default function Signup() {
 
           {(professionalJoin || professionalDirectory) && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-ink2">{tProfessional(professionalJoin ? 'join_auth' : 'directory_auth')}</p>}
           <div className="bg-paper border border-line rounded-2xl p-5 sm:p-7">
+
+            <fieldset className="mb-5" aria-describedby="signup-interests-help">
+              <legend className={labelCls}>{t('signup.types.title')}</legend>
+              <p id="signup-interests-help" className="mb-3 text-xs leading-relaxed text-ink2">{t('signup.types.help')}</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{signupInterests.map(type => <label key={type} className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink">
+                <input type="checkbox" checked={interests.includes(type)} disabled={loading} className="accent-coral" onChange={event => { setInterests(current => event.target.checked ? [...current, type] : current.filter(value => value !== type)); clearField('interests') }} />
+                {t('signup.types.options.' + type)}
+              </label>)}</div>
+              <p className="mt-3 text-xs leading-relaxed text-ink2">{t('signup.types.approval')}</p>
+              {fieldErrors.interests && <p role="alert" className={errCls}>{fieldErrors.interests}</p>}
+            </fieldset>
 
             {/* Name */}
             <div className="mb-3.5">
@@ -262,7 +276,7 @@ export default function Signup() {
               {loading ? t('signup.form.submitting') : t('signup.form.submit')}
             </button>
 
-            <GoogleAuthSection mode="signup" />
+            <GoogleAuthSection mode="signup" signupInterests={interests} />
           </div>
 
         </div>

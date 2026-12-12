@@ -258,6 +258,12 @@ export function UserDetailPanel({
               </div>
             </div>
 
+            {user.signup_interests?.length ? <section className="rounded-xl border border-line bg-paper p-4">
+              <h3 className="text-sm font-semibold">{t('user_panel.interests_title')}</h3>
+              <div className="mt-2 flex flex-wrap gap-2">{user.signup_interests.map(value => <span key={value} className="rounded-full border border-line bg-white px-3 py-1 text-xs">{t('user_panel.interests.' + value)}</span>)}</div>
+              <p className="mt-2 text-xs text-dim">{t('user_panel.interests_help')}</p>
+            </section> : null}
+
             {/* Role Management */}
             {user.role !== 'admin' && (
               <div>

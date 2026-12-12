@@ -192,7 +192,7 @@ export function LeadDetailPanel({ lead, realtors, onClose, onAssigned, onStatusU
                 className="text-[11.5px] font-bold px-3 py-0.75 rounded-full"
                 style={{ background: color, color: 'white' }}
               >
-                {lead.has_valuation_request ? t('request_label', { ns: 'seller_valuation' }) : TYPE_LABEL[lead.type] ?? lead.type}
+                {lead.viewing_request ? t('lead_panel.viewing_request') : lead.has_valuation_request ? t('request_label', { ns: 'seller_valuation' }) : TYPE_LABEL[lead.type] ?? lead.type}
               </span>
               <span
                 className="text-[11.5px] font-bold px-3 py-0.75 rounded-full"

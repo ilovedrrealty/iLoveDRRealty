@@ -492,7 +492,8 @@
     "status_new": "New",
     "status_assigned": "Assigned",
     "status_contacted": "Contacted",
-    "status_closed": "Closed"
+    "status_closed": "Closed",
+    "viewing_request": "Viewing request"
   },
   "listing_panel": {
     "submitted_by": "Submitted by",
@@ -679,7 +680,19 @@
     "confirm_role_desc": "{{name}} will be changed from {{from}} to {{to}}.",
     "confirm_role_confirm": "Change Role",
     "toast_role_changed": "Role changed to {{role}}.",
-    "toast_role_error": "Failed to change role."
+    "toast_role_error": "Failed to change role.",
+    "interests_title": "Signup interests",
+    "interests_help": "Preferences selected at signup; permissions still follow the approved account role.",
+    "interests": {
+      "buyer": "Buyer",
+      "seller": "Seller",
+      "renter": "Renter",
+      "owner": "Property owner",
+      "investor": "Investor",
+      "realtor": "Realtor applicant",
+      "professional": "Service professional",
+      "property_manager": "Property manager"
+    }
   },
   "add_user_panel": {
     "title": "Add User",

@@ -213,6 +213,7 @@ export async function getAdminActivityLog(limit = 20): Promise<ActivityEntry[]> 
 }
 
 export interface AdminUser {
+  signup_interests?: string[]
   id: string
   user_code: number | null
   email: string

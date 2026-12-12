@@ -1,0 +1,33 @@
+{
+  "intro": "Ask our team to arrange a visit. No account is needed.",
+  "profile_consent": "By clicking below, you ask our team to contact you using your verified account details about viewing this property.",
+  "profile_send": "Request a viewing with my account",
+  "open": "Request a viewing",
+  "working": "Please wait…",
+  "received": "Viewing request received",
+  "pending": "Our team will confirm availability and arrange the details. This request does not confirm an appointment.",
+  "itinerary": "Plan a viewing itinerary in your account",
+  "refresh": "Check sign-in again",
+  "close": "Close",
+  "name": "Your name",
+  "email": "Email (optional if phone provided)",
+  "phone": "Complete phone number",
+  "contact_help": "Provide an email address or complete international phone number.",
+  "mode": "Preferred viewing type (optional)",
+  "no_preference": "No preference",
+  "in_person": "In person",
+  "virtual": "Virtual",
+  "time": "Preferred time in Dominican Republic time (optional)",
+  "note": "Anything our team should know? (optional)",
+  "consent": "I agree that I Love DR Realty may contact me about viewing this property.",
+  "send": "Send viewing request",
+  "states": {
+    "invalid": "Check your name, contact details, preferred time and contact consent.",
+    "unknown": "The result is not yet confirmed. Retry with the same details; a matching request will not be sent again.",
+    "locked": "An earlier request is retained for this property. Re-enter its original details to retry, or contact our team if you cannot recover them.",
+    "recover": "An earlier request is still pending confirmation. Retry using the same details.",
+    "access": "Your sign-in changed. Check sign-in again before using account details.",
+    "unavailable": "Request recovery is unavailable in this browser. Contact our team before starting another request.",
+    "received": "Viewing request received."
+  }
+}

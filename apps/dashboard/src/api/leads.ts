@@ -1,6 +1,7 @@
 import client from './axios'
 
 export interface Lead {
+  viewing_request?: { contact_source: 'guest' | 'profile'; mode: 'in_person' | 'virtual' | null; preferred_at: string | null } | null
   id: string
   type: 'property_inquiry' | 'booking' | 'buyer_interest' | 'seller_interest' | 'rental_interest'
   name: string

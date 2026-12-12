@@ -492,7 +492,8 @@
     "status_new": "Nuevo",
     "status_assigned": "Asignado",
     "status_contacted": "Contactado",
-    "status_closed": "Cerrado"
+    "status_closed": "Cerrado",
+    "viewing_request": "Solicitud de visita"
   },
   "listing_panel": {
     "submitted_by": "Enviado por",
@@ -679,7 +680,19 @@
     "confirm_role_desc": "{{name}} pasará de {{from}} a {{to}}.",
     "confirm_role_confirm": "Cambiar rol",
     "toast_role_changed": "Rol cambiado a {{role}}.",
-    "toast_role_error": "Error al cambiar el rol."
+    "toast_role_error": "Error al cambiar el rol.",
+    "interests_title": "Intereses del registro",
+    "interests_help": "Preferencias elegidas al registrarse; los permisos siguen el rol aprobado de la cuenta.",
+    "interests": {
+      "buyer": "Comprador",
+      "seller": "Vendedor",
+      "renter": "Inquilino",
+      "owner": "Propietario",
+      "investor": "Inversionista",
+      "realtor": "Solicitante de agente",
+      "professional": "Profesional de servicios",
+      "property_manager": "Administrador de propiedades"
+    }
   },
   "add_user_panel": {
     "title": "Agregar usuario",
