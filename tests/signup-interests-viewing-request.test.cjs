@@ -63,7 +63,10 @@ test('storage refusal and corrupt continuity fail before any POST instead of for
 })
 test('profile scope never accepts caller-supplied contacts and is isolated from guest and other accounts', async () => {
   const store = new Store(), e = fixture(undefined, store, 'profile:' + ACTOR)
-  await assert.rejects(e.attempt.submit(body({ contact_source: 'profile' })), error => error.code === 'invalid')
+  await assert.rejects(e.attempt.submit(body({ contact_source: 'profile', profile_user_id: ACTOR })), error => error.code === 'invalid')
+  await assert.rejects(e.attempt.submit({ listing_id: LISTING, contact_source: 'profile', tracking: { contact_consent: true } }), error => error.code === 'access')
+  await assert.rejects(e.attempt.submit({ listing_id: LISTING, contact_source: 'profile', profile_user_id: '20000000-0000-4000-8000-000000000003', tracking: { contact_consent: true } }), error => error.code === 'access')
+  assert.equal(e.calls.length, 0); assert.equal(store.map.size, 0)
   await e.attempt.submit({ listing_id: LISTING, contact_source: 'profile', profile_user_id: ACTOR, tracking: { contact_consent: true } })
   assert.notEqual(e.attempt.key, fixture(undefined, store).attempt.key)
   assert.equal(store.map.size, 1)
