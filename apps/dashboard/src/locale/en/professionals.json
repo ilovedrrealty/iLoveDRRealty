@@ -122,6 +122,15 @@
   "whatsapp": "WhatsApp",
   "website": "Website",
   "about": "About this professional",
+  "visual": {
+    "profile_label": "Professional profile",
+    "workspace": "Your professional profile",
+    "edit_details": "Edit profile details",
+    "sections": "Profile sections",
+    "contact_heading": "Contact this professional",
+    "no_contact": "No contact method is displayed on this profile.",
+    "not_added": "Not added yet."
+  },
   "review_warning": "Directory approval is a profile review. Customers should confirm qualifications, references and terms directly before hiring.",
   "admin_title": "Professionals",
   "admin_intro": "Review applications and control directory visibility. Approval does not change anyone's account role or access to listings and leads.",

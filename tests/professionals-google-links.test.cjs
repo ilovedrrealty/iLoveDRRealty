@@ -160,6 +160,7 @@ test('Preview remounts Google state for another profile approval or source and n
     'react-i18next': { useTranslation: () => ({ t, i18n: { language: 'en' } }) },
     '../../../../../packages/professionals/src': model, './ProfessionalGoogleLinks': { ProfessionalGoogleLinks: Google },
     './ProfessionalFacets': facets,
+    './ProfessionalIdentity': { ProfessionalIdentity: () => null, ProfessionalSections: () => null },
   })
   const draft = { ...model.emptyProfessionalDraft(), business_name: 'Synthetic business', id: 'one', approved_at: '2026-11-18T00:00:00Z', google_profile_url: PROFILE, google_maps_embed_url: EMBED }
   const widget = profile => elements(component.ProfessionalPreview({ profile, options: model.emptyProfessionalOptions() })).find(node => node.type === Google)

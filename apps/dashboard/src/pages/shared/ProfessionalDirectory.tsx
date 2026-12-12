@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { emptyProfessionalOptions, professionalLabel, professionalOptionLabels, professionalServiceLabels, type ProfessionalOptions, type ProfessionalPage, type PublicProfessional } from '../../../../../packages/professionals/src'
+import { emptyProfessionalOptions, professionalLabel, type ProfessionalOptions, type ProfessionalPage, type PublicProfessional } from '../../../../../packages/professionals/src'
 import { getProfessional, getProfessionalOptions, getProfessionals } from '../../api/professionals'
 import { getProfessionalMap, type DirectoryMapSummary, type DirectoryLocationStatus } from '../../api/directoryMaps'
 import { DirectoryAreaMap } from '../../components/shared/DirectoryAreaMap'
 import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfessionalPreview } from '../../components/shared/ProfessionalPreview'
+import { ProfessionalIdentity } from '../../components/shared/ProfessionalIdentity'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
 import { ShareContactButton } from '../../components/shared/ShareContactDialog'
 import { ContactExportActions } from '../../components/shared/ContactExportDialog'
@@ -157,12 +158,9 @@ export default function ProfessionalDirectory() {
         load={request => exportProfessionals(request, { ...filters, language: filters.language || undefined, map_area: filters.map_area || undefined, location_status: filters.location_status === 'all' ? undefined : filters.location_status, limit: LIMIT }, options, i18n.language)}
         onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions); setCheckedIds([]) }} />
       {!page.items.length && <div className="rounded-2xl border border-line bg-white p-6"><h2 className="font-bold text-lg text-ink">{t('directory_search.empty')}</h2><p className="text-sm text-ink2 mt-2">{t('directory_search.empty_help')}</p></div>}
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{page.items.map(profile => <article key={profile.id} className="min-w-0 rounded-2xl border border-line bg-white p-5 flex flex-col gap-4">
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{page.items.map(profile => <article key={profile.id} data-testid="professional-directory-card" className="min-w-0 rounded-2xl border border-line bg-white p-3 flex flex-col gap-4">
         <label className="flex items-start gap-2 text-sm font-semibold text-ink"><input type="checkbox" className="mt-1 accent-coral" checked={checkedIds.includes(profile.id)} disabled={!checkedIds.includes(profile.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onChange={event => setCheckedIds(ids => toggleContactSelection(ids, profile.id, event.target.checked))} /><span>{exportT('select_contact', { name: profile.business_name || profile.contact_name })}</span></label>
-        <div className="flex gap-3 items-start">{profile.photo_url && <img src={profile.photo_url} alt="" loading="lazy" className="h-16 w-16 rounded-xl object-cover shrink-0" />}<h2 className="text-xl font-bold text-ink break-words">{profile.business_name || profile.contact_name}</h2></div>
-        {profile.contact_name && profile.contact_name !== profile.business_name && <p className="text-sm text-ink2">{profile.contact_name}</p>}
-        <p className="break-words text-xs font-semibold text-coral">{professionalServiceLabels(profile, options.categories, i18n.language).join(' · ')}</p>
-        <p className="text-xs text-dim">{professionalOptionLabels(profile.service_area_ids, options.areas, i18n.language).join(' · ')}</p>
+        <ProfessionalIdentity profile={profile} options={options} compact heading="h2" />
         <ProfessionalFacetSummary profile={profile} options={options} />
         <p className="line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-ink2 break-words">{professionalLabel(profile.descriptions, i18n.language)}</p>
         <button type="button" className={`${professionalButton} mt-auto self-start`} onClick={() => select(profile.id)} aria-label={`${t('directory_search.view')}: ${profile.business_name || profile.contact_name}`}>{t('directory_search.view')}</button>
@@ -171,9 +169,9 @@ export default function ProfessionalDirectory() {
     </>}
     <p className="text-xs leading-relaxed text-dim">{t('directory_search.review_note')}</p>
     {selectedId && !authError && !loading && !error && loadedKey === filterKey && <ProfessionalDialog title={detail?.business_name || detail?.contact_name || t('directory_search.title')} closeLabel={t('directory_search.close')} onClose={() => select()}>
-      {detailError ? <p role="alert">{t('directory_search.unavailable')}</p> : detailLoading || !detail || detail.id !== selectedId ? <p role="status">{t('directory_search.loading')}</p> : <div key={detail.id} className="space-y-4"><ProfessionalPreview profile={detail} options={options} />
+      {detailError ? <p role="alert">{t('directory_search.unavailable')}</p> : detailLoading || !detail || detail.id !== selectedId ? <p role="status">{t('directory_search.loading')}</p> : <ProfessionalPreview key={detail.id} profile={detail} options={options} actions={<>
         <ShareContactButton contact={{ name: detail.business_name || detail.contact_name, email: detail.public_email, phone: detail.public_phone }} />
-        <ProfileShareActions kind="professional" identifier={detail.id} /></div>}
+        <ProfileShareActions kind="professional" identifier={detail.id} /></>} />}
     </ProfessionalDialog>}
   </div>
 }

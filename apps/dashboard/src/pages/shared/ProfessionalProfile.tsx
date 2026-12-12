@@ -6,6 +6,7 @@ import { getMyProfessionalProfile, getProfessionalOptions, saveProfessionalDraft
 import { professionalButton, professionalPrimary } from '../../components/shared/ProfessionalFields'
 import { ProfessionalDraftFields } from '../../components/shared/ProfessionalDraftFields'
 import { ProfessionalPreview } from '../../components/shared/ProfessionalPreview'
+import { ProfessionalIdentity } from '../../components/shared/ProfessionalIdentity'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
 import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfessionalConfirmation } from '../../components/shared/ProfessionalConfirmation'
@@ -137,6 +138,7 @@ export function ProfessionalProfile() {
 
   return <div className="min-w-0 space-y-5">
     <a href="/property-network?tab=groups" className={professionalButton + ' inline-block'}>{groupT('groups.title')}</a>
+    <ProfessionalIdentity profile={draft} options={options} heading="h1" label={t('visual.workspace')} actions={<a href="#professional-profile-editor" className={professionalButton}>{t('visual.edit_details')}</a>} />
     <p className="text-sm leading-relaxed text-ink2">{t('profile_intro')}</p>
     <a href="/professional-directory" target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-coral">{t('directory')} ↗</a>
     <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-white p-4 text-sm">
@@ -154,7 +156,7 @@ export function ProfessionalProfile() {
       {showIssues && issues.length > 0 && <><p>{t('required_notice')}</p><ul className="list-disc pl-5 mt-2">{issues.map(issue => <li key={issue}>{t(`issues.${issue}`)}</li>)}</ul></>}
     </div>}
     {message && <p role="status" className="rounded-xl border border-green-300 bg-green-50 p-4 text-sm text-green-900">{message}</p>}
-    <form onSubmit={event => { event.preventDefault(); void save(true) }}>
+    <form id="professional-profile-editor" onSubmit={event => { event.preventDefault(); void save(true) }}>
       <fieldset disabled={busy || uploading} className="space-y-5 min-w-0">
         <ProfessionalDraftFields draft={draft} options={options} onChange={change} onUpload={file => void upload(file)} uploading={uploading} />
         <div className="flex flex-wrap gap-3">
@@ -167,7 +169,7 @@ export function ProfessionalProfile() {
     {(dirty || stale) && <button className={professionalButton} disabled={busy || uploading} onClick={() => setConfirmAction('discard')}>{t('discard')}</button>}
     {profile && (profile.listing_status === 'published' || profile.review_status === 'pending') && <button className={`${professionalButton} !text-red-700 ml-0 sm:ml-3`} disabled={blocked} onClick={() => setConfirmAction('withdraw')}>{t('withdraw')}</button>}
     {showPreview && <section className="space-y-3"><h2 className="font-bold text-ink">{t('draft_preview')}</h2><ProfessionalPreview profile={draft} options={options} /><p className="text-xs text-dim">{t('review_warning')}</p></section>}
-    {profile?.published_profile && profile.listing_status === 'published' && <section className="space-y-3"><h2 className="font-bold text-ink">{t('public_preview')}</h2><ProfileShareActions kind="professional" identifier={profile.published_profile.id} /><ProfessionalPreview profile={profile.published_profile} options={options} /></section>}
+    {profile?.published_profile && profile.listing_status === 'published' && <section className="space-y-3"><h2 className="font-bold text-ink">{t('public_preview')}</h2><ProfessionalPreview profile={profile.published_profile} options={options} actions={<ProfileShareActions kind="professional" identifier={profile.published_profile.id} />} /></section>}
     {confirmAction && <ProfessionalDialog title={t(confirmAction)} closeLabel={t('cancel')} onClose={() => { if (!busy) setConfirmAction(null) }}>
       <ProfessionalConfirmation message={t(`${confirmAction}_confirm`)} confirmLabel={t(busy ? 'saving' : 'confirm')} cancelLabel={t('cancel')} busy={busy}
         onCancel={() => setConfirmAction(null)} onConfirm={() => { if (confirmAction === 'withdraw') void withdraw(); else { setConfirmAction(null); void load() } }} />

@@ -122,6 +122,15 @@
   "whatsapp": "WhatsApp",
   "website": "Sitio web",
   "about": "Sobre este profesional",
+  "visual": {
+    "profile_label": "Perfil profesional",
+    "workspace": "Tu perfil profesional",
+    "edit_details": "Editar datos del perfil",
+    "sections": "Secciones del perfil",
+    "contact_heading": "Contactar a este profesional",
+    "no_contact": "Este perfil no muestra un medio de contacto.",
+    "not_added": "Aún no se ha agregado."
+  },
   "review_warning": "La aprobación del directorio es una revisión del perfil. Los clientes deben confirmar las credenciales, referencias y condiciones directamente antes de contratar.",
   "admin_title": "Profesionales",
   "admin_intro": "Revisa solicitudes y controla la visibilidad del directorio. La aprobación no cambia el rol de la cuenta ni el acceso a propiedades y clientes potenciales.",
