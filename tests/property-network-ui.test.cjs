@@ -176,6 +176,9 @@ function ui(relative, exported, props, responses = {}, language = 'en', observeT
         if (name === 'react-i18next') return { useTranslation: (namespace = 'property_network') => ({
           t: (key, values) => lookup(key, values, namespace), i18n: { language },
         }) }
+        if (name === 'lucide-react') return Object.fromEntries([
+          'Briefcase', 'Camera', 'ChevronRight', 'Edit3', 'LayoutGrid', 'MessageSquare', 'Shield', 'User', 'Users', 'LockKeyhole',
+        ].map(icon => [icon, function SyntheticIcon(props) { return jsxRuntime.jsx('svg', { ...props, 'aria-hidden': true, 'data-synthetic-icon': icon }) }]))
         if (name === 'axios') return { isAxiosError: error => error?.isAxiosError === true }
         if (name === 'react-router-dom') return { useSearchParams: () => { const [value, setValue] = hooks.useState(''); return [new URLSearchParams(value), next => setValue(next.toString())] } }
         if (name.endsWith('/api/propertyNetwork')) return api
@@ -242,6 +245,14 @@ function ui(relative, exported, props, responses = {}, language = 'en', observeT
     async fire(node, handler, event = {}) { node.props[handler](event); for (let tick = 0; tick < 5; tick++) await Promise.resolve(); return settle() },
     dispose() { for (const frame of frames.values()) for (const entry of frame.slots) entry.cleanup?.(); frames.clear(); effects.length = 0 },
   }
+}
+
+// Open the intentional presentation controls; actual handlers and API guards stay real.
+async function openMemberEditor(h) {
+  await h.fire(h.find('button', node => h.text(node) === h.t('social_profile.edit')), 'onClick')
+}
+async function selectMemberTab(h, key) {
+  await h.fire(h.find('button', node => node.props.role === 'tab' && h.text(node) === h.t('social_profile.tabs.' + key)), 'onClick')
 }
 
 test('profile customization deliberately uploads both private pictures, previews locally and saves the exact versioned choices', async () => {
@@ -321,7 +332,9 @@ test('current profile upload denial immediately removes cached identity, draft, 
     })
     try {
       await h.settle()
-      await h.fire(h.find('button', n => h.text(n) === h.t('customization.my_projects')), 'onClick')
+      assert.equal(h.calls.filter(call => call.name === 'getProfileProjects').length, 0)
+      await openMemberEditor(h)
+      await selectMemberTab(h, 'projects')
       await h.fire(registryField(h, 'bio', 'textarea'), 'onChange', { target: { value: 'Unsaved private biography' } })
       assert.match(h.html, /Authorized private work|Unsaved private biography/)
       h.allowLeave(false); let prevented = false
@@ -476,7 +489,7 @@ test('profile work and selected-media denial clear the whole current profile whi
     try {
       await h.settle(); assert.match(h.html, /Synthetic member/)
       assert.equal(h.nodes().some(n => n.type === 'input' && n.props.type === 'file'), false)
-      if (deniedOperation === 'work') await h.fire(h.find('button', n => h.text(n) === h.t('customization.projects')), 'onClick')
+      if (deniedOperation === 'work') await selectMemberTab(h, 'projects')
       else { rejectMedia({ isAxiosError: true, response: { status: 403 } }); await h.settle() }
       assert.ok(h.visibleText.includes(h.t('error_access'))); assert.doesNotMatch(h.html, /Synthetic member|Synthetic biography/)
       assert.equal(h.nodes().some(n => n.type === 'img' || n.type === 'input'), false)
@@ -657,6 +670,8 @@ test('actual member editor starts private, creates nothing on read, and saves on
     assert.ok(h.html.includes(h.t('profile_private')))
     assert.ok(h.html.includes(h.t('save_profile_first')))
     assert.deepEqual(h.calls.map(call => call.name), ['getMyNetworkProfile'])
+    assert.equal(h.nodes().some(node => node.type === 'input' && node.props.type === 'file'), false, 'Editor stays closed until requested')
+    await openMemberEditor(h)
     const visibility = h.find('select', node => node.props.value === 'private')
     await h.fire(visibility, 'onChange', { target: { value: 'members' } })
     assert.equal(h.calls.filter(call => call.name === 'saveNetworkProfile').length, 0)
@@ -673,10 +688,21 @@ test('actual member profile sibling identities stay unique and stable across ref
   const props = { own: true }
   const observe = (type, tree) => {
     if (type.name !== 'MemberProfile') return
-    const fragment = React.Children.toArray(tree.props.children).find(node => React.isValidElement(node) && node.type === React.Fragment)
-    children = fragment ? React.Children.toArray(fragment.props.children).filter(React.isValidElement) : []
-    const keys = children.map(node => node.key)
-    assert.equal(new Set(keys).size, keys.length, 'Actual sibling keys must be unique across component types')
+    // The intentional profile layout nests the same children in host panels.
+    // React identity includes the actual host ancestry as well as each child key.
+    children = []
+    const inspect = (values, ancestry = []) => {
+      const siblings = React.Children.toArray(values).filter(React.isValidElement)
+      const keys = siblings.map(node => node.key)
+      assert.equal(new Set(keys).size, keys.length, 'Actual sibling keys must be unique across component types')
+      for (const node of siblings) {
+        const kind = typeof node.type === 'function' ? node.type.name : node.type === React.Fragment ? 'fragment' : node.type
+        const scope = [...ancestry, [kind, node.key]]
+        if (typeof node.type === 'function') children.push({ type: node.type, key: JSON.stringify(scope) })
+        inspect(node.props.children, scope)
+      }
+    }
+    inspect(tree.props.children)
   }
   const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', props, {
     getMyNetworkProfile: async () => currentProfile,
@@ -691,6 +717,8 @@ test('actual member profile sibling identities stay unique and stable across ref
   const refresh = () => h.fire(h.find('button', node => h.text(node) === h.t('refresh')), 'onClick')
   try {
     await h.settle()
+    assert.equal(children.some(node => node.type.name === 'ProfileCustomization'), false, 'Editor is deliberately closed initially')
+    await openMemberEditor(h)
     assert.equal(children.some(node => node.type.name === 'SaleCatalogLink'), false, 'The preceding sale shortcut stays null')
     const editor = identity('ProfileCustomization'), wall = identity('ProfileWall')
     currentProfile = { ...currentProfile, version: 2 }
