@@ -882,5 +882,34 @@
     "discard": "Descartar cambios",
     "update_by": "Actualización de {{name}}",
     "saved": "Los cambios del perfil se guardaron."
+  },
+  "social_profile": {
+    "eyebrow": "Comunidad I Love DR",
+    "your_space": "Tu perfil de miembro",
+    "edit": "Editar perfil",
+    "close_editor": "Cerrar editor de perfil",
+    "tabs_label": "Secciones del perfil",
+    "sidebar": "Presentación y conexiones del perfil",
+    "introduction": "Presentación",
+    "about_empty_own": "Cuéntale a la comunidad un poco sobre ti. Agrega una presentación al editar tu perfil.",
+    "about_empty": "Este miembro aún no ha agregado una presentación.",
+    "about_more": "Más sobre este miembro",
+    "work": "Proyectos e historial de propiedades",
+    "work_note": "Explora los trabajos y las actualizaciones de propiedades que puedes consultar.",
+    "groups_own": "Encuentra tus comunidades, comparte ideas y mantén conectados a tus equipos.",
+    "groups_other": "Invita a este miembro a un grupo que administras. Tú controlas las invitaciones y el acceso al grupo.",
+    "overview_title": "Un espacio para tus conexiones inmobiliarias",
+    "overview_own": "Comparte una actualización, agrega fotos o explora los proyectos en los que trabajas.",
+    "overview_other": "Lee las novedades de este miembro y explora los trabajos compartidos contigo.",
+    "photos_note": "Fotos de la actividad del perfil en esta página. Explora las páginas de actividad para ver fotos anteriores.",
+    "posts_total": "Publicaciones que puedes consultar: {{count}}",
+    "photos_empty": "No hay fotos en las publicaciones de esta página.",
+    "tabs": {
+      "overview": "Resumen",
+      "activity": "Actividad",
+      "projects": "Proyectos",
+      "photos": "Fotos",
+      "about": "Información"
+    }
   }
 }
