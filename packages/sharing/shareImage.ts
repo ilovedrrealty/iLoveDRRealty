@@ -81,7 +81,7 @@ export function publicPhotoDimensions(bytes: Uint8Array, type: string): { width:
   throw new Error('Unsupported public photo')
 }
 
-async function publicPhoto(url: string, signal: AbortSignal): Promise<ImageBitmap> {
+export async function publicPhoto(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   if (!publicSharePhoto(url)) throw new Error('Unavailable public photo')
   const response = await fetch(url, { signal, credentials: 'omit', mode: 'cors', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' })
   const type = (response.headers.get('content-type') ?? '').split(';')[0].toLowerCase()
