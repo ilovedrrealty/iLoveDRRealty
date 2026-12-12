@@ -30,7 +30,7 @@ function ConfiguredGoogleAuth({ mode, signupInterests }: Props) {
     onSuccess: async tokenResponse => {
       setLoading(true)
       try {
-        await googleAuth(tokenResponse.access_token, currentAuthLocale(i18n.language), mode === 'signup' ? selectedSignupInterests(signupInterests ?? ['buyer']) : undefined)
+        await googleAuth(tokenResponse.access_token, currentAuthLocale(i18n.language), mode === 'signup' ? selectedSignupInterests(signupInterests ?? []) : undefined)
         toast.success(t(`${mode}.toast.success`))
         setTimeout(() => { window.location.href = dashboardAfterAuth(DASHBOARD_URL) }, 1500)
       } catch (error: unknown) {
@@ -51,7 +51,7 @@ function ConfiguredGoogleAuth({ mode, signupInterests }: Props) {
     <button
       type="button"
       onClick={() => startGoogleAuth()}
-      disabled={loading || mode === 'signup' && signupInterests?.length === 0}
+      disabled={loading || mode === 'signup' && !signupInterests?.length}
       className="w-full py-2.75 rounded-full font-sans text-sm font-semibold cursor-pointer bg-white border border-[#dadce0] text-[#3c4043] flex items-center justify-center gap-3 hover:bg-[#f8f9fa] transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
     >
       {loading ? (

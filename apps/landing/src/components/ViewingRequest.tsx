@@ -15,18 +15,20 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(''), [saved, setSaved] = useState(false)
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState('')
+  const [dialCode, setDialCode] = useState('1')
   const [note, setNote] = useState(''), [consent, setConsent] = useState(false)
   const [mode, setMode] = useState(''), [time, setTime] = useState('')
   const priorScope = useRef<string | null>(null)
-  const epoch = useRef(0), writing = useRef(false), trigger = useRef<HTMLButtonElement>(null)
+  const epoch = useRef(0), writing = useRef(false), mounted = useRef(false), trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDivElement>(null), nameInput = useRef<HTMLInputElement>(null)
   const id = useId()
   async function refresh() {
+    if (!mounted.current) return
     const current = ++epoch.current
     setIdentity({ kind: 'checking' }); setOpen(false); setStatus(''); setSaved(false)
     try {
       const actual = await viewingIdentity()
-      if (current === epoch.current) {
+      if (mounted.current && current === epoch.current) {
         const nextScope = actual ? 'profile:' + actual.id : 'guest'
         if (priorScope.current !== null && priorScope.current !== nextScope) {
           setName(''); setEmail(''); setPhone(''); setNote(''); setConsent(false); setMode(''); setTime('')
@@ -35,16 +37,19 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
         setIdentity(actual ? { kind: 'profile', id: actual.id } : { kind: 'guest' })
       }
     } catch (error) {
-      if (current === epoch.current) setIdentity({ kind: error instanceof ViewingRequestError && error.code === 'access' ? 'blocked' : 'unavailable' })
+      if (mounted.current && current === epoch.current) setIdentity({ kind: error instanceof ViewingRequestError && error.code === 'access' ? 'blocked' : 'unavailable' })
     }
   }
   useEffect(() => {
+    mounted.current = true
     void refresh()
-    const recheck = () => { if (!writing.current) void refresh() }
+    // Retire the visible actor immediately, even while the old POST settles.
+    // Its opaque recovery record stays in its original account scope.
+    const recheck = () => { void refresh() }
     window.addEventListener('focus', recheck)
     window.addEventListener('pageshow', recheck)
     window.addEventListener('ildr:auth-changed', recheck)
-    return () => { epoch.current++; window.removeEventListener('focus', recheck); window.removeEventListener('pageshow', recheck); window.removeEventListener('ildr:auth-changed', recheck) }
+    return () => { mounted.current = false; epoch.current++; window.removeEventListener('focus', recheck); window.removeEventListener('pageshow', recheck); window.removeEventListener('ildr:auth-changed', recheck) }
   }, [listingId])
   const scope = identity.kind === 'profile' ? 'profile:' + identity.id : identity.kind === 'guest' ? 'guest' : null
   const attempt = useMemo(() => scope ? new ViewingRequestAttempt(scope, listingId, () => window.sessionStorage,
@@ -73,10 +78,10 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
     if (!attempt || writing.current || saved) return
     let payload: ViewingPayload
     try {
-      const tracking = inquiryTracking('property_inquiry', locale, 'general', true)
+      const tracking = { ...inquiryTracking('property_inquiry', locale, 'general', true), page_path: `/listing/${listingId.toLowerCase()}/` }
       if (identity.kind === 'profile') payload = { listing_id: listingId, contact_source: 'profile', profile_user_id: identity.id, tracking }
       else {
-        const contact = preparePropertyInquiry({ name, email, phone, message: note, contactConsent: consent }, '', isValidPhoneNumber)
+        const contact = preparePropertyInquiry({ name, email, phone, message: note, contactConsent: consent }, dialCode, isValidPhoneNumber)
         if (contact.issue) throw new ViewingRequestError('invalid', true)
         payload = { listing_id: listingId, contact_source: 'guest', tracking, name: contact.name,
           ...(contact.email ? { email: contact.email } : {}), ...(contact.phone ? { phone: contact.phone } : {}),
@@ -89,14 +94,21 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
     try {
       if (identity.kind === 'profile') {
         const actual = await viewingIdentity()
-        if (current !== epoch.current) return
+        if (!mounted.current || current !== epoch.current) return
         if (!actual || actual.id !== identity.id) throw new ViewingRequestError('access')
       }
       await attempt.submit(payload)
-      if (current === epoch.current) { setSaved(true); setStatus('received') }
+      if (mounted.current && current === epoch.current) { setSaved(true); setStatus('received') }
     } catch (error) {
-      if (current === epoch.current) setStatus(error instanceof ViewingRequestError ? error.code : 'unknown')
-    } finally { writing.current = false; if (current === epoch.current) setBusy(false) }
+      if (mounted.current && current === epoch.current) setStatus(error instanceof ViewingRequestError ? error.code : 'unknown')
+    } finally {
+      // Do not unlock a second actor until the actual old request has settled.
+      writing.current = false
+      if (mounted.current) {
+        setBusy(false)
+        if (current !== epoch.current) void refresh()
+      }
+    }
   }
   const blocked = identity.kind === 'checking' || identity.kind === 'unavailable' || identity.kind === 'blocked' || status === 'unavailable'
   const field = 'w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
@@ -117,7 +129,7 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
         {saved ? <p role="status">{t('received')} {t('pending')}</p> : <form onSubmit={submit} className="space-y-3">
           <label className="block text-sm">{t('name')}<input ref={nameInput} autoComplete="name" className={field} maxLength={200} required value={name} disabled={busy} onChange={e => setName(e.target.value)} /></label>
           <label className="block text-sm">{t('email')}<input type="email" autoComplete="email" className={field} maxLength={254} value={email} disabled={busy} onChange={e => setEmail(e.target.value)} /></label>
-          <label className="block text-sm">{t('phone')}<PhoneInput defaultCountry="do" allowMaskOverflow value={phone} disabled={busy} onChange={setPhone} inputStyle={{ width: '100%' }} /></label>
+          <label className="block text-sm">{t('phone')}<PhoneInput defaultCountry="do" allowMaskOverflow value={phone} disabled={busy} onChange={(value, meta) => { setPhone(value); setDialCode(meta.country.dialCode) }} inputStyle={{ width: '100%' }} /></label>
           <p className="text-xs">{t('contact_help')}</p>
           <label className="block text-sm">{t('mode')}<select className={field} value={mode} disabled={busy} onChange={e => setMode(e.target.value)}><option value="">{t('no_preference')}</option><option value="in_person">{t('in_person')}</option><option value="virtual">{t('virtual')}</option></select></label>
           <label className="block text-sm">{t('time')}<input type="datetime-local" className={field} value={time} disabled={busy} onChange={e => setTime(e.target.value)} /></label>

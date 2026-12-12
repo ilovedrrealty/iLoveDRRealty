@@ -50,7 +50,7 @@ export default function Signup() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
-  const [interests, setInterests] = useState<SignupInterest[]>(['buyer'])
+  const [interests, setInterests] = useState<SignupInterest[]>([])
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
