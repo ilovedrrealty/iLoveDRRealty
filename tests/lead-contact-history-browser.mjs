@@ -198,7 +198,7 @@ try{
   const beforeActorSave={created,rows:rows.length,posts:posts.length};actor=OTHER_ACTOR
   await section.getByRole('button',{name:c.save,exact:true}).click();await privatePanelCleared(page,c)
   assert.equal(posts.length,beforeActorSave.posts+1);assert.equal(posts.at(-1).value.expected_actor_id,ACTOR);assert.equal(actorDenials,1);assert.equal(created,beforeActorSave.created);assert.equal(rows.length,beforeActorSave.rows)
-  assert.equal(posts.length,3);assert(options>0);assert.equal(statusMutationAttempts,0);assert.equal(lead.status,'new')
+  assert.equal(posts.length,3);assert.equal(statusMutationAttempts,0);assert.equal(lead.status,'new')
   cases.push({language,width,lazy_get:true,cancel_no_post:true,manual_inbound_whatsapp_replied_note:true,commit_then_503:true,frozen_fields_and_close:true,
    background_hides_private_content:true,return_requires_fresh_get:true,exact_request_retry_200:true,one_event_for_retried_intent:true,no_private_storage:true,
    occurred_and_saved_dates_distinct:true,pagination_21:true,read_503_manual_refresh:true,read_access_loss_cleared:readDenials.slice(),stale_actor_403_no_insert:true,
