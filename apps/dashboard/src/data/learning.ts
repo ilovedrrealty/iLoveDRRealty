@@ -1,0 +1,33 @@
+import catalogData from './learningCatalog.json'
+
+export type Localized = { en: string; es: string }
+export type LearningSource = { id: string; title: string; url: string; authority: string; verifiedAt: string; note?: string }
+export type LearningQuestion = { id: string; question: Localized; options: Localized[]; correctIndex: number; explanation: Localized }
+export type LearningModule = {
+  id: string; title: Localized; summary: Localized; objective: Localized; minutes: number; level: string
+  roles: string[]; sourceIds: string[]; learningPoints: Localized[]; checklist: Localized[]; quiz: LearningQuestion[]
+  kind: 'course' | 'guide'
+}
+export type LearningTerm = { id: string; term: Localized; definition: Localized; example: Localized; category: string; sourceIds: string[] }
+export type LearningCatalog = { version: string; reviewedAt: string; sources: LearningSource[]; modules: LearningModule[]; glossary: LearningTerm[] }
+export const learningCatalog = catalogData as LearningCatalog
+export const learningTracks = ['all', 'realtor', 'buyer', 'seller', 'investor', 'renter', 'landlord', 'property_manager', 'professional'] as const
+export type LearningTrack = typeof learningTracks[number]
+export const localize = (value: Localized, language: string) => language.startsWith('es') ? value.es : value.en
+export const normalizeLearningSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function modulesForTrack(track: string) {
+  return learningCatalog.modules.filter(module => track === 'all' || track === 'admin' || module.roles.includes(track) || module.roles.includes('all'))
+}
+export function searchModules(track: string, search: string) {
+  const query = normalizeLearningSearch(search.trim())
+  return modulesForTrack(track).filter(module => !query || normalizeLearningSearch([
+    module.title.en, module.title.es, module.summary.en, module.summary.es,
+    ...module.learningPoints.flatMap(point => [point.en, point.es]),
+  ].join(' ')).includes(query))
+}
+export function searchTerms(category: string, search: string) {
+  const query = normalizeLearningSearch(search.trim())
+  return learningCatalog.glossary.filter(term => (!category || term.category === category) && (!query || normalizeLearningSearch([
+    term.term.en, term.term.es, term.definition.en, term.definition.es,
+  ].join(' ')).includes(query)))
+}

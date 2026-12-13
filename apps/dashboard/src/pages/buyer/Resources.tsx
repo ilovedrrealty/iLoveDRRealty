@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { BookOpen, Calculator, ExternalLink, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Card } from '../../components/dashboard/shared'
@@ -8,6 +8,7 @@ import { landingBaseUrl } from '../../lib/siteUrls'
 import { ResourceShare } from '../../../../../packages/sharing/ResourceShare'
 
 const LANDING_URL = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
+const LearningCenter = lazy(() => import('../../components/learning/LearningCenter').then(module => ({ default: module.LearningCenter })))
 const QUICK_LINKS = [
   { key: 'buying', path: '/buying/', Icon: BookOpen },
   { key: 'calculator', path: '/calculator/', Icon: Calculator },
@@ -16,6 +17,13 @@ const QUICK_LINKS = [
 const searchable = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
 
 export function Resources({ go }: { go: (view: string) => void }) {
+  const { t } = useTranslation('learning')
+  return <Suspense fallback={<p role="status" className="text-sm text-ink2">{t('loadingProgress')}</p>}>
+    <LearningCenter library={<ResourceLibrary go={go} />} />
+  </Suspense>
+}
+
+function ResourceLibrary({ go }: { go: (view: string) => void }) {
   const { t, i18n } = useTranslation('buyer')
   const { t: tTools } = useTranslation('tool_hubs')
   const [resources, setResources] = useState<WebsiteResource[]>([])

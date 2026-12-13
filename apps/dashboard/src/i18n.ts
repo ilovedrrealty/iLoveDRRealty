@@ -52,6 +52,8 @@ import enInbox from './locale/en/inbox.json'
 import esInbox from './locale/es/inbox.json'
 import enInternalAssistant from './locale/en/internal_assistant.json'
 import esInternalAssistant from './locale/es/internal_assistant.json'
+import enLearning from './locale/en/learning.json'
+import esLearning from './locale/es/learning.json'
 
 const savedLang = (localStorage.getItem('ildr_lang') as 'en' | 'es') ?? 'en'
 
@@ -83,6 +85,7 @@ i18n.use(initReactI18next).init({
       communications: enCommunications,
       inbox: enInbox,
       internal_assistant: enInternalAssistant,
+      learning: enLearning,
     },
     es: {
       nav:      esNav,
@@ -110,11 +113,12 @@ i18n.use(initReactI18next).init({
       communications: esCommunications,
       inbox: esInbox,
       internal_assistant: esInternalAssistant,
+      learning: esLearning,
     },
   },
   lng: savedLang,
   fallbackLng: 'en',
-  ns: ['nav', 'common', 'admin', 'buyer', 'owner', 'realtor', 'settings', 'website_editor', 'editorial', 'development_inventory', 'seller_valuation', 'listing_performance', 'transactions', 'research_tools', 'professionals', 'tool_hubs', 'lead_delivery', 'location_review', 'management', 'inquiry_feeds', 'contact_share', 'property_network', 'communications', 'inbox', 'internal_assistant'],
+  ns: ['nav', 'common', 'admin', 'buyer', 'owner', 'realtor', 'settings', 'website_editor', 'editorial', 'development_inventory', 'seller_valuation', 'listing_performance', 'transactions', 'research_tools', 'professionals', 'tool_hubs', 'lead_delivery', 'location_review', 'management', 'inquiry_feeds', 'contact_share', 'property_network', 'communications', 'inbox', 'internal_assistant', 'learning'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })
