@@ -114,7 +114,7 @@ try{
    assert.equal(await page.getByRole('article').count(),catalog.modules.filter(m=>m.roles.includes(track)||m.roles.includes('all')).length)
   }
   await page.getByLabel(c.track,{exact:true}).selectOption('realtor')
-  await button(page,c.startClass).first().click();await readable(page,first,language)
+  await button(page,c.startClass+' →').first().click();await readable(page,first,language)
   // Source links exist, remain external noopener references and are never opened.
   for(const id of first.sourceIds){const source=catalog.sources.find(s=>s.id===id);assert(source);assert.equal(await page.getByRole('link',{name:source.title,exact:true}).getAttribute('href'),source.url)}
   assert.equal(journal.length,0)
