@@ -24,9 +24,9 @@ const seed=n=>({id:ID(1000+n),author,body:n===0?'Synthetic earlier whole-post no
 const commentPath=`/property-network/posts/${POST}/comments`,profilePath='/property-network/profiles/71',wallPath=profilePath+'/posts'
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const rootGET=new Set(['/auth/me','/messaging/unread','/professionals/options',profilePath,wallPath])
-let rows,reads,writes,saved,created,replays,failCommitted,denyNext,denials,media,photoReads,options
+let rows,reads,writes,saved,created,replays,failCommitted,denyNext,denials,media,photoReads,options,profileGets,wallGets
 let refused=0,malformed=0,unexpected=0,pageErrors=0,externalBlocked=0
-function reset(){rows=Array.from({length:31},(_,n)=>seed(n));reads=[];writes=[];saved=new Map();created=0;replays=0;failCommitted=true;denyNext=false;denials=0;media=null;photoReads=[];options=0}
+function reset(){rows=Array.from({length:31},(_,n)=>seed(n));reads=[];writes=[];saved=new Map();created=0;replays=0;failCommitted=true;denyNext=false;denials=0;media=null;photoReads=[];options=0;profileGets=0;wallGets=0}
 function json(res,status,data){res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','pragma':'no-cache','vary':'Cookie, Authorization'});res.end(JSON.stringify(data))}
 function paged(items,total,page){return {items,total,page,page_size:30}}
 async function intent(req){
@@ -49,12 +49,12 @@ async function api(req,res){
   options++;res.writeHead(204,{'access-control-allow-methods':'POST','access-control-allow-headers':'Content-Type','cache-control':'no-store'});return res.end()
  }
  if(req.method==='GET'&&rootGET.has(p)){
-  if(p===wallPath){assert.equal(u.search,'?page=1');return json(res,200,paged(postsFixture,3,1))}
+  if(p===wallPath){wallGets++;assert.equal(u.search,'?page=1');return json(res,200,paged(postsFixture,3,1))}
   assert.equal(u.search,'')
   if(p==='/auth/me')return json(res,200,{id:ACTOR,user_code:9001,email:'admin@example.invalid',role:'admin',display_name:'Synthetic Admin',email_verified:true,status:'active'})
   if(p==='/messaging/unread')return json(res,200,{conversations:0,entries:0})
   if(p==='/professionals/options')return json(res,200,{categories:[],areas:[],languages:[],property_classes:[],provider_kinds:[],work_scopes:[]})
-  return json(res,200,profile)
+  profileGets++;return json(res,200,profile)
  }
  if(req.method==='GET'&&p.startsWith('/property-network/media/')){
   assert.equal(u.search,'');assert([PHOTO1,PHOTO2,OTHER_PHOTO].includes(p.split('/').at(-1)));assert(media)
@@ -110,7 +110,11 @@ try{
  for(const language of ['en','es'])for(const width of [390,1280]){
   reset();stage=`${language}-${width}`
   const c=copies[language],context=await browser.newContext({viewport:{width,height:900},locale:language,timezoneId:'America/Santo_Domingo',serviceWorkers:'block'});contexts++
-  await context.addInitScript(l=>localStorage.setItem('ildr_lang',l),language)
+  await context.addInitScript(l=>{
+   localStorage.setItem('ildr_lang',l)
+   // The isolated container has no external network; only our localhost fixture is reachable.
+   Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true})
+  },language)
   await context.route('**/*',route=>{const request=route.request(),u=new URL(request.url()),method=request.method()
    if(u.origin===WEB&&method==='GET'&&['/','/property-network','/favicon.ico'].includes(u.pathname)||u.origin===WEB&&method==='GET'&&asset.test(u.pathname))return route.continue()
    if(u.origin===API&&(method==='GET'&&rootGET.has(u.pathname)||method==='GET'&&u.pathname.startsWith('/property-network/media/')||u.pathname===commentPath&&['GET','POST','OPTIONS'].includes(method)))return route.continue()
@@ -183,6 +187,7 @@ try{
  await writeFile('/evidence/profile-photo-comments-proof.json',JSON.stringify(proof,null,2));console.log('PROFILE_PHOTO_COMMENTS_BROWSER_RESULT '+JSON.stringify(proof))
 }catch(e){
  const headings=currentPage&&!currentPage.isClosed()?await currentPage.locator('h1,h2,h3,h4,[role="alert"]').allTextContents().catch(()=>[]):[]
- console.error('PROFILE_PHOTO_COMMENTS_BROWSER_FAIL '+JSON.stringify({stage,name:e.name,message:e.message.slice(0,350),headings:headings.slice(0,35).map(s=>s.slice(0,140)),page_errors:pageErrorDetails,unexpected,refused,malformed,contexts,closed}))
+ const online=currentPage&&!currentPage.isClosed()?await currentPage.evaluate(()=>navigator.onLine).catch(()=>null):null
+ console.error('PROFILE_PHOTO_COMMENTS_BROWSER_FAIL '+JSON.stringify({stage,name:e.name,message:e.message.slice(0,350),url:currentPage?.url(),online,profile_gets:profileGets,wall_gets:wallGets,comment_reads:reads,headings:headings.slice(0,35).map(s=>s.slice(0,140)),page_errors:pageErrorDetails,unexpected,refused,malformed,contexts,closed}))
  throw e
 }finally{if(browser)await browser.close();for(const server of servers)await new Promise(r=>server.close(r))}
