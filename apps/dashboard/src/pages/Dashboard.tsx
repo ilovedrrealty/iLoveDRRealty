@@ -141,7 +141,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
         : <p>{tNav('section_unavailable')}</p>
       case 'inquiries':  return <Inquiries />
       case 'calculator': return <ROICalculator />
-      case 'resources':  return <Resources go={go} />
+      case 'resources':  return <Resources go={go} audience={role === 'Realtor' ? 'realtor' : role === 'Owner' ? 'seller' : 'buyer'} />
       case 'buyer-tools': return <ToolHub workspace="Buyer" user={user} go={goToTool} />
       case 'owner-tools': return <ToolHub workspace="Owner" user={user} go={goToTool} />
       case 'realtor-tools': return <ToolHub workspace="Realtor" user={user} go={goToTool} />

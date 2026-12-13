@@ -59,7 +59,7 @@ function EditorialPagination({ page, onChange, count }: { page: number; onChange
 }
 
 export function Editorial() {
-  const { t } = useTranslation('editorial')
+  const { t, i18n } = useTranslation('editorial')
   const [screen, setScreen] = useState<Screen>({ kind: 'list' })
   const [denied, setDenied] = useState(false)
   const onDenied = useCallback(() => {
@@ -76,7 +76,20 @@ export function Editorial() {
   </div>
   return <div className="min-w-0 max-w-5xl space-y-4 pb-12">
     {screen.kind === 'list'
-      ? <><p className="text-sm text-ink2">{t('intro')}</p><EditorialIndex onDenied={onDenied}
+      ? <><p className="text-sm text-ink2">{t('intro')}</p>
+        <section className="rounded-2xl border border-line bg-white p-5">
+          <h2 className="font-bold text-ink">{i18n.language.startsWith('es') ? 'Lecturas publicadas' : 'Published reading'}</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {[
+              ['/buying/#buyer-guide', 'Buying a home step by step', 'Comprar una vivienda paso a paso'],
+              ['/article/closing-costs-dr/', 'Budgeting for closing costs', 'Cómo calcular los gastos de cierre'],
+              ['/article/living-cabarete-sosua/', 'Living in Cabarete and Sosúa', 'Vivir en Cabarete y Sosúa'],
+              ['/blog/', 'Browse all articles', 'Ver todos los artículos'],
+            ].map(([url, en, es]) => <a key={url} className="rounded-xl border border-line p-4 font-semibold text-sea hover:underline"
+              href={'https://ilovedrrealty.com' + url} target="_blank" rel="noopener noreferrer">{i18n.language.startsWith('es') ? es : en} ↗</a>)}
+          </div>
+        </section>
+        <EditorialIndex onDenied={onDenied}
           onNew={() => setScreen({ kind: 'new' })}
           onOpen={id => setScreen({ kind: 'saved', id })} /></>
       : <button type="button" className={editorButton} onClick={back}>{t('back')}</button>}

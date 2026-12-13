@@ -18,7 +18,23 @@ export default function Buying() {
   const buyingHero = useWebsiteImage('buying_hero', HERO_BG)
   const buyingStory = useWebsiteImage('buying_story', 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&q=80&auto=format&fit=crop')
   const go = useNav()
-  const { t } = useTranslation('buying')
+  const { t, i18n } = useTranslation('buying')
+  const es = i18n.language.startsWith('es')
+  const guide = es ? [
+    ['Calcula tu presupuesto total', 'Suma al precio los gastos de cierre, inspección, reparaciones y equipamiento. Pide un desglose por escrito. Calcula por separado la cuota mensual, el seguro y el mantenimiento.'],
+    ['Visita la zona y compara', 'Recorre la calle de día y de noche. Comprueba el agua, la electricidad de respaldo y el acceso cuando llueve. Si piensas alquilar, pide las reglas del condominio por escrito.'],
+    ['Verifica antes de reservar', 'Pide a un abogado independiente que confirme la identidad y facultad del vendedor, el título y el plano. Solicita una certificación reciente del estado jurídico del inmueble para revisar cargas y gravámenes.'],
+    ['Negocia las condiciones', 'Incluye en la oferta el precio, la moneda, el inventario, los plazos, el destino del depósito y cuándo se devuelve. Define qué pasa si falla la financiación o la revisión legal.'],
+    ['Inspecciona y confirma el pago', 'Encarga una inspección y documenta las reparaciones acordadas. Confirma las instrucciones bancarias por teléfono con un contacto conocido antes de transferir fondos.'],
+    ['Cierra y guarda los documentos', 'Haz un recorrido final. Recoge las llaves, recibos y contratos firmados. Acuerda con tu abogado quién tramitará la transferencia y cómo recibirás constancia del registro a tu nombre.'],
+  ] : [
+    ['Set an all-in budget', 'Add closing costs, inspection, repairs and furnishings to the asking price. Ask for an itemized estimate. Separately total monthly loan payments, building dues, insurance and maintenance.'],
+    ['Walk the neighborhood', 'Visit during the day and after dark. Check water pressure, backup power and road access after rain. Planning to rent it out? Get the building’s rental rules in writing.'],
+    ['Verify the property before reserving', 'Have independent Dominican counsel check the seller’s authority, title and survey. Request a current Certificación de Estado Jurídico del Inmueble to check recorded liens and other encumbrances.'],
+    ['Put your conditions in writing', 'Specify price, currency, included furnishings, deadlines, who holds the deposit and when it is refundable. Agree on what happens if financing or title review falls through.'],
+    ['Inspect and confirm payment details', 'Arrange an independent inspection and document agreed repairs. Call a known contact on a trusted number to verify bank instructions before transferring funds.'],
+    ['Close and follow up', 'Do a final walkthrough. Collect keys, receipts and signed agreements. Agree with your lawyer who will file the transfer and how you will receive evidence of registration in your name.'],
+  ]
   const pillarsText = t('pillars.items', { returnObjects: true }) as Array<{ title: string; desc: string }>
   const servicesText = t('services.items', { returnObjects: true }) as Array<{ title: string; desc: string }>
   const stepsText = t('process.steps', { returnObjects: true }) as Array<{ title: string; desc: string }>
@@ -53,6 +69,17 @@ export default function Buying() {
           </div>
         </div>
       </div>
+
+      <section id="buyer-guide" className="mx-auto max-w-310 scroll-mt-32 px-5 py-12 sm:px-7">
+        <h2 className="text-3xl font-bold text-ink">{es ? 'Guía de compra en República Dominicana' : 'Your Dominican Republic buying guide'}</h2>
+        <ol className="mt-6 grid gap-4 md:grid-cols-2">
+          {guide.map(([title, body], index) => <li key={title} className="rounded-2xl border border-ink/10 bg-white p-6">
+            <h3 className="text-lg font-bold text-ink"><span className="mr-3 text-coral">0{index + 1}</span>{title}</h3>
+            <p className="mt-2 leading-relaxed text-ink/80">{body}</p>
+          </li>)}
+        </ol>
+        <p className="mt-5 text-sm">{es ? 'Consulta los trámites del ' : 'Check title procedures with the '}<a className="font-semibold underline" href="https://ri.gob.do/?page_id=1701" target="_blank" rel="noopener noreferrer">Registro Inmobiliario ↗</a></p>
+      </section>
 
       {/* ── Problem framing ── */}
       <div className="bg-paper2 py-14 px-4 sm:px-7">

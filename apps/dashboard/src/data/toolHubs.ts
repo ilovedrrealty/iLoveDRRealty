@@ -27,7 +27,7 @@ export function workspaceToolCards(workspace: ToolWorkspace, accountRole: string
     { id: 'rent', icon: 'home', path: '/search/?purpose=rent' },
     { id: 'saved', icon: 'heart', view: 'saved' },
     ...SHARED,
-    { id: 'buying', icon: 'book', path: '/buying/' },
+    { id: 'buying', icon: 'book', path: '/buying/#buyer-guide' },
     { id: 'contact', icon: 'message', path: '/get-started/?intent=buy' },
   ]
   if (workspace === 'Owner') return [

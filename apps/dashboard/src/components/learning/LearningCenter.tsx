@@ -11,7 +11,7 @@ const inputStyle = 'w-full rounded-xl border border-line bg-white px-3 py-2.5 te
 const buttonStyle = 'rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:border-sea focus-visible:outline-coral disabled:opacity-50 disabled:cursor-not-allowed'
 const primaryStyle = 'rounded-xl bg-sea px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-coral disabled:opacity-50 disabled:cursor-not-allowed'
 
-export function LearningCenter({ library }: { library: ReactNode }) {
+export function LearningCenter({ library, audience = 'buyer' }: { library: ReactNode; audience?: string }) {
   const { t, i18n } = useTranslation('learning')
   const [params, setParams] = useSearchParams()
   const [progress, setProgress] = useState<LearningProgress | null>(null)
@@ -25,13 +25,14 @@ export function LearningCenter({ library }: { library: ReactNode }) {
   const controller = useRef<AbortController | null>(null)
   const requestedSection = params.get('section')
   const section: Section = sections.includes(requestedSection as Section) ? requestedSection as Section : 'courses'
-  const requestedTrack = params.get('track') ?? progress?.selected_track ?? 'all'
-  const track = learningTracks.includes(requestedTrack as typeof learningTracks[number]) ? requestedTrack : 'all'
+  const requestedTrack = params.get('track') ?? audience
+  const track = learningTracks.includes(requestedTrack as typeof learningTracks[number]) ? requestedTrack : audience
   const requestedLesson = params.get('lesson')
-  const lesson = learningCatalog.modules.find(module => module.id === requestedLesson)
+  const lesson = modulesForTrack(track).find(module => module.id === requestedLesson)
   const trackModules = modulesForTrack(track)
   const completed = trackModules.filter(module => progress?.lessons[module.id]?.complete).length
-  const modules = searchModules(track, query)
+  const primary = { buyer: 'role-buyer-roadmap', seller: 'role-seller-readiness', realtor: 'role-realtor-fieldwork' }[track]
+  const modules = searchModules(track, query).sort((a, b) => Number(b.id === primary) - Number(a.id === primary))
   const terms = searchTerms(category, query).sort((a, b) => localize(a.term, i18n.language).localeCompare(localize(b.term, i18n.language), i18n.language))
 
   useEffect(() => {
@@ -92,7 +93,7 @@ export function LearningCenter({ library }: { library: ReactNode }) {
       <h2 id="learning-title" className="text-2xl font-bold leading-tight sm:text-3xl">{t('title')}</h2>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-white/90">{t('intro')}</p>
       <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
-        <span className="rounded-full border border-white/30 px-3 py-1.5">{t('classCount', { count: learningCatalog.modules.length })}</span>
+        <span className="rounded-full border border-white/30 px-3 py-1.5">{t('classCount', { count: trackModules.length })}</span>
         <span className="rounded-full border border-white/30 px-3 py-1.5">{t('termCount', { count: learningCatalog.glossary.length })}</span>
         <span className="rounded-full border border-white/30 px-3 py-1.5">{t('bilingual')}</span>
       </div>
@@ -112,6 +113,12 @@ export function LearningCenter({ library }: { library: ReactNode }) {
       </div> : null}
     </div>
 
+    {!lesson && section !== 'glossary' && <div className="flex flex-wrap gap-2" role="group" aria-label={t('track')}>
+      {['buyer', 'seller', 'realtor'].map(item => <button key={item} type="button" aria-pressed={track === item}
+        className={track === item ? primaryStyle : buttonStyle} onClick={() => navigate({ track: item, section: 'courses', lesson: null })}>
+        {t('tracks.' + item)}
+      </button>)}
+    </div>}
     {section === 'library' ? library : null}
     {section === 'courses' ? lesson ? <LessonReader key={lesson.id} lesson={lesson} saved={progress?.lessons[lesson.id]}
       ready={state === 'ready' && !saving} saving={saving} onBack={() => navigate({ lesson: null })}
@@ -175,9 +182,9 @@ export function LearningCenter({ library }: { library: ReactNode }) {
       <p className="mt-2 text-sm text-ink2">{t('completionRule')}</p>
       <p className="mt-2 text-sm text-ink2">{t('internalRecord')}</p>
       {state === 'ready' && progress ? <>
-        <p className="mt-4 font-semibold">{t('completedCount', { complete: learningCatalog.modules.filter(module => progress.lessons[module.id]?.complete).length, total: learningCatalog.modules.length })}</p>
-        {!Object.keys(progress.lessons).length ? <p className="mt-4 text-sm text-ink2">{t('noProgress')}</p> : null}
-        <ul className="mt-4 space-y-3">{learningCatalog.modules.filter(module => progress.lessons[module.id]).map(module => {
+        <p className="mt-4 font-semibold">{t('completedCount', { complete: completed, total: trackModules.length })}</p>
+        {!trackModules.some(module => progress.lessons[module.id]) ? <p className="mt-4 text-sm text-ink2">{t('noProgress')}</p> : null}
+        <ul className="mt-4 space-y-3">{trackModules.filter(module => progress.lessons[module.id]).map(module => {
           const saved = progress.lessons[module.id]
           return <li key={module.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
             <div><h4 className="font-semibold">{localize(module.title, i18n.language)}</h4><p className="mt-1 text-sm text-ink2">{t(saved.complete ? 'complete' : 'inProgress')} · {t('bestScore', { score: saved.best_score ?? '—', total: 3 })}</p></div>
