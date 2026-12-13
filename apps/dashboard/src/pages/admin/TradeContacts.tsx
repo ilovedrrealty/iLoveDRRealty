@@ -129,6 +129,7 @@ export function AdminTradeContacts() {
   const { t, i18n } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
   const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const { t: shareT } = useTranslation('contact_share')
+  const { t: mapT } = useTranslation('professionals', { keyPrefix: 'directory_map' })
   const [params, setParams] = useSearchParams()
   const contactValues = params.getAll('contact')
   const contactId = contactValues.length === 1 && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(contactValues[0]) ? contactValues[0].toLowerCase() : null
@@ -145,6 +146,9 @@ export function AdminTradeContacts() {
   const [editor, setEditor] = useState<'manual' | 'file' | null>(null)
   const [options, setOptions] = useState<TradeContactOptions>({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
   const [map, setMap] = useState<DirectoryMapSummary | null>(null)
+  const [mapLoading, setMapLoading] = useState(true), [mapError, setMapError] = useState(false), [mapLoadedKey, setMapLoadedKey] = useState('')
+  const [mapRetry, setMapRetry] = useState(0), [optionsRetry, setOptionsRetry] = useState(0)
+  const [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState(false)
   const [loadedKey, setLoadedKey] = useState('')
   const [authError, setAuthError] = useState(false)
   const [review, setReview] = useState<ReviewedBatch | null>(null)
@@ -153,6 +157,7 @@ export function AdminTradeContacts() {
   const [busy, setBusy] = useState<'read' | 'preview' | 'save' | null>(null)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const requestKey = JSON.stringify([filters, offset, revision])
+  const mapRequestKey = JSON.stringify([requestKey, mapRetry])
   const detailKey = JSON.stringify([contactId, revision])
   const selectionKey = JSON.stringify(filters)
 
@@ -169,25 +174,43 @@ export function AdminTradeContacts() {
     const epoch = accessEpoch.current
     setLoading(true)
     setListError(false)
-    setMap(null)
     setPage(emptyPage)
-    Promise.all([listTradeContacts(filters, offset, controller.signal), getTradeContactMap(filters, controller.signal), getTradeContactOptions(controller.signal)])
-      .then(([next, nextMap, nextOptions]) => {
-        if (next.total !== nextMap.total) throw new Error('Directory changed while loading')
-        if (!controller.signal.aborted && epoch === accessEpoch.current) { setPage(next); setMap(nextMap); setOptions(nextOptions); setLoadedKey(requestKey); setAuthError(false) }
+    listTradeContacts(filters, offset, controller.signal)
+      .then(next => {
+        if (!controller.signal.aborted && epoch === accessEpoch.current) { setPage(next); setLoadedKey(requestKey); setAuthError(false) }
       })
       .catch(cause => {
         if (controller.signal.aborted || epoch !== accessEpoch.current) return
-        setListError(true); setPage(emptyPage); setMap(null); setLoadedKey(requestKey)
-        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) {
-          accessEpoch.current++; setLinkedContact(null)
-          setAuthError(true); setEditor(null); setReview(null); setReceipt(null); setImportError(null)
-          setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
-        }
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setListError(true); setPage(emptyPage); setLoadedKey(requestKey) }
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setLoading(false) })
     return () => controller.abort()
   }, [filters, offset, revision])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    setMap(null); setMapError(false); setMapLoading(true)
+    getTradeContactMap(filters, controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setMap(next); setMapLoadedKey(mapRequestKey) } })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setMap(null); setMapError(true); setMapLoadedKey(mapRequestKey) }
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setMapLoading(false) })
+    return () => controller.abort()
+  }, [mapRequestKey])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] }); setOptionsLoading(true); setOptionsError(false)
+    getTradeContactOptions(controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptions(next) })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else setOptionsError(true)
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptionsLoading(false) })
+    return () => controller.abort()
+  }, [revision, optionsRetry])
   useEffect(() => {
     setLinkedContact(null)
     if (!contactId || authError) return
@@ -201,8 +224,7 @@ export function AdminTradeContacts() {
         if (controller.signal.aborted || epoch !== accessEpoch.current) return
         setLinkedContact({ key: detailKey, entry: null, error: true })
         if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) {
-          accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setEditor(null); setReview(null); setReceipt(null); setImportError(null)
-          setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
+          clearAccess()
         }
       })
     return () => controller.abort()
@@ -227,6 +249,7 @@ export function AdminTradeContacts() {
     accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null)
     setReview(null); setReceipt(null); setImportError(null); setCheckedIds([])
     setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
+    setLoading(false); setMapLoading(false); setOptionsLoading(false)
   }
 
   function resetEditor(next: typeof editor) {
@@ -273,7 +296,8 @@ export function AdminTradeContacts() {
   if (authError) return <div role="alert" className={`${panel} space-y-3`}><p>{t('list_error')}</p>
     <button type="button" className={professionalButton} onClick={() => setRevision(value => value + 1)}>{t('retry')}</button></div>
 
-  return <div className="min-w-0 space-y-5">
+  const mapMatches = mapLoadedKey === mapRequestKey && map !== null && map.total === page.total
+  return <div className="min-w-0 space-y-5" data-testid="trade-contact-directory">
     {contactId && <ProfessionalDialog title={shareT('linked_contact')} closeLabel={t('close')} onClose={() => { const next = new URLSearchParams(params); next.delete('contact'); setParams(next, { replace: true }) }}>
       {linkedContact?.key !== detailKey ? <p role="status">{t('loading')}</p> : linkedContact.error || !linkedContact.entry ? <p role="alert">{shareT('linked_unavailable')}</p> : <ContactRecord key={linkedContact.entry.id} entry={linkedContact.entry} onAccessLost={clearAccess} />}
     </ProfessionalDialog>}
@@ -308,11 +332,12 @@ export function AdminTradeContacts() {
       <div className="flex flex-wrap gap-2"><button type="submit" className={professionalButton}>{t('search')}</button>
         <button type="button" className={professionalButton} onClick={clearFilters}>{t('clear_filters')}</button></div>
     </form>
+    {optionsLoading ? <p role="status" className="text-xs text-dim">{t('options_loading')}</p> : optionsError ? <div data-testid="directory-options-error" role="status" className={`${panel} space-y-3`}><p>{t('options_error')}</p><button type="button" className={professionalButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('retry_options')}</button></div> : null}
     {loading || loadedKey !== requestKey ? <p role="status" className="text-sm text-ink2">{t('loading')}</p> : listError ?
-      <div className={`${panel} space-y-3`}><p role="alert" className="text-sm text-red-800">{t('list_error')}</p>
+      <div data-testid="directory-list-error" className={`${panel} space-y-3`}><p role="alert" className="text-sm text-red-800">{t('list_error')}</p>
         <button type="button" className={professionalButton} onClick={() => setRevision(value => value + 1)}>{t('retry')}</button>
       </div> : <>
-        {map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area ?? ''} locationStatus={filters.location_status ?? 'all'}
+        {mapLoading || mapLoadedKey !== mapRequestKey ? <p data-testid="directory-map-loading" role="status" className="text-sm text-dim">{mapT('loading')}</p> : mapError || !mapMatches ? <div data-testid="directory-map-error" role="status" className={`${panel} space-y-3`}><p>{mapT(mapError ? 'unavailable' : 'changed')}</p><button type="button" className={professionalButton} onClick={() => mapError ? setMapRetry(value => value + 1) : setRevision(value => value + 1)}>{mapT(mapError ? 'retry' : 'refresh_directory')}</button></div> : map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area ?? ''} locationStatus={filters.location_status ?? 'all'}
           onArea={key => chooseLocation(key, 'all')} onLocationStatus={status => chooseLocation('', status)} onClear={clearFilters} />}
         <p role="status" className="text-sm text-ink2">{t('results', { count: page.total })}</p>
         <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(entry => entry.id)} onSelection={setCheckedIds} total={page.total}

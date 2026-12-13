@@ -18,6 +18,7 @@ import { ProfessionalFilterChoices, professionalButton, professionalInput, profe
 import { ProfessionalFacetSummary } from '../../components/shared/ProfessionalFacets'
 import { landingBaseUrl } from '../../lib/siteUrls'
 import { dashboardLoginHint } from '../../../../../packages/dashboard-links'
+import { getMe } from '../../api/auth'
 
 const LIMIT = 24
 const LANDING_URL = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
@@ -52,6 +53,10 @@ export default function ProfessionalDirectory() {
   const [options, setOptions] = useState<ProfessionalOptions>(emptyProfessionalOptions)
   const [page, setPage] = useState(emptyPage)
   const [map, setMap] = useState<DirectoryMapSummary | null>(null)
+  const [mapLoading, setMapLoading] = useState(true), [mapError, setMapError] = useState(false), [mapLoadedKey, setMapLoadedKey] = useState('')
+  const [mapRetry, setMapRetry] = useState(0), [optionsRetry, setOptionsRetry] = useState(0)
+  const [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loadedKey, setLoadedKey] = useState('')
   const accessEpoch = useRef(0)
   const [loading, setLoading] = useState(true)
@@ -61,6 +66,13 @@ export default function ProfessionalDirectory() {
   const [detail, setDetail] = useState<PublicProfessional | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState(false)
+  const mapRequestKey = JSON.stringify([filterKey, refresh, mapRetry])
+  const hasFilters = !!(filters.q || filters.language || filters.category.length || filters.area.length || filters.provider_kind.length
+    || filters.property_class.length || filters.work_scope.length || filters.map_area || filters.location_status !== 'all')
+  function clearAccess() {
+    accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions)
+    setCheckedIds([]); setIsAdmin(false); setLoading(false); setMapLoading(false); setOptionsLoading(false)
+  }
 
   useEffect(() => { setCheckedIds([]) }, [selectionKey, refresh, authError, i18n.language])
 
@@ -79,26 +91,55 @@ export default function ProfessionalDirectory() {
     const controller = new AbortController()
     const epoch = accessEpoch.current
     const requested = JSON.parse(filterKey) as typeof filters
-    setLoading(true); setError(false); setPage(emptyPage); setMap(null)
-    Promise.all([getProfessionalOptions(controller.signal), getProfessionals({ ...requested,
+    setLoading(true); setError(false); setPage(emptyPage)
+    getProfessionals({ ...requested,
       map_area: requested.map_area || undefined, location_status: requested.location_status === 'all' ? undefined : requested.location_status,
-      language: requested.language || undefined, limit: LIMIT }, controller.signal), getProfessionalMap(requested, controller.signal)])
-      .then(([nextOptions, next, nextMap]) => {
-        if (next.total !== nextMap.total) throw new Error('Directory changed while loading')
+      language: requested.language || undefined, limit: LIMIT }, controller.signal)
+      .then(next => {
         if (!controller.signal.aborted && epoch === accessEpoch.current) {
-          setOptions(nextOptions); setPage(next); setMap(nextMap); setLoadedKey(filterKey); setAuthError(false)
+          setPage(next); setLoadedKey(filterKey); setAuthError(false)
         }
       })
       .catch(cause => {
         if (controller.signal.aborted || epoch !== accessEpoch.current) return
-        setError(true); setPage(emptyPage); setMap(null); setDetail(null); setLoadedKey(filterKey)
-        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) {
-          accessEpoch.current++; setAuthError(true); setOptions(emptyProfessionalOptions)
-        }
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setError(true); setPage(emptyPage); setDetail(null); setLoadedKey(filterKey) }
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setLoading(false) })
     return () => controller.abort()
   }, [filterKey, refresh])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    const requested = JSON.parse(filterKey) as typeof filters
+    setMap(null); setMapError(false); setMapLoading(true)
+    getProfessionalMap(requested, controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setMap(next); setMapLoadedKey(mapRequestKey) } })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setMap(null); setMapError(true); setMapLoadedKey(mapRequestKey) }
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setMapLoading(false) })
+    return () => controller.abort()
+  }, [mapRequestKey])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    setOptions(emptyProfessionalOptions); setOptionsLoading(true); setOptionsError(false)
+    getProfessionalOptions(controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptions(next) })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else setOptionsError(true)
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptionsLoading(false) })
+    return () => controller.abort()
+  }, [refresh, optionsRetry])
+  useEffect(() => {
+    let active = true; const epoch = accessEpoch.current
+    setIsAdmin(false)
+    getMe().then(user => { if (active && epoch === accessEpoch.current) setIsAdmin(user.role === 'admin') })
+      .catch(cause => { if (active && epoch === accessEpoch.current && isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess() })
+    return () => { active = false }
+  }, [refresh])
   useEffect(() => {
     setDetail(null); setDetailError(false)
     if (!selectedId || authError) return
@@ -107,7 +148,7 @@ export default function ProfessionalDirectory() {
     setDetailLoading(true)
     getProfessional(selectedId, controller.signal)
       .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) setDetail(next) })
-      .catch(cause => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setDetailError(true); if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions) } } })
+      .catch(cause => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setDetailError(true); if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess() } })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false) })
     return () => controller.abort()
   }, [selectedId, authError, filterKey, refresh])
@@ -128,7 +169,8 @@ export default function ProfessionalDirectory() {
     if (status !== 'all') next.set('location_status', status)
     setDetail(null); setParams(next, { replace: true })
   }
-  return <div className="min-w-0 space-y-6">
+  const mapMatches = mapLoadedKey === mapRequestKey && map !== null && map.total === page.total
+  return <div className="min-w-0 space-y-6" data-testid="professional-directory">
     <header className="rounded-2xl bg-ink p-5 sm:p-7 text-white"><h1 className="text-2xl font-bold">{t('directory_search.title')}</h1><p className="mt-3 max-w-3xl text-sm text-white/75 leading-relaxed">{t('directory_search.intro')}</p>
       <div className="mt-4 flex flex-wrap gap-4"><a href="/professional-profile" className="text-sm font-bold text-gold underline">{t('directory_search.join')}</a>
         <a href="/property-network?tab=groups" className="text-sm font-bold text-gold underline">{networkT('groups.title')}</a></div>
@@ -148,16 +190,20 @@ export default function ProfessionalDirectory() {
       </div></details>
       <div className="flex flex-wrap gap-3"><button type="submit" className={professionalPrimary}>{t('directory_search.apply')}</button><button type="button" className={professionalButton} onClick={() => { setQuery(''); setCategories([]); setAreas([]); setLanguage(''); setProviderKinds([]); setPropertyClasses([]); setWorkScopes([]); apply(true) }}>{t('directory_search.clear')}</button></div>
     </form>
-    {authError ? <div role="alert" className="rounded-xl border border-line bg-white p-5 space-y-3"><p>{t('directory_search.auth_error')}</p><a className={professionalPrimary} href={`${LANDING_URL.replace(/\/$/, '')}/login/${dashboardLoginHint('professional-directory', params) ?? '?directory=professionals'}`}>{t('directory_search.login')}</a></div> : loading || loadedKey !== filterKey ? <p role="status" className="text-sm text-ink2">{t('directory_search.loading')}</p> : error ? <div role="alert" className="rounded-xl border border-line p-5 space-y-3"><p>{t('directory_search.error')}</p><button className={professionalButton} onClick={() => setRefresh(value => value + 1)}>{t('retry')}</button></div> : <>
-      {map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area} locationStatus={filters.location_status}
+    {!authError && optionsLoading ? <p role="status" className="text-xs text-dim">{t('directory_search.options_loading')}</p> : !authError && optionsError ? <div data-testid="directory-options-error" role="status" className="rounded-xl border border-line bg-white p-4 space-y-3"><p>{t('directory_search.options_error')}</p><button className={professionalButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('directory_search.retry_options')}</button></div> : null}
+    {authError ? <div role="alert" className="rounded-xl border border-line bg-white p-5 space-y-3"><p>{t('directory_search.auth_error')}</p><a className={professionalPrimary} href={`${LANDING_URL.replace(/\/$/, '')}/login/${dashboardLoginHint('professional-directory', params) ?? '?directory=professionals'}`}>{t('directory_search.login')}</a></div> : loading || loadedKey !== filterKey ? <p role="status" className="text-sm text-ink2">{t('directory_search.loading')}</p> : error ? <div data-testid="directory-list-error" role="alert" className="rounded-xl border border-line p-5 space-y-3"><p>{t('directory_search.error')}</p><button className={professionalButton} onClick={() => setRefresh(value => value + 1)}>{t('retry')}</button></div> : <>
+      {mapLoading || mapLoadedKey !== mapRequestKey ? <p data-testid="directory-map-loading" role="status" className="text-sm text-dim">{t('directory_map.loading')}</p> : mapError || !mapMatches ? <div data-testid="directory-map-error" role="status" className="rounded-xl border border-line bg-white p-4 space-y-3"><p>{t(mapError ? 'directory_map.unavailable' : 'directory_map.changed')}</p><button className={professionalButton} onClick={() => mapError ? setMapRetry(value => value + 1) : setRefresh(value => value + 1)}>{t(mapError ? 'directory_map.retry' : 'directory_map.refresh_directory')}</button></div> : map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area} locationStatus={filters.location_status}
         onArea={key => chooseLocation(key, 'all')} onLocationStatus={status => chooseLocation('', status)} onClear={() => apply(true)} />}
       <p role="status" className="text-sm text-dim">{t('directory_search.results', { count: page.total })}</p>
       <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(profile => profile.id)} onSelection={setCheckedIds}
         total={page.total} columns={professionalExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))}
         contextKey={JSON.stringify([selectionKey, refresh, i18n.language])} filename="professionals"
         load={request => exportProfessionals(request, { ...filters, language: filters.language || undefined, map_area: filters.map_area || undefined, location_status: filters.location_status === 'all' ? undefined : filters.location_status, limit: LIMIT }, options, i18n.language)}
-        onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions); setCheckedIds([]) }} />
-      {!page.items.length && <div className="rounded-2xl border border-line bg-white p-6"><h2 className="font-bold text-lg text-ink">{t('directory_search.empty')}</h2><p className="text-sm text-ink2 mt-2">{t('directory_search.empty_help')}</p></div>}
+        onAccessLost={clearAccess} />
+      {!page.items.length && <div data-testid="directory-empty" className="rounded-2xl border border-line bg-white p-6 space-y-3"><h2 className="font-bold text-lg text-ink">{t(page.total > 0 ? 'directory_search.empty_page' : hasFilters ? 'directory_search.empty' : 'directory_search.empty_unfiltered')}</h2><p className="text-sm text-ink2">{t(hasFilters || page.total > 0 ? 'directory_search.empty_help' : 'directory_search.empty_unfiltered_help')}</p>
+        {hasFilters || filters.offset > 0 ? <button type="button" className={professionalButton} onClick={() => apply(true)}>{t('directory_search.clear')}</button> : null}
+        {isAdmin ? <div className="space-y-3 border-t border-line pt-3"><p className="text-sm text-ink2">{t('directory_search.admin_empty_help')}</p><div className="flex flex-wrap gap-3"><a className={professionalButton} href="/trade-contacts?workspace=admin">{t('directory_search.admin_contacts')}</a><a className={professionalButton} href="/professionals?workspace=admin">{t('directory_search.admin_review')}</a></div></div> : null}
+      </div>}
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{page.items.map(profile => <article key={profile.id} data-testid="professional-directory-card" className="min-w-0 rounded-2xl border border-line bg-white p-3 flex flex-col gap-4">
         <label className="flex items-start gap-2 text-sm font-semibold text-ink"><input type="checkbox" className="mt-1 accent-coral" checked={checkedIds.includes(profile.id)} disabled={!checkedIds.includes(profile.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onChange={event => setCheckedIds(ids => toggleContactSelection(ids, profile.id, event.target.checked))} /><span>{exportT('select_contact', { name: profile.business_name || profile.contact_name })}</span></label>
         <ProfessionalIdentity profile={profile} options={options} compact heading="h2" />

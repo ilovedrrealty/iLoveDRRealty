@@ -31,7 +31,7 @@ export function LearningCenter({ library, audience = 'buyer' }: { library: React
   const lesson = modulesForTrack(track).find(module => module.id === requestedLesson)
   const trackModules = modulesForTrack(track)
   const completed = trackModules.filter(module => progress?.lessons[module.id]?.complete).length
-  const primary = { buyer: 'role-buyer-roadmap', seller: 'role-seller-readiness', realtor: 'role-realtor-fieldwork' }[track]
+  const primary = track === 'buyer' ? 'role-buyer-roadmap' : track === 'seller' ? 'role-seller-readiness' : track === 'realtor' ? 'role-realtor-fieldwork' : undefined
   const modules = searchModules(track, query).sort((a, b) => Number(b.id === primary) - Number(a.id === primary))
   const terms = searchTerms(category, query).sort((a, b) => localize(a.term, i18n.language).localeCompare(localize(b.term, i18n.language), i18n.language))
 

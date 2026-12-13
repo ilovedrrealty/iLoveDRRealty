@@ -92,7 +92,7 @@ test('member map uses the authenticated member endpoint with repeated category a
 const geometry = load('apps/dashboard/src/lib/directoryMapGeometry.ts')
 test('actual public-domain geography is unchanged and coordinate projection respects the current viewport', () => {
   const bytes = fs.readFileSync(path.join(root, 'apps/dashboard/src/data/natural-earth-countries-110m-v5.1.2.json'))
-  assert.equal(createHash('sha256').update(bytes).digest('hex'), '0e63cc1512ccfd5a6b9febe578abff1588e74fdb2cc735c31c2f8fd3ad93bfa5')
+  assert.equal(createHash('sha256').update(bytes.toString('utf8').replace(/\r\n/g, '\n')).digest('hex'), '0e63cc1512ccfd5a6b9febe578abff1588e74fdb2cc735c31c2f8fd3ad93bfa5')
   const data = JSON.parse(bytes)
   assert.equal(data.features.length, 177)
   const dominicanRepublic = data.features.find(feature => feature.properties.code === 'DOM')
@@ -112,7 +112,7 @@ function elements(node) {
 test('real map component renders geographic paths and both pointer and keyboard-native area controls', () => {
   const actions = [], jsx = (type, props) => ({ type, props })
   const component = load('apps/dashboard/src/components/shared/DirectoryAreaMap.tsx', {
-    react: { useId: () => 'synthetic-map', useState: initial => [initial, () => {}] },
+    react: { useId: () => 'synthetic-map', useState: initial => [initial, () => {}], useRef: initial => ({ current: initial }), useEffect: () => {} },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-i18next': { useTranslation: () => ({ t: (key, options) => options ? `${key}:${JSON.stringify(options)}` : key }) },
     '../../data/natural-earth-countries-110m-v5.1.2.json': { __esModule: true, default: JSON.parse(fs.readFileSync(path.join(root, 'apps/dashboard/src/data/natural-earth-countries-110m-v5.1.2.json'))) },

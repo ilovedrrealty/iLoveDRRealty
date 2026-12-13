@@ -23,7 +23,7 @@ export function modulesForTrack(track: string) {
     if (track === 'all' || track === 'admin') return true
     if (module.id === 'role-admin-platform-workflow') return false
     if (['buyer', 'seller'].includes(track) && [
-      'dr-foundations', 'dr-service-marketing', 'dr-rentals-current-law', 'dr-property-operations',
+      'dr-foundations', 'dr-service-marketing', 'dr-rentals-current-law', 'dr-property-operations', 'dr-aml-payment-integrity',
     ].includes(module.id)) return false
     return module.roles.includes(track) || module.roles.includes('all')
   })
