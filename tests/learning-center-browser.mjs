@@ -182,7 +182,7 @@ try{
   // Return to the persisted second lesson, review, then capture one actual layout per context.
   await button(page,c.section.courses).click()
   await page.goto(WEB+'/resources?lesson='+second.id,{waitUntil:'domcontentloaded'});await ready(page,language);await readable(page,second,language)
-  await button(page,c.checkAnswers).click();await visible(page.getByText(c.practicePassed,{exact:true}))
+  await button(page,c.checkAnswers).click();await visible(page.getByText(c.quizScore.replace('{{score}}','3').replace('{{total}}','3')+' '+c.practicePassed,{exact:true}))
   assert.equal(await page.getByRole('checkbox',{name:c.readConfirmation,exact:true}).isChecked(),true)
   assert.equal(await button(page,c.saveProgress).isEnabled(),false)
   await page.evaluate(()=>document.fonts.ready)
