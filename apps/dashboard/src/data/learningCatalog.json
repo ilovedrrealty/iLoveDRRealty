@@ -637,6 +637,72 @@
       "authority": "DGII",
       "verifiedAt": "2026-12-13",
       "note": "Ultimate natural-person control/ownership or person on whose behalf a transaction occurs. No percentage threshold, filing deadline or exemption is hardcoded."
+    },
+    {
+      "id": "supplement:jce-identity",
+      "title": {
+        "en": "JCE — identity-card information and current renewal guidance",
+        "es": "JCE — cédula de identidad y orientación vigente de renovación"
+      },
+      "url": "https://nuevacedula.jce.gob.do/preguntas-frecuentes",
+      "authority": "Junta Central Electoral",
+      "verifiedAt": "2026-12-13",
+      "note": "Current official page read. The definition does not freeze renewal deadlines, eligibility or document-validity periods."
+    },
+    {
+      "id": "supplement:mirex-passport",
+      "title": {
+        "en": "MIREX — Dominican passports",
+        "es": "MIREX — pasaportes dominicanos"
+      },
+      "url": "https://servicios360.mirex.gob.do/pasaportes/",
+      "authority": "Ministerio de Relaciones Exteriores",
+      "verifiedAt": "2026-12-13",
+      "note": "Official service page read for identity/travel purpose only; no application fees, processing times or immigration promises copied."
+    },
+    {
+      "id": "supplement:dgii-natural-person",
+      "title": {
+        "en": "DGII — natural persons and their tax context",
+        "es": "DGII — personas físicas o naturales y su contexto tributario"
+      },
+      "url": "https://ayuda.dgii.gov.do/conversations/informacin-general/ca1914-quines-son-consideradas-personas-fsicas-o-naturales/5f3c17668cd858ce879bc0a7",
+      "authority": "DGII official help community",
+      "verifiedAt": "2026-12-13",
+      "note": "Official answer freshly read; original question dates 2018. Used for stable terminology, with no current tax-rate or registration-treatment promise."
+    },
+    {
+      "id": "supplement:dgii-legal-person",
+      "title": {
+        "en": "DGII — registered persons, natural persons and legal entities",
+        "es": "DGII — registrados, personas físicas y personas jurídicas"
+      },
+      "url": "https://ayuda.dgii.gov.do/conversations/discusiones/diferencia-entre-inscribirme-al-rnc-persona-fsica-y-constituirme-como-persona-fsica/65b99140d39ae90f8422ea27?commentId=65ba46e6d7d8796348a586a1",
+      "authority": "DGII official help community",
+      "verifiedAt": "2026-12-13",
+      "note": "Official answer freshly read; original question dates 2024. A registration number is not treated as proof of ownership or signing authority."
+    },
+    {
+      "id": "supplement:chamber-commercial-register",
+      "title": {
+        "en": "Chamber of Santo Domingo Province — commercial registry services",
+        "es": "Cámara de la Provincia Santo Domingo — servicios del Registro Mercantil"
+      },
+      "url": "https://www.camaraprovinciasantodomingo.do/servicios/",
+      "authority": "Cámara de Comercio y Producción de la Provincia Santo Domingo",
+      "verifiedAt": "2026-12-13",
+      "note": "Official Chamber service definitions freshly read. No fees, renewal interval or entity-specific legal conclusion stated."
+    },
+    {
+      "id": "supplement:hacienda-transfer-tax",
+      "title": {
+        "en": "Hacienda — property-transfer tax service",
+        "es": "Hacienda — impuesto a la transferencia inmobiliaria"
+      },
+      "url": "https://www.hacienda.gob.do/servicio/impuesto-a-la-transferencia-inmobiliaria/",
+      "authority": "Ministerio de Hacienda y Economía",
+      "verifiedAt": "2026-12-13",
+      "note": "Official exemption-request service page directly read via HTTPS 200. Used to explain ITI and the need for transaction-specific confirmation; no exemption or rate promised."
     }
   ],
   "modules": [
@@ -3597,6 +3663,364 @@
         }
       ],
       "kind": "guide"
+    },
+    {
+      "id": "cabarete-resale-worked-case",
+      "title": {
+        "en": "Worked case: buy a Cabarete resale and test a rental plan",
+        "es": "Caso práctico: comprar una reventa en Cabarete y evaluar su alquiler"
+      },
+      "summary": {
+        "en": "Follow a fictional cash purchase from client brief to handover, then calculate a base rental case and a downside. Every amount is an invented teaching input, not a Cabarete market quote or a tax estimate.",
+        "es": "Sigue una compra ficticia de contado desde el perfil del cliente hasta la entrega y calcula escenarios de alquiler base y adverso. Cada importe es un dato inventado para aprender, no una cotización de mercado de Cabarete ni un estimado tributario."
+      },
+      "objective": {
+        "en": "Produce a decision file that separates document evidence, conditions, cash needed, operating income and downside risk, with a visible next action for every unknown.",
+        "es": "Preparar un expediente de decisión que separe evidencia documental, condiciones, efectivo necesario, ingreso operativo y riesgo adverso, con una próxima acción visible para cada dato desconocido."
+      },
+      "minutes": 45,
+      "level": "applied",
+      "roles": [
+        "buyer",
+        "realtor",
+        "investor"
+      ],
+      "kind": "course",
+      "sourceIds": [
+        "core:ri-legal-state",
+        "core:rental-law-85-25",
+        "supplement:hacienda-transfer-tax"
+      ],
+      "learningPoints": [
+        {
+          "en": "1. Define the fictional brief. A buyer is comparing a resale apartment in Cabarete for long-term rental, with occasional personal use only if the agreement permits it. The proposed model is all-cash. Write down intended use, decision-makers, language, timing and required access/services; ask which facts still need evidence. The locality is a setting for the exercise, not an assertion about local prices or returns.",
+          "es": "1. Define el perfil ficticio. Un comprador compara un apartamento de reventa en Cabarete para alquiler de larga duración, con uso personal ocasional solo si el acuerdo lo permite. El modelo propuesto es de contado. Anota uso previsto, personas que deciden, idioma, plazo y acceso/servicios necesarios; pregunta qué hechos requieren evidencia. La localidad sitúa el ejercicio, no afirma precios ni rendimientos del mercado."
+        },
+        {
+          "en": "2. Build the evidence map before recommending payment. Obtain owner-authorized listing facts and the appropriate current title/parcel/representation review from the lawyer and surveyor. Request condominium rules, charges, intended-rental-use confirmation and technical inspection findings. Create four columns: item, evidence/date, responsible professional and unresolved decision. An attractive listing or a calculated yield does not close a legal or technical question.",
+          "es": "2. Prepara el mapa de evidencia antes de recomendar un pago. Obtén datos del anuncio autorizados por el dueño y la revisión vigente de título/parcela/representación que corresponda al abogado y agrimensor. Solicita reglamento de condominio, cargos, confirmación del uso de alquiler previsto e informe técnico. Crea cuatro columnas: asunto, evidencia/fecha, profesional responsable y decisión pendiente. Un anuncio atractivo o un rendimiento calculado no resuelve una cuestión legal o técnica."
+        },
+        {
+          "en": "3. Assemble the fictional cash budget in USD: price 200,000; a provisional combined closing/professional-cost allowance 8,000; furnishing/setup 12,000; initial repairs 5,000; and a liquid reserve 15,000. Total cash committed is 240,000. The 8,000 allowance is an exercise placeholder, not a tax rate, fee quote or complete closing-cost calculation. Replace each real-life line with a dated, itemized estimate. The reserve remains available cash and is not a second repair payment.",
+          "es": "3. Arma el presupuesto ficticio en USD: precio 200,000; provisión provisional combinada de cierre/honorarios 8,000; mobiliario/preparación 12,000; reparaciones iniciales 5,000; y reserva líquida 15,000. El efectivo total comprometido es 240,000. La provisión de 8,000 es un dato del ejercicio, no una tasa fiscal, cotización ni cálculo completo del cierre. En un caso real sustituye cada línea por un estimado fechado y desglosado. La reserva sigue disponible y no es un segundo pago de reparaciones."
+        },
+        {
+          "en": "4. Keep the purchase ledger free of double counting. If a hypothetical 10,000 deposit is credited toward the 200,000 price, the remaining price is 190,000, not another 200,000. The total purchase price stays 200,000 and the total cash plan stays 240,000. Ask the lawyer to confirm the deposit holder, conditions, release/refund terms and evidence before any actual payment; the exercise supplies no bank instructions.",
+          "es": "4. Evita duplicidades en el registro de compra. Si un depósito hipotético de 10,000 se acredita al precio de 200,000, el saldo del precio es 190,000, no otros 200,000. El precio total sigue siendo 200,000 y el plan de efectivo sigue en 240,000. Antes de un pago real, el abogado debe confirmar quién recibe el depósito, condiciones, liberación/devolución y evidencia; el ejercicio no proporciona instrucciones bancarias."
+        },
+        {
+          "en": "5. Manage the conditional offer as a decision list. Record the agreed price/currency, included items, financing position, inspection and document conditions, response dates and the person responsible for each condition. Ask the relevant professional to resolve a defect or title/authority issue in writing. Track approved amendments and verify payment instructions through an independently established channel. Neither an exercise schedule nor an accepted offer guarantees a closing date.",
+          "es": "5. Maneja la oferta condicionada como una lista de decisiones. Anota precio/moneda acordados, bienes incluidos, situación del financiamiento, condiciones de inspección/documentación, fechas de respuesta y responsable de cada condición. Pide al profesional competente resolver por escrito un defecto o cuestión de título/representación. Registra modificaciones aprobadas y verifica instrucciones de pago mediante un canal previamente confirmado. Ni un cronograma del ejercicio ni una oferta aceptada garantizan fecha de cierre."
+        },
+        {
+          "en": "6. Calculate the fictional base rental case for one year: scheduled rent 1,800 per month × 12 =21,600; vacancy/noncollection allowance 10% =2,160; collected-rent assumption 19,440. Assume ordinary operating costs 7,200, giving modeled NOI 12,240. Here the 7,200 excludes financing, income tax and capital replacements. In a real file, itemize management, common charges, insurance, ordinary maintenance, utilities paid by the owner and other applicable costs; do not assume this invented allowance covers them.",
+          "es": "6. Calcula el escenario base ficticio de un año: alquiler programado 1,800 mensuales × 12 =21,600; provisión de vacancia/falta de cobro 10% =2,160; supuesto de alquiler cobrado 19,440. Supón gastos operativos ordinarios 7,200 y obtén NOI modelado 12,240. Aquí los 7,200 excluyen financiamiento, impuesto sobre la renta y reposiciones de capital. En un expediente real desglosa administración, cuotas comunes, seguro, mantenimiento ordinario, servicios a cargo del dueño y demás costos aplicables; no supongas que esta provisión inventada los cubre."
+        },
+        {
+          "en": "7. Separate operating performance from cash available. Deduct a further annual capital-replacement allocation 2,000 from NOI 12,240 to obtain 10,240 before financing and income tax. The illustrative NOI/price ratio is 12,240 ÷ 200,000 =6.12%; the illustrative cash yield on all 240,000 committed, including the liquid reserve, is 10,240 ÷ 240,000 ≈4.27%. State that denominator explicitly. If borrowing is later introduced, add verified debt service to the cash-flow model; do not subtract it when defining NOI or claim these are after-tax returns.",
+          "es": "7. Separa el rendimiento operativo del efectivo disponible. Resta una asignación anual adicional de reposición de capital 2,000 al NOI 12,240 para obtener 10,240 antes de financiamiento e impuesto sobre la renta. La razón ilustrativa NOI/precio es 12,240 ÷ 200,000 =6.12%; el rendimiento de efectivo sobre los 240,000 comprometidos, incluida la reserva líquida, es 10,240 ÷ 240,000 ≈4.27%. Declara ese denominador. Si luego se incorpora deuda, agrega su servicio verificado al flujo; no lo restes al definir NOI ni presentes estos valores como rendimientos después de impuestos."
+        },
+        {
+          "en": "8. Test the fictional downside: rent 1,600 × 12 =19,200; vacancy/noncollection 20% =3,840; collected-rent assumption 15,360; operating costs 8,400; NOI 6,960; capital-replacement allocation 3,000; remaining cash 3,960 before financing and income tax. That is 1.65% of 240,000. Compare the 15,000 liquid reserve with repair, vacancy and emergency needs, without assuming the reserve prevents every loss. A rise in resale value is not included in either case.",
+          "es": "8. Prueba el escenario adverso ficticio: alquiler 1,600 × 12 =19,200; vacancia/falta de cobro 20% =3,840; supuesto de cobro 15,360; gastos operativos 8,400; NOI 6,960; asignación de capital 3,000; efectivo restante 3,960 antes de financiamiento e impuesto sobre la renta. Equivale al 1.65% de 240,000. Compara la reserva líquida 15,000 con necesidades de reparaciones, vacancia y emergencias, sin suponer que evita toda pérdida. Ningún escenario incluye aumento del valor de reventa."
+        },
+        {
+          "en": "9. Complete the possession and operating file. Track the lawyer's tax/registry work separately from physical handover. Record inventory, keys, meters, unresolved work, warranties, approved rental use, maintenance responsibilities and an authorized management/reporting plan. Use qualified inspection for drainage, moisture, electrical/water systems and coastal corrosion concerns. Keep tenant records and ownership documents in their proper private channels.",
+          "es": "9. Completa el expediente de entrega y operación. Registra el trabajo tributario/registral del abogado por separado de la entrega física. Documenta inventario, llaves, medidores, pendientes, garantías, uso de alquiler aprobado, responsabilidades de mantenimiento y plan autorizado de administración/informes. Solicita inspección competente ante dudas de drenaje, humedad, sistemas eléctricos/de agua y corrosión costera. Conserva datos del inquilino y documentos del inmueble en sus canales privados correspondientes."
+        },
+        {
+          "en": "10. Finish the exercise with a recommendation, not only a percentage. Write a one-page decision note containing total cash 240,000; base NOI 12,240 and pre-financing/pre-income-tax cash 10,240; downside cash 3,960; every real-world input still unverified; and a next action/owner/date. Ask whether the buyer can tolerate the downside and whether the proposed use and documents have been professionally cleared. Replace the fictional inputs before using the file for an actual decision.",
+          "es": "10. Termina el ejercicio con una recomendación, además de porcentajes. Redacta una página con efectivo total 240,000; NOI base 12,240 y efectivo 10,240 antes de financiamiento/impuesto sobre la renta; efectivo adverso 3,960; cada dato real aún sin verificar; y próxima acción/responsable/fecha. Pregunta si el comprador tolera el escenario adverso y si el uso/documentación recibieron la revisión profesional correspondiente. Sustituye los datos ficticios antes de emplear el expediente para una decisión real."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Label the file FICTIONAL EXERCISE, all amounts USD, one-year rental period and all-cash financing assumption.",
+          "es": "Marca el expediente EJERCICIO FICTICIO, importes en USD, período de alquiler de un año y supuesto de compra de contado."
+        },
+        {
+          "en": "Create the evidence/responsibility/pending-decision table for title, authority, parcel, condominium, intended use and inspection.",
+          "es": "Crea la tabla de evidencia/responsabilidad/decisión pendiente para título, representación, parcela, condominio, uso previsto e inspección."
+        },
+        {
+          "en": "Reconcile the 240,000 cash plan and show that a credited 10,000 deposit is included in the 200,000 price.",
+          "es": "Concilia el plan de efectivo 240,000 y muestra que el depósito acreditado 10,000 está incluido en el precio 200,000."
+        },
+        {
+          "en": "Recalculate scheduled rent, vacancy, collected rent, NOI and capital-replacement cash separately for both scenarios.",
+          "es": "Recalcula por separado alquiler programado, vacancia, cobro, NOI y efectivo después de capital en ambos escenarios."
+        },
+        {
+          "en": "State each return formula/denominator, exclude unmodeled appreciation and identify missing real tax/financing inputs.",
+          "es": "Declara fórmula/denominador de cada rendimiento, excluye plusvalía no modelada e identifica datos reales tributarios/financieros pendientes."
+        },
+        {
+          "en": "Write the conditions/amendments/funds-verification list and the separate physical-handover checklist.",
+          "es": "Redacta la lista de condiciones/modificaciones/verificación de fondos y otra lista de entrega física."
+        },
+        {
+          "en": "Produce a dated decision note with base/downside results and the next person/action for every unresolved item.",
+          "es": "Entrega una nota de decisión fechada con resultados base/adverso y persona/acción siguiente para cada pendiente."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "cabarete-case-cash",
+          "question": {
+            "en": "The fictional price is 200,000 and the other cash-plan lines total 40,000. A 10,000 deposit is credited toward the price. What is total cash committed?",
+            "es": "El precio ficticio es 200,000 y las demás líneas del plan suman 40,000. Un depósito 10,000 se acredita al precio. ¿Cuál es el efectivo total comprometido?"
+          },
+          "options": [
+            {
+              "en": "250,000, because every deposit is an extra purchase cost",
+              "es": "250,000, porque todo depósito es un gasto adicional"
+            },
+            {
+              "en": "240,000; the deposit is part of the 200,000 price",
+              "es": "240,000; el depósito forma parte del precio 200,000"
+            },
+            {
+              "en": "230,000, because the credited deposit disappears from the cash plan",
+              "es": "230,000, porque el depósito acreditado desaparece del plan"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "The total is 200,000 + 8,000 + 12,000 + 5,000 + 15,000 =240,000. Crediting the 10,000 deposit leaves 190,000 of the price to pay; it changes timing, not the total price.",
+            "es": "El total es 200,000 + 8,000 + 12,000 + 5,000 + 15,000 =240,000. Acreditar el depósito 10,000 deja 190,000 del precio por pagar; cambia el momento del pago, no el precio total."
+          }
+        },
+        {
+          "id": "cabarete-case-noi",
+          "question": {
+            "en": "Base collected-rent assumption is 19,440, operating costs 7,200 and a separate capital-replacement allocation 2,000. Which statement follows this exercise's definitions?",
+            "es": "El supuesto base de cobro es 19,440, gastos operativos 7,200 y asignación de capital separada 2,000. ¿Qué afirmación sigue las definiciones del ejercicio?"
+          },
+          "options": [
+            {
+              "en": "NOI and cash after capital are both 19,440",
+              "es": "NOI y efectivo después de capital son ambos 19,440"
+            },
+            {
+              "en": "NOI 10,240 and cash after capital 12,240",
+              "es": "NOI 10,240 y efectivo después de capital 12,240"
+            },
+            {
+              "en": "NOI 12,240 and cash after capital 10,240, before financing and income tax",
+              "es": "NOI 12,240 y efectivo después de capital 10,240, antes de financiamiento e impuesto sobre la renta"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "NOI is 19,440 − 7,200 =12,240. The separate capital allocation then leaves 10,240. The exercise has not modeled financing or income tax, so neither is an after-tax result.",
+            "es": "El NOI es 19,440 − 7,200 =12,240. La asignación de capital separada deja 10,240. No se han modelado financiamiento ni impuesto sobre la renta; por tanto no son resultados después de impuestos."
+          }
+        },
+        {
+          "id": "cabarete-case-downside",
+          "question": {
+            "en": "In the downside, collected rent is 15,360, operating costs 8,400 and capital allocation 3,000. What should the decision note show before financing and income tax?",
+            "es": "En el escenario adverso el cobro es 15,360, gastos operativos 8,400 y asignación de capital 3,000. ¿Qué debe mostrar la nota antes de financiamiento e impuesto sobre la renta?"
+          },
+          "options": [
+            {
+              "en": "Cash 3,960, or 1.65% of the stated 240,000 committed cash; unresolved evidence still needs review",
+              "es": "Efectivo 3,960, o 1.65% de los 240,000 comprometidos; la evidencia pendiente aún requiere revisión"
+            },
+            {
+              "en": "Guaranteed cash 15,360 because the property is in Cabarete",
+              "es": "Efectivo garantizado 15,360 por estar en Cabarete"
+            },
+            {
+              "en": "Cash 6,960 after capital, with no need to review the proposed rental use",
+              "es": "Efectivo 6,960 después de capital, sin revisar el uso de alquiler previsto"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "15,360 − 8,400 =6,960 NOI; less 3,000 capital allocation leaves 3,960. 3,960 ÷ 240,000 =1.65%. A hypothetical calculation cannot establish title, permitted use or actual future rent.",
+            "es": "15,360 − 8,400 =6,960 de NOI; menos 3,000 de capital quedan 3,960. 3,960 ÷ 240,000 =1.65%. Un cálculo hipotético no acredita título, uso permitido ni alquiler futuro real."
+          }
+        }
+      ]
+    },
+    {
+      "id": "role-admin-platform-workflow",
+      "title": {
+        "en": "How iLoveDRRealty Admin workflows protect clients and records",
+        "es": "Cómo los flujos de Admin de iLoveDRRealty protegen clientes y expedientes"
+      },
+      "summary": {
+        "en": "Learn the practical sequence for assignments, manual follow-up, contact evidence, listing review, community moderation and audited website messages. Every account may study the guide; actions remain limited by current account permissions.",
+        "es": "Aprende la secuencia práctica de asignaciones, seguimiento manual, evidencia de contactos, revisión de anuncios, moderación y mensajes internos con revisión auditada. Toda cuenta puede estudiar la guía; las acciones dependen de sus permisos vigentes."
+      },
+      "objective": {
+        "en": "Choose the correct existing screen, verify the person/property/audience and distinguish a saved manual record from an external message, while respecting current authorization.",
+        "es": "Elegir la pantalla existente correcta, verificar persona/inmueble/audiencia y distinguir un registro manual guardado de un mensaje externo, respetando la autorización vigente."
+      },
+      "minutes": 30,
+      "level": "practical",
+      "roles": [
+        "all"
+      ],
+      "kind": "guide",
+      "sourceIds": [],
+      "learningPoints": [
+        {
+          "en": "1. Confirm the signed-in account and workspace before opening a client file. Admin controls require the current Admin role; another workspace or this learning path does not grant it. Read the current record after switching accounts or returning to a tab. If access is refused, stop working from stale details and return to an authorized screen.",
+          "es": "1. Confirma la cuenta iniciada y el espacio de trabajo antes de abrir un cliente. Los controles de Admin requieren ese rol vigente; cambiar de espacio o estudiar esta ruta no lo otorga. Vuelve a leer el registro tras cambiar de cuenta o regresar a una pestaña. Si se deniega el acceso, deja de usar datos anteriores y vuelve a una pantalla autorizada."
+        },
+        {
+          "en": "2. In Leads, open the correct person's detail and review type, property context, contact details and current assignee. Use its assignment panel to select an available eligible professional, review the confirmation and verify the resulting current assignment. Lead assignment and account/client assignment are separate scopes: use the appropriate panel and do not assume changing one has changed the other.",
+          "es": "2. En Leads, abre el detalle de la persona correcta y revisa tipo, inmueble relacionado, contacto y asignación vigente. Usa su panel para elegir un profesional disponible y habilitado, revisa la confirmación y verifica el resultado. Asignación del lead y asignación de cuenta/cliente son alcances distintos: usa el panel correspondiente y no supongas que cambiar uno cambió el otro."
+        },
+        {
+          "en": "3. Use Manual follow-up to choose language/template, review recipient, edit the subject/message and inspect the preview. Include a property link only after the current public listing check and deliberate selection. Copying prepares text; opening email, WhatsApp or a telephone destination hands control to that application. Review and send/place the call there. These buttons do not prove delivery, a reply or a completed call.",
+          "es": "3. Usa Seguimiento manual para elegir idioma/plantilla, revisar destinatario, editar asunto/mensaje y comprobar la vista previa. Incluye un enlace del inmueble solo tras verificar el anuncio público vigente y seleccionarlo expresamente. Copiar prepara texto; abrir correo, WhatsApp o teléfono entrega el control a esa aplicación. Allí revisas y envías o llamas. Los botones no prueban entrega, respuesta ni llamada completada."
+        },
+        {
+          "en": "4. Save a Contact history entry only when deliberately recording an activity. Select the channel, action, direction and actual activity time; add an applicable self-reported outcome and a brief necessary note. A copied draft or requested composer/call must not be described as successful contact. The saved time and activity time are separate. If a save is uncertain, use the existing retry/check flow for that same request rather than inventing a second record. Reassignment or account changes can remove access to the private staff history.",
+          "es": "4. Guarda una entrada en Historial de contacto solo al registrar deliberadamente una actividad. Elige canal, acción, dirección y hora real; añade un resultado informado cuando corresponda y una nota breve necesaria. Un borrador copiado o una apertura/llamada solicitada no debe describirse como contacto exitoso. Hora de guardado y hora de actividad son distintas. Ante un guardado incierto, usa el flujo existente de reintento/verificación de esa solicitud en vez de inventar un segundo registro. Reasignar o cambiar de cuenta puede retirar acceso al historial privado del equipo."
+        },
+        {
+          "en": "5. Before Share contact, check the current person and intended recipient, then review only the necessary name, business/customer email and phone. Admin access and a Realtor's currently assigned-client access are different. Public business details, private lead notes and identity/bank documents are different data: a shareable contact card does not authorize forwarding the whole file. A phone extension belongs in the human-readable contact details; do not guess a country code.",
+          "es": "5. Antes de Compartir contacto verifica persona vigente y destinatario previsto, y revisa solo nombre, correo y teléfono necesarios. El acceso de Admin y el de un corredor a su cliente actualmente asignado son distintos. Datos empresariales públicos, notas privadas y documentos de identidad/bancarios son datos diferentes: una tarjeta compartible no autoriza enviar todo el expediente. La extensión pertenece a los datos legibles del contacto; no adivines el código de país."
+        },
+        {
+          "en": "6. In the Admin trade-contact directory, use category/location filters and review the actual selected contacts/fields before export. Open Browse sources to compare stored observations: source authority/link, checked date, saved date, contact fields and qualifications. The original source block remains dated original evidence. A later phone/email does not make the old source note a new verification, and stored per-source observations are not a complete audit of every past edit. Missing channels remain missing until supported.",
+          "es": "6. En el directorio de contactos de oficios de Admin usa filtros de categoría/ubicación y revisa contactos/campos seleccionados antes de exportar. Abre Consultar fuentes para comparar observaciones guardadas: autoridad/enlace, fecha de comprobación, fecha de guardado, datos y salvedades. El bloque de fuente original conserva su fecha y evidencia. Un teléfono/correo posterior no convierte una nota antigua en verificación nueva, y las observaciones por fuente no son auditoría de cada edición pasada. Un canal faltante sigue faltando hasta sustentarlo."
+        },
+        {
+          "en": "7. In Admin listings, review status, owner/representative authorization, current availability, currency, descriptions and media before choosing an available approval/rejection/archive action. Compare proposed edits with the current listing and read the confirmation for the exact property. Archiving, rejecting a draft and approving an edit are different actions. Verify the resulting record instead of treating a button press as a guaranteed published result.",
+          "es": "7. En anuncios de Admin revisa estado, autorización del dueño/representante, disponibilidad, moneda, descripción y medios antes de elegir aprobación/rechazo/archivo disponible. Compara cambios propuestos con el anuncio vigente y lee la confirmación del inmueble exacto. Archivar, rechazar un borrador y aprobar una edición son acciones distintas. Verifica el registro resultante en vez de tratar un clic como publicación garantizada."
+        },
+        {
+          "en": "8. In People/profiles and Groups, distinguish a member's profile customization from content-moderation authority. Use only the edit/approve/hide controls currently offered for that record and audience. Review whether a post/photo contains private client information, obtain the appropriate photo permission and use the supplied moderation reason where required. Do not post as another member or imply that a profile, logo or course completion is independent professional verification.",
+          "es": "8. En Personas/perfiles y Grupos distingue personalización del miembro de autoridad de moderación. Usa solo controles de editar/aprobar/ocultar que se ofrezcan actualmente para ese registro y audiencia. Revisa si una publicación/foto contiene datos privados del cliente, obtén el permiso de imagen y usa el motivo de moderación cuando corresponda. No publiques como otro miembro ni presentes perfil, logo o curso completado como verificación profesional independiente."
+        },
+        {
+          "en": "9. In the website Inbox, Admin oversight uses the available audited review flow: choose the conversation/source, select oversight or support and open the time-limited review. When a native conversation permits an Admin contribution, post as your own Admin identity. The Inbox stores website messages and manually entered records; it does not import Gmail/email, WhatsApp, SMS or telephone conversations. External replies remain in their external application unless an authorized person deliberately records relevant context.",
+          "es": "9. En la bandeja interna la supervisión de Admin usa el flujo de revisión auditada: elige conversación/fuente, selecciona supervisión o soporte y abre la revisión temporal. Si una conversación nativa permite intervenir, publica con tu propia identidad de Admin. La bandeja guarda mensajes del sitio y registros manuales; no importa conversaciones de Gmail/correo, WhatsApp, SMS ni teléfono. Las respuestas externas permanecen en su aplicación salvo que alguien autorizado registre deliberadamente contexto pertinente."
+        },
+        {
+          "en": "10. End each session with a clear next action and a verified result. Keep the client, assignee, property and intended audience together in your handoff note; leave sensitive documents in approved private channels. Use Learning & resources to save your own study progress explicitly. Reading an Admin guide does not change access, and the learning screen does not present a team-wide learner-completion report.",
+          "es": "10. Termina cada sesión con una próxima acción clara y un resultado verificado. Mantén cliente, asignación, inmueble y audiencia prevista juntos en la nota de traspaso; conserva documentos sensibles en canales privados aprobados. Usa Formación y recursos para guardar expresamente tu propio progreso. Leer la guía de Admin no modifica permisos y la pantalla de formación no presenta un informe de finalización de todo el equipo."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Confirm the current account/role, exact lead/property and fresh assignment before acting.",
+          "es": "Confirma cuenta/rol vigentes, lead/inmueble exactos y asignación actual antes de actuar."
+        },
+        {
+          "en": "Review recipient, language, draft and any public property link before opening an external application.",
+          "es": "Revisa destinatario, idioma, borrador y enlace público antes de abrir una aplicación externa."
+        },
+        {
+          "en": "Record a manual activity accurately: channel/action/direction/time/outcome, necessary note, and no delivery assumptions.",
+          "es": "Registra con precisión actividad manual: canal/acción/dirección/hora/resultado, nota necesaria y sin suponer entrega."
+        },
+        {
+          "en": "Use the same uncertain-save request flow; verify the saved record and separate lead-status changes from activity logging.",
+          "es": "Usa el flujo de la misma solicitud de guardado incierto; verifica el registro y separa cambios de estado del lead del registro de actividad."
+        },
+        {
+          "en": "Before sharing/export, review selected contacts, fields, recipient and authorized scope.",
+          "es": "Antes de compartir/exportar revisa contactos, campos, destinatario y alcance autorizado."
+        },
+        {
+          "en": "Read source checked/saved dates, original evidence and qualifications before reusing a directory field.",
+          "es": "Lee fechas de comprobación/guardado, evidencia original y salvedades antes de reutilizar un dato del directorio."
+        },
+        {
+          "en": "Check current listing/profile/group permissions and the exact confirmation before a review or moderation action.",
+          "es": "Comprueba permisos vigentes de anuncio/perfil/grupo y confirmación exacta antes de revisar o moderar."
+        },
+        {
+          "en": "Use audited Inbox oversight and your own identity; document the next action without moving private files into public posts.",
+          "es": "Usa supervisión auditada de la bandeja y tu propia identidad; documenta la próxima acción sin mover archivos privados a publicaciones públicas."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "admin-workflow-manual-contact",
+          "question": {
+            "en": "A staff member opened WhatsApp and saved “Message composer requested (staff record)”. What does that record establish?",
+            "es": "Una persona del equipo abrió WhatsApp y guardó «Editor de mensajes solicitado (registro del equipo)». ¿Qué acredita ese registro?"
+          },
+          "options": [
+            {
+              "en": "WhatsApp delivered the message and imported the reply into the website",
+              "es": "WhatsApp entregó el mensaje e importó la respuesta al sitio"
+            },
+            {
+              "en": "The lead must automatically move to Closed",
+              "es": "El lead debe pasar automáticamente a Cerrado"
+            },
+            {
+              "en": "The staff member deliberately recorded requesting the composer; delivery or a reply still requires separate evidence",
+              "es": "La persona registró deliberadamente la solicitud de apertura; entrega o respuesta requieren evidencia aparte"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "The action is a manual staff record, not a provider receipt. Opening an application does not prove sending, delivery, a reply or a completed call, and recording activity does not itself change lead status.",
+            "es": "La acción es un registro manual del equipo, no un comprobante del proveedor. Abrir una aplicación no prueba envío, entrega, respuesta ni llamada completada; registrar actividad no cambia por sí mismo el estado del lead."
+          }
+        },
+        {
+          "id": "admin-workflow-current-scope",
+          "question": {
+            "en": "A Realtor's lead has been reassigned, and the old tab now refuses access. What is the correct next step?",
+            "es": "El lead de un corredor fue reasignado y su pestaña anterior ahora deniega acceso. ¿Cuál es el siguiente paso correcto?"
+          },
+          "options": [
+            {
+              "en": "Stop using the stale record and return to an authorized screen; an Admin can review the current assignment through the proper panel",
+              "es": "Dejar de usar el registro anterior y volver a una pantalla autorizada; un Admin puede revisar la asignación vigente en el panel correspondiente"
+            },
+            {
+              "en": "Study the Admin guide to gain access",
+              "es": "Estudiar la guía de Admin para obtener acceso"
+            },
+            {
+              "en": "Create a second contact-history request under another account to bypass the refusal",
+              "es": "Crear otra solicitud de historial con otra cuenta para eludir la denegación"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "Current server-authorized scope controls access. A learning path, old tab or previously copied data cannot restore assignment or authorize a new action. Lead and account assignment panels must be used for their actual scopes.",
+            "es": "El alcance vigente autorizado por el servidor controla el acceso. Una ruta de formación, pestaña antigua o datos copiados no restauran asignación ni autorizan otra acción. Los paneles de lead y cuenta se usan según su alcance real."
+          }
+        },
+        {
+          "id": "admin-workflow-directory-evidence",
+          "question": {
+            "en": "A contact has an old original-source note and a newer source observation with a phone. How should the Admin describe the evidence?",
+            "es": "Un contacto tiene una nota de fuente original antigua y una observación posterior con teléfono. ¿Cómo debe describir Admin la evidencia?"
+          },
+          "options": [
+            {
+              "en": "All details were verified on the original note's date and the history contains every past edit",
+              "es": "Todos los datos se verificaron en la fecha de la nota original y el historial contiene cada edición pasada"
+            },
+            {
+              "en": "Keep the original evidence dated separately; cite the actual observation's source/checked date and distinguish its saved date and qualifications",
+              "es": "Conservar la evidencia original con su fecha; citar fuente/fecha de comprobación de la observación y distinguir fecha de guardado y salvedades"
+            },
+            {
+              "en": "Replace the missing email with the federation's footer email",
+              "es": "Completar el correo faltante con el del pie de página de la federación"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "Stored observations supply attributable provenance for their fields. Their checked and saved dates have different meanings; the original note remains original evidence. Missing channels cannot be inferred from an unrelated organization's contact.",
+            "es": "Las observaciones guardadas aportan procedencia atribuible de sus datos. Comprobación y guardado tienen significados distintos; la nota original conserva su carácter. No se infieren canales faltantes del contacto de otra organización."
+          }
+        }
+      ]
     }
   ],
   "glossary": [
@@ -5439,6 +5863,122 @@
       "category": "transactions",
       "sourceIds": [
         "supp:dgii-beneficial-owner"
+      ]
+    },
+    {
+      "id": "dominican-identity-card",
+      "term": {
+        "en": "Dominican identity card (cédula)",
+        "es": "Cédula de identidad"
+      },
+      "definition": {
+        "en": "An identity document issued by the Junta Central Electoral. Its identity and electoral variants have different purposes; use current official validity guidance for the holder's document.",
+        "es": "Documento de identidad emitido por la Junta Central Electoral. Las modalidades de identidad y de identidad/electoral tienen finalidades distintas; aplica la orientación oficial vigente al documento de su titular."
+      },
+      "example": {
+        "en": "Check the client's identity through the approved private process. A cédula alone does not establish ownership of a villa or authority to sign for a company.",
+        "es": "Comprueba la identidad del cliente mediante el proceso privado aprobado. Una cédula por sí sola no acredita propiedad de una villa ni poder para firmar por una empresa."
+      },
+      "category": "transactions",
+      "sourceIds": [
+        "supplement:jce-identity"
+      ]
+    },
+    {
+      "id": "passport",
+      "term": {
+        "en": "Passport",
+        "es": "Pasaporte"
+      },
+      "definition": {
+        "en": "An official travel and identity document issued by a country's competent authority. MIREX describes the Dominican passport as the official document issued to Dominican citizens principally for international travel.",
+        "es": "Documento oficial de viaje e identidad emitido por la autoridad competente de un país. MIREX describe el pasaporte dominicano como documento oficial expedido a ciudadanos dominicanos principalmente para viajar al exterior."
+      },
+      "example": {
+        "en": "A foreign buyer's file may require checking the issuing country, identity and document validity. Keep the document private and have the professional team resolve name discrepancies; the passport is not a property title.",
+        "es": "En el expediente de un comprador extranjero puede ser necesario comprobar país emisor, identidad y vigencia. Conserva el documento privado y remite discrepancias de nombre al equipo profesional; el pasaporte no es un título inmobiliario."
+      },
+      "category": "transactions",
+      "sourceIds": [
+        "supplement:mirex-passport"
+      ]
+    },
+    {
+      "id": "natural-person",
+      "term": {
+        "en": "Natural person / individual",
+        "es": "Persona física o natural"
+      },
+      "definition": {
+        "en": "An individual person rather than a separately identified organization. DGII uses the term in its tax guidance for individuals with rights/obligations and income-producing activities; actual registration and tax obligations depend on the person's situation.",
+        "es": "Una persona individual, a diferencia de una organización identificada separadamente. La DGII utiliza el término en su orientación tributaria para individuos con derechos/obligaciones y actividades que producen ingresos; registro y obligaciones concretas dependen de su situación."
+      },
+      "example": {
+        "en": "Record whether the named buyer is the individual or an organization they represent. Do not substitute a company name merely because the individual also runs a business.",
+        "es": "Registra si compra la persona individual o una organización a la que representa. No sustituyas el nombre por el de una empresa solo porque la persona también tiene un negocio."
+      },
+      "category": "transactions",
+      "sourceIds": [
+        "supplement:dgii-natural-person",
+        "supplement:dgii-legal-person"
+      ]
+    },
+    {
+      "id": "legal-entity",
+      "term": {
+        "en": "Legal entity / legal person",
+        "es": "Persona jurídica"
+      },
+      "definition": {
+        "en": "An organization recognized by law as a subject of rights and obligations and identified by its legal name. Determine the particular entity type and authorized representation rather than treating its member, manager and registered owner as interchangeable.",
+        "es": "Organización reconocida por la ley como sujeto de derechos y obligaciones e identificada mediante su denominación legal. Determina el tipo de entidad y la representación autorizada, sin tratar socio, gerente y titular registral como equivalentes."
+      },
+      "example": {
+        "en": "When an S.R.L. is the proposed seller, the lawyer checks the legal entity and signer's authority against the property and company documents. A company tax number alone does not answer those questions.",
+        "es": "Si una S.R.L. propone vender, el abogado contrasta entidad y facultades del firmante con documentos societarios e inmobiliarios. Un número tributario de la empresa por sí solo no resuelve esas preguntas."
+      },
+      "category": "transactions",
+      "sourceIds": [
+        "supplement:dgii-legal-person",
+        "supplement:chamber-commercial-register"
+      ]
+    },
+    {
+      "id": "commercial-register",
+      "term": {
+        "en": "Commercial register (Registro Mercantil)",
+        "es": "Registro Mercantil"
+      },
+      "definition": {
+        "en": "The public commercial registry administered by the competent Chamber of Commerce and Production, with business registrations and recorded documents. Its certificate is distinct from the RNC tax record and a property's Certificate of Title.",
+        "es": "Registro público comercial administrado por la Cámara de Comercio y Producción competente, que recoge inscripciones y documentos registrados. Su certificado es distinto del registro tributario RNC y del Certificado de Título de un inmueble."
+      },
+      "example": {
+        "en": "Ask for the applicable current company evidence and have counsel check it together with signing authority. Finding a company in the commercial register does not establish that it owns the offered parcel.",
+        "es": "Solicita la evidencia societaria vigente aplicable y pide al abogado revisarla junto con las facultades de firma. Encontrar una empresa en el Registro Mercantil no acredita que sea dueña de la parcela ofrecida."
+      },
+      "category": "registry",
+      "sourceIds": [
+        "supplement:chamber-commercial-register"
+      ]
+    },
+    {
+      "id": "property-transfer-tax",
+      "term": {
+        "en": "Property-transfer tax (ITI)",
+        "es": "Impuesto a la transferencia inmobiliaria (ITI)"
+      },
+      "definition": {
+        "en": "A tax associated with an applicable property transfer. Its assessment/payment and any exemption process must be checked for the particular transaction; it is separate from recurring IPI, a seller's income-tax position and property-registration work.",
+        "es": "Impuesto relacionado con una transferencia inmobiliaria a la que corresponda. Su determinación/pago y cualquier exoneración deben verificarse para la operación concreta; es distinto del IPI recurrente, situación de renta del vendedor y trabajo de inscripción registral."
+      },
+      "example": {
+        "en": "Show an itemized transfer-tax line confirmed for the actual parties and transaction. Do not label the worked case's invented 8,000 closing allowance as the amount of ITI or as proof of an exemption.",
+        "es": "Presenta una línea desglosada de transferencia confirmada para las partes y operación reales. No identifiques la provisión ficticia de cierre 8,000 del ejercicio como importe del ITI ni como prueba de exoneración."
+      },
+      "category": "money",
+      "sourceIds": [
+        "supplement:hacienda-transfer-tax"
       ]
     }
   ]
