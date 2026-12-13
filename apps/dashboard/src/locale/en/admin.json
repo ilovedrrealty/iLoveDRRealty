@@ -994,5 +994,69 @@
     "link_unavailable": "A current public listing link could not be confirmed. No link was added and no message action was taken.",
     "no_delivery": "You choose when to send or place a call. These actions do not change the lead’s status.",
     "inbox_note": "Replies stay in your email or WhatsApp app. They won’t appear in the website Inbox yet."
+  },
+  "contact_history": {
+    "title": "Contact history",
+    "open": "Open contact history",
+    "close": "Close contact history",
+    "scope": "Private staff records for this lead. Admins and the currently assigned realtor can see them. These records do not send messages, change the lead’s status or import conversations. Returning to the page checks access again and clears unsaved notes.",
+    "refresh": "Refresh history",
+    "loading": "Loading contact history…",
+    "read_error": "The history could not be checked. Refresh to try again.",
+    "empty": "No contact activities have been recorded.",
+    "empty_page": "No records are on this page. Try the previous page.",
+    "range": "Showing {{from}}–{{to}} of {{total}} records",
+    "pages": "Contact history pages",
+    "previous": "Previous",
+    "next": "Next",
+    "activity_time": "Activity time",
+    "saved_time": "Saved time",
+    "recorded_by": "Recorded by",
+    "unknown_actor": "Team member unavailable",
+    "outcome": "Reported outcome",
+    "record_title": "Record an activity",
+    "record_help": "Record an action you already performed or a customer interaction you report yourself. Opening a draft, email app or call does not prove a message was sent or a call connected.",
+    "channel": "Channel",
+    "action": "Activity",
+    "direction": "Direction",
+    "outcome_optional": "Reported outcome (optional)",
+    "no_outcome": "No outcome recorded",
+    "note": "Private note (optional)",
+    "note_help": "Up to 1,000 characters. Visible to the authorized team. Write only what you want saved here; the customer message draft is not copied into this note.",
+    "save": "Save activity record",
+    "cancel": "Cancel unsaved record",
+    "saving": "Saving this record…",
+    "uncertain": "The save result is not confirmed. This activity may already be saved. Retry this same activity to check. Leaving this lead clears the local retry.",
+    "retry_same": "Retry the same record",
+    "saved": "Activity record saved.",
+    "replayed": "The original saved record was confirmed. No duplicate was added.",
+    "invalid": "Check the activity, direction, outcome and time. The activity time cannot be more than five minutes in the future; notes must be plain text of up to 1,000 characters.",
+    "conflict": "This activity conflicts with a saved record. Refresh history and review it before recording another activity.",
+    "prepare_error": "A new record could not be prepared. No save request was made.",
+    "canceled": "The unsaved record was cleared. Nothing was saved.",
+    "channels": {
+      "email": "Email",
+      "whatsapp": "WhatsApp",
+      "call": "Phone call"
+    },
+    "directions": {
+      "outbound": "Outbound",
+      "inbound": "Inbound"
+    },
+    "actions": {
+      "draft_copied": "Draft copied (staff record)",
+      "composer_requested": "Message composer requested (staff record)",
+      "call_requested": "Call requested (staff record)",
+      "user_reported_contact": "Customer interaction (self-reported)"
+    },
+    "outcomes": {
+      "replied": "Customer replied",
+      "no_reply": "No reply",
+      "connected": "Connected",
+      "voicemail": "Voicemail",
+      "missed": "Missed call",
+      "no_answer": "No answer",
+      "declined": "Declined"
+    }
   }
 }

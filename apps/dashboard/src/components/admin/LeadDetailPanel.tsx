@@ -13,6 +13,7 @@ import { isTransactionRoomLead } from '../../api/transactions'
 import { AssignmentPanel } from './AssignmentPanel'
 import type { CurrentAssignment } from '../../api/assignments'
 import { LeadFollowUp } from './LeadFollowUp'
+import { LeadFollowUpHistory } from './LeadFollowUpHistory'
 
 const LANDING_URL = import.meta.env.VITE_LANDING_URL ?? 'https://ilovedrrealty.com'
 
@@ -319,6 +320,7 @@ export function LeadDetailPanel({ lead, realtors, onClose, onAssigned, onStatusU
             </div>
 
             {allowManualFollowUp ? <LeadFollowUp key={`manual-follow-up:${lead.id}:${lead.assigned_realtor_id ?? 'none'}`} targetId={lead.id} /> : null}
+            {allowManualFollowUp ? <LeadFollowUpHistory key={`contact-history:${lead.id}:${lead.assigned_realtor_id ?? 'none'}`} targetId={lead.id} onAccessLost={onClose} /> : null}
             <LeadTrackingDetails lead={lead} />
             {onOpenDelivery ? <button type="button" onClick={() => onOpenDelivery(lead.id)} className="min-h-10 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-sea">{t('leads_page.open_delivery')}</button> : null}
             {/* Timeline */}

@@ -994,5 +994,69 @@
     "link_unavailable": "No se pudo confirmar un enlace público actual. No se añadió un enlace ni se realizó la acción del mensaje.",
     "no_delivery": "Usted decide cuándo enviar el mensaje o hacer la llamada. Estas acciones no cambian el estado del cliente potencial.",
     "inbox_note": "Las respuestas quedan en su aplicación de correo o WhatsApp. Todavía no aparecerán en la bandeja de entrada del sitio."
+  },
+  "contact_history": {
+    "title": "Historial de contacto",
+    "open": "Abrir historial de contacto",
+    "close": "Cerrar historial de contacto",
+    "scope": "Registros privados del equipo para este cliente. Pueden verlos los administradores y el agente actualmente asignado. Estos registros no envían mensajes, no cambian el estado del cliente ni importan conversaciones. Al volver a la página se comprueba de nuevo el acceso y se borran las notas sin guardar.",
+    "refresh": "Actualizar historial",
+    "loading": "Cargando historial de contacto…",
+    "read_error": "No se pudo consultar el historial. Actualiza para intentarlo de nuevo.",
+    "empty": "Todavía no se han registrado actividades de contacto.",
+    "empty_page": "No hay registros en esta página. Prueba la página anterior.",
+    "range": "Mostrando {{from}}–{{to}} de {{total}} registros",
+    "pages": "Páginas del historial de contacto",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "activity_time": "Hora de la actividad",
+    "saved_time": "Hora de guardado",
+    "recorded_by": "Registrado por",
+    "unknown_actor": "Miembro del equipo no disponible",
+    "outcome": "Resultado declarado",
+    "record_title": "Registrar una actividad",
+    "record_help": "Registra una acción que ya realizaste o una interacción con el cliente que declaras tú mismo. Abrir un borrador, una aplicación de correo o una llamada no confirma un envío ni una conexión.",
+    "channel": "Canal",
+    "action": "Actividad",
+    "direction": "Dirección",
+    "outcome_optional": "Resultado declarado (opcional)",
+    "no_outcome": "Sin resultado registrado",
+    "note": "Nota privada (opcional)",
+    "note_help": "Hasta 1,000 caracteres. Visible para el equipo autorizado. Escribe solo lo que quieras guardar aquí; el borrador del mensaje al cliente no se copia en esta nota.",
+    "save": "Guardar registro de actividad",
+    "cancel": "Cancelar registro sin guardar",
+    "saving": "Guardando este registro…",
+    "uncertain": "No se ha confirmado el resultado del guardado. Esta actividad podría haberse guardado. Reintenta esta misma actividad para comprobarlo. Al salir de este cliente se descarta el reintento local.",
+    "retry_same": "Reintentar el mismo registro",
+    "saved": "Registro de actividad guardado.",
+    "replayed": "Se confirmó el registro original guardado. No se añadió un duplicado.",
+    "invalid": "Revisa la actividad, dirección, resultado y hora. La hora no puede superar en más de cinco minutos la hora actual; las notas deben ser texto sin formato de hasta 1,000 caracteres.",
+    "conflict": "Esta actividad entra en conflicto con un registro guardado. Actualiza el historial y revísalo antes de registrar otra actividad.",
+    "prepare_error": "No se pudo preparar un registro nuevo. No se realizó ninguna solicitud de guardado.",
+    "canceled": "Se borró el registro sin guardar. No se guardó nada.",
+    "channels": {
+      "email": "Correo electrónico",
+      "whatsapp": "WhatsApp",
+      "call": "Llamada telefónica"
+    },
+    "directions": {
+      "outbound": "Saliente",
+      "inbound": "Entrante"
+    },
+    "actions": {
+      "draft_copied": "Borrador copiado (registro del equipo)",
+      "composer_requested": "Editor de mensajes solicitado (registro del equipo)",
+      "call_requested": "Llamada solicitada (registro del equipo)",
+      "user_reported_contact": "Interacción con el cliente (declarada por el usuario)"
+    },
+    "outcomes": {
+      "replied": "El cliente respondió",
+      "no_reply": "Sin respuesta",
+      "connected": "Conectada",
+      "voicemail": "Buzón de voz",
+      "missed": "Llamada perdida",
+      "no_answer": "Sin contestación",
+      "declined": "Rechazada"
+    }
   }
 }
