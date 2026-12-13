@@ -1,7 +1,7 @@
 import catalogData from './learningCatalog.json'
 
 export type Localized = { en: string; es: string }
-export type LearningSource = { id: string; title: string; url: string; authority: string; verifiedAt: string; note?: string }
+export type LearningSource = { id: string; title: string | Localized; url: string; authority: string; verifiedAt: string; note?: string }
 export type LearningQuestion = { id: string; question: Localized; options: Localized[]; correctIndex: number; explanation: Localized }
 export type LearningModule = {
   id: string; title: Localized; summary: Localized; objective: Localized; minutes: number; level: string
@@ -10,7 +10,10 @@ export type LearningModule = {
 }
 export type LearningTerm = { id: string; term: Localized; definition: Localized; example: Localized; category: string; sourceIds: string[] }
 export type LearningCatalog = { version: string; reviewedAt: string; sources: LearningSource[]; modules: LearningModule[]; glossary: LearningTerm[] }
-export const learningCatalog = catalogData as LearningCatalog
+export const learningCatalog: LearningCatalog = {
+  ...catalogData,
+  modules: catalogData.modules.map(module => ({ ...module, kind: module.kind === 'guide' ? 'guide' : 'course' })),
+}
 export const learningTracks = ['all', 'realtor', 'buyer', 'seller', 'investor', 'renter', 'landlord', 'property_manager', 'professional'] as const
 export type LearningTrack = typeof learningTracks[number]
 export const localize = (value: Localized, language: string) => language.startsWith('es') ? value.es : value.en

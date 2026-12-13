@@ -15,6 +15,7 @@ const local=(value,language)=>value[language]
 const tracks=['realtor','buyer','seller','investor','renter','landlord','property_manager','professional']
 assert(catalog.modules.length>=20 && catalog.glossary.length>=100)
 assert(catalog.modules.every(m=>m.quiz.length===3 && m.quiz.every(q=>q.options.length>=2 && q.options.length<=4)))
+assert(catalog.sources.every(s=>typeof s.title==='string'?s.title.trim().length>0:s.title&&typeof s.title.en==='string'&&s.title.en.trim().length>0&&typeof s.title.es==='string'&&s.title.es.trim().length>0))
 const first=catalog.modules.find(m=>m.kind==='course'), second=catalog.modules.find(m=>m.kind==='course' && m.id!==first.id)
 assert(first && second)
 let record, journal, reads, failGet, failPut, refused=0, malformed=0
@@ -73,7 +74,7 @@ async function staticFile(req,res){
 const servers=[]
 for(const [port,handler] of [[8918,api],[4175,staticFile]]){const server=http.createServer((req,res)=>{Promise.resolve(handler(req,res)).catch(()=>{malformed++;if(!res.headersSent)json(res,400,{detail:'fixture_contract'});else res.destroy()})});await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));servers.push(server)}
 let browser,unexpected=0,pageErrors=0,expectedExternalBlocked=0,contexts=0,closed=0,stage='launch'
-const screenshots=[],cases=[]
+const screenshots=[],cases=[],pageErrorDetails=[]
 const waitFor=async(fn,label)=>{const until=Date.now()+15000;while(Date.now()<until){if(fn())return;await new Promise(resolve=>setTimeout(resolve,25))}throw Error(label)}
 const button=(page,text)=>page.getByRole('button',{name:text,exact:true})
 async function visible(locator){await locator.waitFor({state:'visible',timeout:15000})}
@@ -101,7 +102,7 @@ try{
    if(m==='GET' && ((u.origin==='https://accounts.google.com'&&u.pathname==='/gsi/client'&&!u.search)||(u.origin==='https://fonts.googleapis.com'&&u.pathname==='/css2'))){expectedExternalBlocked++;return route.abort('blockedbyclient')}
    unexpected++;return route.abort('blockedbyclient')
   })
-  const page=await context.newPage();page.language=language;page.on('pageerror',()=>{pageErrors++})
+  const page=await context.newPage();page.language=language;page.on('pageerror',error=>{pageErrors++;if(pageErrorDetails.length<4)pageErrorDetails.push({name:String(error.name??'Error').slice(0,64),message:String(error.message??'').slice(0,180)})})
   const c=copy[language]
   await page.goto(WEB+'/resources',{waitUntil:'domcontentloaded'});await ready(page,language)
   assert.equal(await page.getByLabel(c.track,{exact:true}).inputValue(),'realtor')
@@ -116,7 +117,7 @@ try{
   await page.getByLabel(c.track,{exact:true}).selectOption('realtor')
   await button(page,c.startClass+' →').first().click();await readable(page,first,language)
   // Source links exist, remain external noopener references and are never opened.
-  for(const id of first.sourceIds){const source=catalog.sources.find(s=>s.id===id);assert(source);assert.equal(await page.getByRole('link',{name:source.title,exact:true}).getAttribute('href'),source.url)}
+  for(const id of first.sourceIds){const source=catalog.sources.find(s=>s.id===id);assert(source);const label=typeof source.title==='string'?source.title:local(source.title,language);assert.equal(await page.getByRole('link',{name:label,exact:true}).getAttribute('href'),source.url)}
   assert.equal(journal.length,0)
   await checkQuiz(page,first,wrong(first),0);assert.equal(journal.length,0)
   await checkQuiz(page,first,correct(first),3);assert.equal(journal.length,0)
@@ -198,5 +199,5 @@ try{
  const proof={status:'PASS',source:process.env.GITHUB_SHA,curriculum:catalog.version,modules:catalog.modules.length,terms:catalog.glossary.length,contexts,closed,cases,screenshots,unexpected_requests:unexpected,page_errors:pageErrors,fixture_refused:refused,fixture_malformed:malformed,expected_external_requests_blocked:expectedExternalBlocked,external_provider_dispatches:0,production_backend_connected:false,real_credentials:false}
  await writeFile('/evidence/learning-proof.json',JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o600})
  console.log('LEARNING_CENTER_BROWSER_PASS '+JSON.stringify(proof))
-}catch(error){console.error('LEARNING_CENTER_BROWSER_FAIL '+JSON.stringify({stage,reason:String(error?.message??'failed').slice(0,180),contexts,closed,unexpected,pageErrors,refused,malformed}));process.exitCode=1}
+}catch(error){console.error('LEARNING_CENTER_BROWSER_FAIL '+JSON.stringify({stage,reason:String(error?.message??'failed').slice(0,180),contexts,closed,unexpected,pageErrors,pageErrorDetails,refused,malformed}));process.exitCode=1}
 finally{if(browser)await browser.close();for(const server of servers)await new Promise(resolve=>server.close(resolve))}

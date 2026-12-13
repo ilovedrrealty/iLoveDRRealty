@@ -192,9 +192,9 @@ export function LearningCenter({ library }: { library: ReactNode }) {
 }
 
 function Sources({ ids }: { ids: string[] }) {
-  const { t } = useTranslation('learning')
+  const { t, i18n } = useTranslation('learning')
   return <ul className="mt-3 space-y-2">{ids.map(id => learningCatalog.sources.find(source => source.id === id)).filter(source => !!source).map(source => <li key={source.id}>
-    <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-sea underline decoration-sea/30 underline-offset-2 break-words">{source.title}<ExternalLink size={12} className="shrink-0" aria-hidden="true" /></a>
+    <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-sea underline decoration-sea/30 underline-offset-2 break-words">{typeof source.title === 'string' ? source.title : localize(source.title, i18n.language)}<ExternalLink size={12} className="shrink-0" aria-hidden="true" /></a>
     <p className="mt-0.5 text-xs text-ink2">{source.authority} · {t('reviewed', { date: source.verifiedAt })}</p>
   </li>)}</ul>
 }
