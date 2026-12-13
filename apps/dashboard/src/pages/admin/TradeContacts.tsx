@@ -10,6 +10,7 @@ import {
   type TradeContactFilters, type TradeContactImport, type TradeContactOptions, type TradeContactPage,
 } from '../../api/tradeContacts'
 import { ContactFileImport } from '../../components/admin/ContactFileImport'
+import { TradeContactSourceHistory } from '../../components/admin/TradeContactSourceHistory'
 import { DirectoryAreaMap } from '../../components/shared/DirectoryAreaMap'
 import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
@@ -22,7 +23,7 @@ import { professionalButton, professionalInput, professionalPrimary } from '../.
 const emptyFilters: TradeContactFilters = { q: '', category: '', subtype: '', province: '', locality: '', service_area: '', verification_status: '', contact_channel: '', map_area: '', location_status: 'all' }
 const emptyPage: TradeContactPage = { items: [], total: 0 }
 const panel = 'min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5'
-const entryFields = [...optionalTradeContactFields, 'source_authority', 'source_url', 'verified_on'] as const
+const entryFields = optionalTradeContactFields
 const inputTypes: Record<string, string> = { email: 'email', source_url: 'url', verified_on: 'date', phone: 'tel' }
 const example = [{
   name: 'Example business', category: 'Plomería', province: 'Puerto Plata',
@@ -36,7 +37,7 @@ type ImportMessage = {
 }
 type ReviewedBatch = { entries: TradeContactEntry[]; result: TradeContactImport; preserveSourceDetails?: true }
 
-function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }: { entry: TradeContact; selected?: boolean; onSelect?: (checked: boolean) => void; selectionDisabled?: boolean }) {
+function ContactRecord({ entry, selected, onSelect, selectionDisabled = false, onAccessLost }: { entry: TradeContact; selected?: boolean; onSelect?: (checked: boolean) => void; selectionDisabled?: boolean; onAccessLost: () => void }) {
   const { t } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
   const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const location = [entry.locality, entry.province].filter(Boolean).join(', ')
@@ -56,7 +57,7 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
         {entryFields.map(field => {
           const value = entry[field]
           if (!value) return null
-          const link = field === 'source_url' || field === 'website' ? httpsTradeContactLink(value) : undefined
+          const link = field === 'website' ? httpsTradeContactLink(value) : undefined
           return <div key={field} className="min-w-0 [overflow-wrap:anywhere]">
             <dt className="font-semibold text-ink">{t(`fields.${field}`)}</dt>
             <dd className="m-0 text-ink2">
@@ -64,14 +65,20 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
             </dd>
           </div>
         })}
-        <div>
-          <dt className="font-semibold text-ink">{t('fields.verification_status')}</dt>
-          <dd className="m-0 text-ink2">{t(`statuses.${entry.verification_status}`)}</dd>
-        </div>
         {entry.source_count != null && <div>
           <dt className="font-semibold text-ink">{t('source_count')}</dt><dd className="m-0 text-ink2">{entry.source_count}</dd>
         </div>}
       </dl>
+      <section className="mt-4 border-t border-line pt-3">
+        <h3 className="text-sm font-semibold text-ink">{t('source_history.original_title')}</h3>
+        <p className="mt-2 text-sm text-ink2">{t('source_history.original_help')}</p>
+        <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
+          {(['source_authority', 'source_url', 'verified_on'] as const).map(field => {
+            const value = entry[field], href = field === 'source_url' ? httpsTradeContactLink(value) : undefined
+            return <div key={field} className="min-w-0 [overflow-wrap:anywhere]"><dt className="font-semibold text-ink">{t(`fields.${field}`)}</dt><dd className="m-0 text-ink2">{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{value}</a> : value}</dd></div>
+          })}
+          <div><dt className="font-semibold text-ink">{t('fields.verification_status')}</dt><dd className="m-0 text-ink2">{t(`statuses.${entry.verification_status}`)}</dd></div>
+        </dl>
       {entry.source_details && Object.keys(entry.source_details).length > 0 && <div className="mt-4 border-t border-line pt-3">
         <h3 className="text-sm font-semibold text-ink">{t('source_details')}</h3>
         <dl className="mt-2 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
@@ -80,7 +87,9 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
           </div>)}
         </dl>
       </div>}
+      </section>
     </details>
+    <TradeContactSourceHistory key={entry.id} contactId={entry.id} sourceCount={entry.source_count} onAccessLost={onAccessLost} />
     <div className="mt-4 space-y-3">
       <ShareContactButton key={entry.id} contact={{ name: entry.name, email: entry.email, phone: entry.phone }} source={{ kind: 'trade', id: entry.id }} />
       <ProfileShareActions kind="contact" identifier={entry.id} />
@@ -214,6 +223,12 @@ export function AdminTradeContacts() {
     setInputs(next); setFilters(next); setOffset(0)
   }
 
+  function clearAccess() {
+    accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null)
+    setReview(null); setReceipt(null); setImportError(null); setCheckedIds([])
+    setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
+  }
+
   function resetEditor(next: typeof editor) {
     if (busy) return
     setEditor(next)
@@ -260,7 +275,7 @@ export function AdminTradeContacts() {
 
   return <div className="min-w-0 space-y-5">
     {contactId && <ProfessionalDialog title={shareT('linked_contact')} closeLabel={t('close')} onClose={() => { const next = new URLSearchParams(params); next.delete('contact'); setParams(next, { replace: true }) }}>
-      {linkedContact?.key !== detailKey ? <p role="status">{t('loading')}</p> : linkedContact.error || !linkedContact.entry ? <p role="alert">{shareT('linked_unavailable')}</p> : <ContactRecord key={linkedContact.entry.id} entry={linkedContact.entry} />}
+      {linkedContact?.key !== detailKey ? <p role="status">{t('loading')}</p> : linkedContact.error || !linkedContact.entry ? <p role="alert">{shareT('linked_unavailable')}</p> : <ContactRecord key={linkedContact.entry.id} entry={linkedContact.entry} onAccessLost={clearAccess} />}
     </ProfessionalDialog>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className={professionalPrimary} onClick={() => resetEditor('manual')}>{t('add')}</button>
@@ -303,10 +318,10 @@ export function AdminTradeContacts() {
         <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(entry => entry.id)} onSelection={setCheckedIds} total={page.total}
           columns={tradeExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))} contextKey={JSON.stringify([selectionKey, revision, i18n.language])} filename="trade-contacts"
           load={request => exportTradeContacts(request, filters)}
-          onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null); setReview(null); setReceipt(null); setImportError(null); setCheckedIds([]); setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] }) }} />
+          onAccessLost={clearAccess} />
         {!page.items.length && <p className={`${panel} text-sm text-ink2`}>{t('empty')}</p>}
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} selected={checkedIds.includes(entry.id)} selectionDisabled={!checkedIds.includes(entry.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onSelect={checked => setCheckedIds(ids => toggleContactSelection(ids, entry.id, checked))} />)}
+          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} onAccessLost={clearAccess} selected={checkedIds.includes(entry.id)} selectionDisabled={!checkedIds.includes(entry.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onSelect={checked => setCheckedIds(ids => toggleContactSelection(ids, entry.id, checked))} />)}
         </div>
         {page.total > TRADE_CONTACT_PAGE_SIZE && <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3">
           <button type="button" className={professionalButton} disabled={offset === 0}
