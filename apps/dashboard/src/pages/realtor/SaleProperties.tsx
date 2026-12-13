@@ -9,7 +9,7 @@ const LANDING = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
 const field = 'mt-1.5 min-h-11 min-w-0 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink'
 const button = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-ink disabled:opacity-40'
 
-export function SalePropertyCard({ entry, detailsUrl }: { entry: SaleProperty; detailsUrl: string }) {
+export function SalePropertyCard({ entry, detailsUrl, areaUnit = 'm2' }: { entry: SaleProperty; detailsUrl: string; areaUnit?: SaleFilters['area_unit'] }) {
   const { t, i18n } = useTranslation('realtor', { keyPrefix: 'sale_catalog' })
   let price: string
   try { price = new Intl.NumberFormat(i18n.language.startsWith('es') ? 'es-DO' : 'en-US', { style: 'currency', currency: entry.currency, maximumFractionDigits: 2 }).format(entry.price) }
@@ -24,7 +24,9 @@ export function SalePropertyCard({ entry, detailsUrl }: { entry: SaleProperty; d
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink2">
         {entry.bedrooms !== null && <span>{t('beds_value', { count: entry.bedrooms })}</span>}
         {entry.bathrooms !== null && <span>{t('baths_value', { count: entry.bathrooms })}</span>}
-        {entry.area_sqft !== null && <span>{t('area_value', { value: entry.area_sqft.toLocaleString() })}</span>}
+        {entry.area_sqft !== null && entry.area_sqft > 0 ? <span>{areaUnit === 'm2'
+          ? t('area_metric_value', { value: new Intl.NumberFormat(i18n.language.startsWith('es') ? 'es-DO' : 'en-US', { maximumFractionDigits: 2 }).format(entry.area_sqft * 0.09290304), original: entry.area_sqft.toLocaleString() })
+          : t('area_value', { value: entry.area_sqft.toLocaleString() })}</span> : <span>{t('area_unknown')}</span>}
       </div>
       <a href={detailsUrl} target="_blank" rel="noopener noreferrer" className={`${button} w-full !bg-sea !text-white`}>{t('view')}</a>
     </div>
@@ -37,10 +39,11 @@ export function RealtorSaleProperties() {
   const query = readSaleQuery(params)
   const [inputs, setInputs] = useState<SaleFilters>(() => query?.filters ?? saleDefaults)
   const [invalidInput, setInvalidInput] = useState(false), [retry, setRetry] = useState(0)
+  const [unitChanged, setUnitChanged] = useState(false)
   const [read, setRead] = useState<{ key: string; page: SalePage | null; error: boolean } | null>(null)
   const [options, setOptions] = useState<SaleOptions | null>(null), [optionsError, setOptionsError] = useState(false), [optionsRetry, setOptionsRetry] = useState(0)
   const requestKey = JSON.stringify([query, retry])
-  useEffect(() => { const next = readSaleQuery(new URLSearchParams(queryString)); setInputs(next?.filters ?? saleDefaults); setInvalidInput(false) }, [queryString])
+  useEffect(() => { const next = readSaleQuery(new URLSearchParams(queryString)); setInputs(next?.filters ?? saleDefaults); setInvalidInput(false); setUnitChanged(false) }, [queryString])
   useEffect(() => {
     const controller = new AbortController(), [requested] = JSON.parse(requestKey) as [ReturnType<typeof readSaleQuery>, number]
     setRead(null)
@@ -62,8 +65,14 @@ export function RealtorSaleProperties() {
     setInvalidInput(!next)
     if (next) setParams(next)
   }
-  function change(key: keyof SaleFilters, value: string) { setInputs(current => ({ ...current, [key]: value })); setInvalidInput(false) }
-  function clear() { setInputs({ ...saleDefaults }); setInvalidInput(false); setParams(saleQuery(saleDefaults)!) }
+  function change(key: keyof SaleFilters, value: string) {
+    if (key === 'area_unit') {
+      if (value !== 'm2' && value !== 'sqft') return
+      if (value !== inputs.area_unit) { setInputs(current => ({ ...current, area_unit: value, min_area: '', max_area: '' })); setUnitChanged(true) }
+    } else setInputs(current => ({ ...current, [key]: value }))
+    setInvalidInput(false)
+  }
+  function clear() { setInputs({ ...saleDefaults }); setInvalidInput(false); setUnitChanged(false); setParams(saleQuery(saleDefaults)!) }
   function paginate(page: number) { if (query) { const next = saleQuery(query.filters, page); if (next) setParams(next) } }
   const current = read?.key === requestKey ? read : null, page = current?.page
   const totalPages = page ? Math.max(1, Math.ceil(page.total / SALE_PAGE_SIZE)) : 1
@@ -76,17 +85,22 @@ export function RealtorSaleProperties() {
         {inputs.type && !options?.types.includes(inputs.type) && <option value={inputs.type}>{inputs.type}</option>}
         {options?.types.map(value => <option key={value} value={value}>{t(`types.${value.toLowerCase()}`, { defaultValue: value })}</option>)}</select></label>
       <label className="min-w-0 text-sm font-semibold text-ink">{t('beds')}<select value={inputs.beds} className={field} onChange={event => change('beds', event.target.value)}><option value="">{t('any')}</option>{Array.from({ length: 21 }, (_, number) => <option key={number} value={number}>{number}+</option>)}</select></label>
+      <label className="min-w-0 text-sm font-semibold text-ink">{t('baths')}<input type="number" min="0" max="99.5" step="0.5" placeholder={t('any')} value={inputs.baths} className={field} onChange={event => change('baths', event.target.value)} /></label>
+      <label className="min-w-0 text-sm font-semibold text-ink">{t('area_unit')}<select value={inputs.area_unit} className={field} onChange={event => change('area_unit', event.target.value)}>{(['m2', 'sqft'] as const).map(unit => <option key={unit} value={unit}>{t(`area_units.${unit}`)}</option>)}</select></label>
+      {(['min_area', 'max_area'] as const).map(key => <label key={key} className="min-w-0 text-sm font-semibold text-ink">{t(key)}<input type="number" min="0" max="2000000000" step="any" value={inputs[key]} className={field} onChange={event => change(key, event.target.value)} /></label>)}
       {(['min_price', 'max_price', 'usd_to_dop'] as const).map(key => <label key={key} className="min-w-0 text-sm font-semibold text-ink">{t(key)}<input type="number" min={key === 'usd_to_dop' ? 1 : 0} max={key === 'usd_to_dop' ? 1000 : undefined} step={key === 'usd_to_dop' ? '0.0001' : '0.01'} value={inputs[key]} className={field} onChange={event => change(key, event.target.value)} /></label>)}
       <label className="min-w-0 text-sm font-semibold text-ink">{t('sort')}<select value={inputs.sort} className={field} onChange={event => change('sort', event.target.value)}>{['new', 'low', 'high'].map(value => <option key={value} value={value}>{t(`sort_${value}`)}</option>)}</select></label>
       <div className="flex flex-wrap items-end gap-2"><button type="submit" className={`${button} !bg-sea !text-white`}>{t('search')}</button><button type="button" className={button} onClick={clear}>{t('clear')}</button></div>
       <p className="text-xs leading-relaxed text-dim sm:col-span-2 lg:col-span-3">{t('price_note')}</p>
+      <p className="text-xs leading-relaxed text-dim sm:col-span-2 lg:col-span-3">{t('area_note')}</p>
+      {unitChanged && <p role="status" className="text-sm text-sea sm:col-span-2 lg:col-span-3">{t('area_unit_changed')}</p>}
       {(invalidInput || !query) && <p role="alert" className="text-sm text-red-800 sm:col-span-2 lg:col-span-3">{t('invalid_filters')}</p>}
       {optionsError && <p role="status" className="text-sm text-ink2 sm:col-span-2 lg:col-span-3">{t('options_error')} <button type="button" className="min-h-11 underline" onClick={() => setOptionsRetry(value => value + 1)}>{t('retry')}</button></p>}
     </form>
     {!query ? null : !current ? <p role="status">{t('loading')}</p> : current.error || !page ? <div role="alert" className="space-y-3 rounded-xl border border-line bg-white p-4"><p>{t('error')}</p><button type="button" className={button} onClick={() => setRetry(value => value + 1)}>{t('retry')}</button></div> : <>
       <p role="status" className="text-sm text-ink2">{t('results', { count: page.total })}</p>
       {!page.items.length && <p className="rounded-xl border border-line bg-white p-5 text-sm text-ink2">{t('empty')}</p>}
-      <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">{page.items.map(entry => <SalePropertyCard key={entry.id} entry={entry} detailsUrl={new URL(saleListingPath(entry.id)!, LANDING).href} />)}</div>
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">{page.items.map(entry => <SalePropertyCard key={entry.id} entry={entry} areaUnit={query.filters.area_unit} detailsUrl={new URL(saleListingPath(entry.id)!, LANDING).href} />)}</div>
       {(page.total > SALE_PAGE_SIZE || page.page > 1) && <nav aria-label={t('pagination')} className="flex flex-wrap items-center gap-3">
         {page.page > totalPages && <button type="button" className={button} onClick={() => paginate(1)}>{t('first')}</button>}
         <button type="button" className={button} disabled={page.page <= 1} onClick={() => paginate(page.page - 1)}>{t('previous')}</button>

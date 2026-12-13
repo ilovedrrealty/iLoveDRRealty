@@ -30,6 +30,11 @@ export async function getSaleCatalog(filters: SaleFilters, page: number, signal:
   if (!validSaleFilters(filters) || !Number.isSafeInteger(page) || page < 1 || page > 999999) return invalid()
   const response = await client.get('/listings', { signal, params: { purpose: 'sale', page, page_size: SALE_PAGE_SIZE,
     region: filters.region || undefined, type: filters.type || undefined, beds: filters.beds ? Number(filters.beds) : undefined,
+    // Keep exact decimal text (including explicit zero and eight places) for the API's Decimal comparisons.
+    ...(filters.baths !== '' ? { baths: filters.baths } : {}),
+    ...(filters.min_area !== '' ? { min_area: filters.min_area } : {}),
+    ...(filters.max_area !== '' ? { max_area: filters.max_area } : {}),
+    ...(filters.min_area !== '' || filters.max_area !== '' || filters.area_unit !== 'm2' ? { area_unit: filters.area_unit } : {}),
     min_price: filters.min_price ? Number(filters.min_price) : undefined, max_price: filters.max_price ? Number(filters.max_price) : undefined,
     sort: filters.sort, price_currency: 'USD', usd_to_dop: Number(filters.usd_to_dop), include_aggregates: false } })
   const cache = response.headers['cache-control']

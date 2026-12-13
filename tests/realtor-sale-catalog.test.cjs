@@ -271,3 +271,93 @@ test('actual filter form clears unsaved edits even on the default URL and invali
     } finally { h.dispose() }
   }
 })
+
+test('dimension filters preserve exact zero/eight-place bounds and reject malformed, repeated or reversed criteria', () => {
+  for (const area_unit of ['m2', 'sqft']) {
+    const filters = { ...defaults, baths: '0', min_area: '0.00000000', max_area: '2000000000.00000000', area_unit }
+    assert.deepEqual(plain(helpers.readSaleQuery(helpers.saleQuery(filters, 2))), { filters, page: 2 })
+    assert.equal(helpers.validSaleFilters({ ...filters, baths: '99.50000000' }), true)
+    assert.equal(helpers.validSaleFilters({ ...filters, min_area: '1999999999.99999999' }), true)
+  }
+  const bad = ['baths=0.25', 'baths=-0.5', 'baths=100', 'baths=99.50000001', 'baths=NaN', 'baths=Infinity', 'baths=1e1',
+    'min_area=-1', 'max_area=NaN', 'min_area=Infinity', 'min_area=1e2', 'min_area=.5', 'min_area=1.123456789',
+    'max_area=2000000000.00000001', 'min_area=1.00000001&max_area=1', 'min_area=2000000000&max_area=1999999999.99999999',
+    'area_unit=feet', 'area_unit=M2', 'area_unit=', 'baths=0&baths=0', 'min_area=0&min_area=0', 'max_area=1&max_area=1', 'area_unit=m2&area_unit=m2']
+  for (const query of bad) assert.equal(helpers.readSaleQuery(new URLSearchParams(query)), null, query)
+  assert.equal(helpers.saleQuery(defaults).toString(), 'workspace=realtor', 'Clear keeps the original default URL')
+})
+
+test('dimension transport keeps decimal strings exact and sends explicit zero without changing old defaults', async () => {
+  const signal = new AbortController().signal, h = apiHarness(response())
+  await h.api.getSaleCatalog({ ...defaults, baths: '0', min_area: '0', max_area: '1999999999.99999999' }, 1, signal)
+  const params = h.calls[0][1].params
+  assert.equal(params.baths, '0'); assert.equal(params.min_area, '0'); assert.equal(params.max_area, '1999999999.99999999'); assert.equal(params.area_unit, 'm2')
+  assert.equal(params.usd_to_dop, 59.5); assert.equal(params.purpose, 'sale'); assert.equal(params.include_aggregates, false)
+  const unitOnly = apiHarness(response()); await unitOnly.api.getSaleCatalog({ ...defaults, area_unit: 'sqft' }, 1, signal)
+  assert.equal(unitOnly.calls[0][1].params.area_unit, 'sqft'); assert.equal(Object.hasOwn(unitOnly.calls[0][1].params, 'min_area'), false)
+  const invalid = apiHarness(response())
+  await assert.rejects(invalid.api.getSaleCatalog({ ...defaults, max_area: '2000000000.00000001' }, 1, signal)); assert.equal(invalid.calls.length, 0)
+})
+
+function dimensionField(h, t, key, type = 'input') {
+  const label = h.nodes().find(n => n.type === 'label' && React.Children.toArray(n.props.children)[0] === t('sale_catalog.' + key))
+  assert.ok(label, 'Actual localized field ' + key)
+  const field = h.nodes(label).find(n => n.type === type); assert.ok(field, key); return field
+}
+
+test('dimension mounted EN/ES unit draft switch clears bounds but preserves applied result units until Search', async () => {
+  for (const language of ['en', 'es']) {
+    const h = pageHarness(language, 'baths=2.5&min_area=92.90304&max_area=150&page=3'), t = translations(language, 'realtor')
+    const entry = { id: id(1), title: 'Synthetic interior area', location: 'Cabarete', type: 'villa', transaction: 'sale', price: 200000, currency: 'USD', bedrooms: 3, bathrooms: 2.5, area_sqft: 1000, image: null }
+    try {
+      await h.settle(); assert.equal(h.calls.length, 1); assert.equal(h.calls[0].page, 3)
+      h.calls[0].resolve({ items: [entry], total: 49, page: 3, page_size: 24 }); await h.settle()
+      assert.ok(h.html.includes(language === 'es' ? 'Aprox.' : 'Approx.'))
+      dimensionField(h, t, 'area_unit', 'select').props.onChange({ target: { value: 'sqft' } }); await h.settle()
+      assert.equal(dimensionField(h, t, 'min_area').props.value, ''); assert.equal(dimensionField(h, t, 'max_area').props.value, '')
+      assert.equal(h.calls.length, 1); assert.equal(h.query.get('min_area'), '92.90304'); assert.equal(h.query.has('area_unit'), false)
+      assert.ok(h.html.includes(t('sale_catalog.area_unit_changed')))
+      assert.ok(h.html.includes(language === 'es' ? 'Aprox.' : 'Approx.'), 'Results still use the applied m2 query')
+      dimensionField(h, t, 'min_area').props.onChange({ target: { value: '0' } }); await h.settle()
+      assert.equal(dimensionField(h, t, 'min_area').props.step, 'any')
+      h.nodes().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await h.settle()
+      assert.equal(h.calls.length, 2); assert.equal(h.calls[1].page, 1); assert.equal(h.calls[1].filters.area_unit, 'sqft')
+      assert.equal(h.calls[1].filters.min_area, '0'); assert.equal(h.calls[1].filters.max_area, ''); assert.equal(h.calls[0].signal.aborted, true)
+      assert.equal(h.query.get('area_unit'), 'sqft'); assert.equal(h.query.get('min_area'), '0'); assert.equal(h.query.has('page'), false)
+      h.calls[1].resolve({ items: [entry], total: 1, page: 1, page_size: 24 }); await h.settle()
+      assert.ok(!h.html.includes(language === 'es' ? 'Aprox.' : 'Approx.')); assert.ok(h.html.includes(t('sale_catalog.area_value', { value: '1,000' })))
+      assert.ok(h.html.includes(t('sale_catalog.area_note'))); assert.equal(h.calls[1].filters.usd_to_dop, defaults.usd_to_dop)
+      h.nodes().find(n => n.type === 'button' && n.props.children === t('sale_catalog.clear')).props.onClick(); await h.settle()
+      assert.deepEqual(plain(h.calls.at(-1).filters), plain(defaults)); assert.equal(h.query.toString(), 'workspace=realtor')
+    } finally { h.dispose() }
+  }
+})
+
+test('dimension mounted invalid forms and duplicate URL bounds never fetch or retain old result cards', async () => {
+  const h = pageHarness(), t = translations('en', 'realtor')
+  try {
+    await h.settle(); assert.equal(h.calls.length, 1)
+    dimensionField(h, t, 'baths').props.onChange({ target: { value: '0.25' } }); await h.settle()
+    h.nodes().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await h.settle()
+    assert.equal(h.calls.length, 1); assert.ok(h.html.includes(t('sale_catalog.invalid_filters')))
+    dimensionField(h, t, 'baths').props.onChange({ target: { value: '0' } })
+    dimensionField(h, t, 'min_area').props.onChange({ target: { value: '1.00000001' } })
+    dimensionField(h, t, 'max_area').props.onChange({ target: { value: '1' } }); await h.settle()
+    h.nodes().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await h.settle(); assert.equal(h.calls.length, 1)
+    h.navigate('baths=0&baths=0'); await h.settle(); assert.equal(h.calls.length, 1); assert.equal(h.calls[0].signal.aborted, true)
+    assert.ok(h.html.includes(t('sale_catalog.invalid_filters'))); assert.ok(!h.html.includes('Synthetic sale'))
+  } finally { h.dispose() }
+})
+
+test('dimension cards distinguish unknown/nonpositive living area from zero baths and label selected units', () => {
+  for (const language of ['en', 'es']) {
+    const { SalePropertyCard } = pageModule(language), t = translations(language, 'realtor')
+    for (const area_sqft of [null, 0]) {
+      const html = renderToStaticMarkup(React.createElement(SalePropertyCard, { entry: raw({ area_sqft, bathrooms: 0 }), detailsUrl: 'https://example.invalid/listing', areaUnit: 'm2' }))
+      assert.ok(html.includes(t('sale_catalog.area_unknown'))); assert.ok(html.includes(t('sale_catalog.baths_value', { count: 0 })))
+      assert.ok(!html.includes('0 m²') && !html.includes('0 ft²'))
+    }
+    const html = renderToStaticMarkup(React.createElement(SalePropertyCard, { entry: raw({ area_sqft: 1000 }), detailsUrl: 'https://example.invalid/listing', areaUnit: 'm2' }))
+    assert.ok(html.includes('92.9 m²')); assert.ok(html.includes('1,000')); assert.ok(html.includes('ft²') || html.includes('pies²'))
+  }
+})
