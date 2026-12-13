@@ -94,7 +94,7 @@ for(const [port,handler] of [[8918,api],[4175,staticFile]]){
  const server=http.createServer((req,res)=>Promise.resolve(handler(req,res)).catch(e=>{malformed++;console.error('FIXTURE_ERROR',e.name,e.message.slice(0,200));if(!res.headersSent)json(res,400,{detail:'synthetic_fixture_contract'});else res.destroy()}))
  await new Promise(r=>server.listen(port,'127.0.0.1',r));servers.push(server)
 }
-let browser,contexts=0,closed=0,stage='launch',currentPage
+let browser,contexts=0,closed=0,stage='launch',currentPage,placeholderState=null
 const cases=[],screenshots=[],pageErrorDetails=[]
 const visible=locator=>locator.waitFor({state:'visible',timeout:15000})
 const frame=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
@@ -108,7 +108,7 @@ async function waitEmpty(card){await card.locator('textarea').evaluate(el=>new P
 try{
  browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']})
  for(const language of ['en','es'])for(const width of [390,1280]){
-  reset();stage=`${language}-${width}`
+  reset();stage=`${language}-${width}`;placeholderState=null
   const c=copies[language],context=await browser.newContext({viewport:{width,height:900},locale:language,timezoneId:'America/Santo_Domingo',serviceWorkers:'block'});contexts++
   await context.addInitScript(l=>{
    localStorage.setItem('ildr_lang',l)
@@ -136,7 +136,9 @@ try{
   const imgs=profileRoot.locator('img');assert.equal(await imgs.count(),3);for(const img of await imgs.all())await img.evaluate(el=>el.complete&&el.naturalWidth>0?true:new Promise((resolve,reject)=>{el.addEventListener('load',()=>el.naturalWidth>0?resolve(true):reject(new Error('Empty fixture image')),{once:true});el.addEventListener('error',()=>reject(new Error('Invalid WebP fixture')),{once:true})}))
   await openThread(card,c);await visible(card.getByText('Synthetic earlier whole-post note',{exact:true}));assert.deepEqual(reads,[1])
   assert.equal(await card.locator('form').count(),0);assert.equal(await card.locator('select option').count(),3)
-  assert.equal(await card.locator('option[value=""]').isDisabled(),true)
+  const placeholder=card.locator('option[value=""]')
+  placeholderState={...await placeholder.evaluate(el=>({nativeDisabled:el.disabled,outerHTML:el.outerHTML.slice(0,500)})),playwrightDisabled:await placeholder.isDisabled()}
+  assert.equal(placeholderState.nativeDisabled,true)
   assert.deepEqual(await card.locator('select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['',PHOTO1,PHOTO2])
   assert.equal(await card.getByText(formatted(c.page,{page:1,pages:2,count:31}),{exact:true}).count(),1)
   stage=`${language}-${width}-explicit-photo-uncertain`;await card.locator('select').selectOption(PHOTO2)
@@ -178,7 +180,7 @@ try{
   cases.push({language,width,lazy_comments:true,one_shared_thread_per_photo_post:true,explicit_photo_required:true,correct_post_and_media_id:true,
    post_wide_page_31_then_33:true,generated_valid_webp:true,commit_then_503:true,exact_retry_200_one_record:true,pending_navigation_rejected:true,
    activity_whole_entry_null:true,draft_navigation_rejected_and_accepted:true,approved_mode_change_clears_wrong_target:true,
-   access_403_clears_profile_photos_and_drafts:true,no_horizontal_overflow:true,comment_reads:reads.slice(),comment_posts:writes.length,created,replays,cors_preflights:options})
+   access_403_clears_profile_photos_and_drafts:true,no_horizontal_overflow:true,placeholder:placeholderState,comment_reads:reads.slice(),comment_posts:writes.length,created,replays,cors_preflights:options})
   await context.close();closed++;currentPage=null
  }
  assert.equal(unexpected+pageErrors+refused+malformed,0);assert.equal(contexts,4);assert.equal(closed,4)
@@ -188,6 +190,6 @@ try{
 }catch(e){
  const headings=currentPage&&!currentPage.isClosed()?await currentPage.locator('h1,h2,h3,h4,[role="alert"]').allTextContents().catch(()=>[]):[]
  const online=currentPage&&!currentPage.isClosed()?await currentPage.evaluate(()=>navigator.onLine).catch(()=>null):null
- console.error('PROFILE_PHOTO_COMMENTS_BROWSER_FAIL '+JSON.stringify({stage,name:e.name,message:e.message.slice(0,350),url:currentPage?.url(),online,profile_gets:profileGets,wall_gets:wallGets,comment_reads:reads,headings:headings.slice(0,35).map(s=>s.slice(0,140)),page_errors:pageErrorDetails,unexpected,refused,malformed,contexts,closed}))
+ console.error('PROFILE_PHOTO_COMMENTS_BROWSER_FAIL '+JSON.stringify({stage,name:e.name,message:e.message.slice(0,350),url:currentPage?.url(),online,profile_gets:profileGets,wall_gets:wallGets,comment_reads:reads,placeholder:placeholderState,headings:headings.slice(0,35).map(s=>s.slice(0,140)),page_errors:pageErrorDetails,unexpected,refused,malformed,contexts,closed}))
  throw e
 }finally{if(browser)await browser.close();for(const server of servers)await new Promise(r=>server.close(r))}
