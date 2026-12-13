@@ -138,33 +138,37 @@ function ProfileWall({ profile, own, photosOnly = false, onAccessLost }: { profi
   const [page, setPage] = useState(1), [writeError, setError] = useState(''), [busy, setBusy] = useState(false)
   const read = useNetworkRead(`wall:${profile.user_code}:${page}`, signal => getProfilePosts(profile.user_code, { page }, signal))
   const data = read.data, error = writeError || (read.error ? networkError(read.error) : '')
-  async function moderate(id: string, action: 'approve' | 'hide') { setBusy(true); setError(''); try { await moderatePost(id, action); read.refresh() } catch (cause) { setError(networkError(cause)) } finally { setBusy(false) } }
-  const photos = data?.items.filter(post => post.media_ids.length > 0) ?? []
+  const denied = useRef(onAccessLost); denied.current = onAccessLost
+  const readDenied = !!read.error && networkError(read.error) === 'error_access'
+  useEffect(() => { if (readDenied) denied.current() }, [readDenied])
+  function loseAccess(cause: unknown) { if (networkError(cause) === 'error_access') denied.current() }
+  async function moderate(id: string, action: 'approve' | 'hide') { setBusy(true); setError(''); try { await moderatePost(id, action); read.refresh() } catch (cause) { loseAccess(cause); setError(networkError(cause)) } finally { setBusy(false) } }
+  if (readDenied) return <p role="alert" className="text-sm text-red-800">{t('error_access')}</p>
+  const posts = data?.items.filter(post => !photosOnly || post.media_ids.length > 0) ?? []
   return <NetworkPanel title={t(photosOnly ? 'social_profile.tabs.photos' : 'wall')}>
     <NetworkFreshness read={read} />
     <p className="text-xs leading-relaxed text-dim">{t(photosOnly ? 'social_profile.photos_note' : 'wall_note')}</p>
     {data ? <p className="mt-2 text-xs font-semibold text-ink2">{t('social_profile.posts_total', { count: data.total })}</p> : null}
-    <div hidden={photosOnly}>
+    {!photosOnly ? <div>
       {own || profile.wall_policy === 'approval_required' ? <div className="mt-5">
         <div className="flex items-center gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sea/10 text-sea"><Edit3 size={18} /></span><p className="text-sm font-semibold text-ink">{t(own ? 'your_wall_post' : 'wall_submission_note')}</p></div>
-        <NetworkComposer key={profile.user_code} photos submit={input => createProfilePost(profile.user_code, { submission_id: input.submission_id, body: input.body, media_ids: input.media_ids })} onSaved={() => { setPage(1); read.refresh() }} />
+        <NetworkComposer key={profile.user_code} photos submit={async input => {
+          try { return await createProfilePost(profile.user_code, { submission_id: input.submission_id, body: input.body, media_ids: input.media_ids }) }
+          catch (cause) { loseAccess(cause); throw cause }
+        }} onSaved={() => { setPage(1); read.refresh() }} />
       </div> : <p className="mt-3 text-sm text-dim">{t('wall_owner_only_note')}</p>}
-    </div>
+    </div> : null}
     {error ? <p role="alert" className="mt-4 text-sm text-red-800">{t(error)}</p> : null}
     {!data && !error ? <p role="status" className="mt-4">{t('loading')}</p> : null}
-    <div hidden={photosOnly} className="mt-5 space-y-5">{data?.items.map(post => <article key={post.id} className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
+    <div className="mt-5 space-y-5">{posts.map(post => <article key={post.id} className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><p className="min-w-0 text-sm font-bold text-ink"><ProfileAuthor author={post.author} /></p><p className="text-xs text-dim"><NetworkDate value={post.created_at} /></p></div>
       <p className="mt-3 inline-flex rounded-full bg-paper px-2.5 py-1 text-[11px] font-semibold text-sea">{t(`post_statuses.${post.status}`)}</p>
       <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-ink2 [overflow-wrap:anywhere]">{post.body}</p>
-      {!photosOnly ? <PrivatePhotos ids={post.media_ids} onAccessLost={onAccessLost} /> : null}
-      {post.can_moderate ? <div className="mt-4 flex flex-wrap gap-2">{post.status === 'pending' ? <button type="button" className={NETWORK_PRIMARY} disabled={busy} onClick={() => void moderate(post.id, 'approve')}>{t('approve_post')}</button> : null}{post.status !== 'hidden' ? <button type="button" className={NETWORK_BUTTON} disabled={busy} onClick={() => void moderate(post.id, 'hide')}>{t('hide_post')}</button> : null}</div> : null}
-      <NetworkComments recordId={post.id} kind="post" canWrite={post.can_comment} mediaIds={post.media_ids} />
-    </article>)}</div>
-    {photosOnly ? <div className="mt-5 space-y-4">{photos.map(post => <article key={post.id} className="min-w-0 rounded-2xl border border-line bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-ink"><ProfileAuthor author={post.author} /></p><NetworkDate value={post.created_at} /></div>
-      <p className="mt-2 text-xs font-semibold text-sea">{t(`post_statuses.${post.status}`)}</p>
       <PrivatePhotos ids={post.media_ids} onAccessLost={onAccessLost} />
-    </article>)}{data && !photos.length ? <p className="rounded-xl bg-white p-5 text-sm text-dim">{t('social_profile.photos_empty')}</p> : null}</div> : data && !data.items.length ? <p className="mt-5 rounded-xl bg-white p-5 text-sm text-dim">{t('wall_empty')}</p> : null}
+      {post.can_moderate ? <div className="mt-4 flex flex-wrap gap-2">{post.status === 'pending' ? <button type="button" className={NETWORK_PRIMARY} disabled={busy} onClick={() => void moderate(post.id, 'approve')}>{t('approve_post')}</button> : null}{post.status !== 'hidden' ? <button type="button" className={NETWORK_BUTTON} disabled={busy} onClick={() => void moderate(post.id, 'hide')}>{t('hide_post')}</button> : null}</div> : null}
+      <NetworkComments key={`${post.id}:${photosOnly ? 'photos' : 'activity'}:${post.can_comment}:${post.media_ids.join(',')}:${profile.visibility}:${profile.wall_policy}:${profile.comments_enabled}:${own}`} recordId={post.id} kind="post" canWrite={post.can_comment} mediaIds={post.media_ids} photosOnly={photosOnly} onAccessLost={onAccessLost} />
+    </article>)}</div>
+    {data && !posts.length ? <p className="mt-5 rounded-xl bg-white p-5 text-sm text-dim">{t(photosOnly ? 'social_profile.photos_empty' : 'wall_empty')}</p> : null}
     {data ? <NetworkPagination page={page} total={data.total} busy={busy} onChange={setPage} /> : null}
   </NetworkPanel>
 }

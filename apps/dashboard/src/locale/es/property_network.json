@@ -195,6 +195,8 @@
   "comment_whole_entry": "La entrada completa",
   "comment_photo": "Foto {{number}}",
   "comment_photo_unavailable": "Una foto que ya no está disponible",
+  "choose_comment_photo": "Elige una foto antes de escribir un comentario",
+  "photo_comments_scope": "Este hilo muestra todos los comentarios de la publicación, identificados por foto o por entrada completa. Elige la foto a la que se refiere tu nuevo comentario.",
   "hide_comments": "Cerrar comentarios",
   "hide_comment": "Ocultar comentario",
   "hidden": "Oculto",

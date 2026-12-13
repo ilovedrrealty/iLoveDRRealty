@@ -195,6 +195,8 @@
   "comment_whole_entry": "The whole entry",
   "comment_photo": "Photo {{number}}",
   "comment_photo_unavailable": "A photo that is no longer available",
+  "choose_comment_photo": "Choose a photo before writing a comment",
+  "photo_comments_scope": "This thread shows all comments for this post, labeled by photo or whole entry. Choose the photo your new comment is about.",
   "hide_comments": "Close comments",
   "hide_comment": "Hide comment",
   "hidden": "Hidden",

@@ -1600,3 +1600,172 @@ test('actual post-transport service response-contract failure stays frozen with 
     assert.ok(h.nodes().some(n=>n.type==='button'&&h.text(n)===h.t('service.check_result')))
   }finally{h.dispose()}
 })
+
+const galleryPost = changes => ({ id: ENTRY, profile_user_code: 71, author, body: 'Synthetic gallery caption', media_ids: [PHOTO1, PHOTO2], status: 'visible', can_moderate: false, can_comment: true, created_at: '2026-01-01T12:00:00Z', ...changes })
+const galleryComment = changes => ({ id: fixtureId(81), author, body: 'Synthetic photo comment', media_id: PHOTO2, hidden: false, can_hide: false, created_at: '2026-01-01T12:00:00Z', ...changes })
+const syntheticDenied = status => ({ isAxiosError: true, response: { status } })
+const buttonsNamed = (h, key) => h.nodes().filter(node => node.type === 'button' && h.text(node) === h.t(key))
+
+test('profile photo comments: EN/ES gallery opens only its chosen post and saves only an explicitly selected photo', async () => {
+  for (const language of ['en', 'es']) {
+    const second = fixtureId(82), writes = []
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+      getNetworkProfile: async () => profile({ version: 1, can_edit: false }),
+      getProfilePosts: async () => page([galleryPost({ media_ids: [PHOTO1] }), galleryPost({ id: second, body: 'Synthetic second caption', media_ids: [PHOTO2] }), galleryPost({ id: fixtureId(83), body: 'Synthetic text-only entry', media_ids: [] })]),
+      getNetworkMediaBlob: async () => new Blob(['synthetic'], { type: 'image/webp' }),
+      getPostComments: async id => { assert.equal(id, second); return { ...page([galleryComment(), galleryComment({ id: fixtureId(84), media_id: null, body: 'Synthetic whole-entry remark' })]), total: 37 } },
+      createPostComment: async (id, input) => { writes.push({ id, input }); return {} },
+    }, language)
+    try {
+      await h.settle(); assert.equal(buttonsNamed(h, 'comments').length, 3)
+      await selectMemberTab(h, 'photos')
+      assert.equal(buttonsNamed(h, 'comments').length, 2, 'Only one shared thread control per photo-bearing post')
+      assert.ok(!h.visibleText.includes('Synthetic text-only entry'))
+      assert.equal(h.calls.some(call => call.name === 'getPostComments'), false, 'Comments remain lazy')
+      const card = h.find('article', node => h.text(node).includes('Synthetic second caption'))
+      await h.fire(h.nodes(card).find(node => node.type === 'button' && h.text(node) === h.t('comments')), 'onClick')
+      assert.equal(h.nodes().filter(node => node.type === 'form').length, 0, 'No whole-entry or implicit first-photo composer in Photos')
+      assert.ok(h.visibleText.includes(h.t('photo_comments_scope')))
+      assert.ok(h.visibleText.includes('Synthetic whole-entry remark'))
+      assert.ok(h.visibleText.includes(h.t('comment_photo', { number: 1 })))
+      assert.ok(h.visibleText.includes(h.t('page', { page: 1, pages: 2, count: 37 })), 'The real post-wide total is retained')
+      assert.equal(h.find('option', node => node.props.value === '').props.disabled, true)
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+      assert.equal(h.nodes().filter(node => node.type === 'form').length, 0, 'Foreign-post photo cannot become a reply target')
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+      await h.fire(h.find('select'), 'onChange', { target: { value: '' } })
+      assert.equal(h.find('select').props.value, PHOTO2, 'Gallery cannot fall back to whole-entry')
+      await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic <photo> reply' } })
+      await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+      assert.equal(writes.length, 1); assert.equal(writes[0].id, second)
+      assert.equal(writes[0].input.media_id, PHOTO2); assert.equal(writes[0].input.body, 'Synthetic <photo> reply')
+      assert.deepEqual(Object.keys(writes[0].input).sort(), ['body', 'media_id', 'submission_id'])
+    } finally { h.dispose() }
+  }
+})
+
+test('profile photo comments: uncertain photo reply keeps its exact request and blocks rejected context changes', async () => {
+  const writes = []
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1, PHOTO2], photosOnly: true }, {
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+    createPostComment: async (id, input) => { writes.push({ id, input }); if (writes.length === 1) throw new Error('Synthetic response lost'); return {} },
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic retained photo reply' } })
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+    assert.ok(h.visibleText.includes(h.t('uncertain_submission')))
+    h.allowLeave(false)
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('button', n => h.text(n) === h.t('hide_comments')), 'onClick')
+    assert.equal(h.find('select').props.value, PHOTO2); assert.equal(h.find('textarea').props.value, 'Synthetic retained photo reply')
+    await h.advance(30000); assert.equal(writes.length, 1, 'Polling never retries a write')
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+    assert.equal(writes.length, 2); assert.deepEqual(writes[1], writes[0]); assert.equal(writes[1].input.media_id, PHOTO2)
+    assert.equal(h.find('textarea').props.value, '')
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: Activity and Photos use one thread and approved mode changes discard wrong-target drafts', async () => {
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+    getNetworkProfile: async () => profile({ version: 1, can_edit: false }), getProfilePosts: async () => page([galleryPost()]),
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.equal(h.find('select').props.value, '', 'Activity retains its deliberate whole-entry choice')
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic Activity draft' } })
+    h.allowLeave(false); await selectMemberTab(h, 'photos')
+    assert.equal(h.find('textarea').props.value, 'Synthetic Activity draft')
+    assert.equal(buttonsNamed(h, 'hide_comments').length, 1)
+    h.allowLeave(true); await selectMemberTab(h, 'photos')
+    assert.equal(buttonsNamed(h, 'comments').length, 1); assert.equal(buttonsNamed(h, 'hide_comments').length, 0)
+    assert.equal(h.nodes().filter(node => node.type === 'textarea').length, 0)
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic gallery draft' } })
+    await selectMemberTab(h, 'activity')
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.equal(h.find('select').props.value, ''); assert.equal(h.find('textarea').props.value, '')
+    assert.equal(h.nodes().filter(node => node.type === 'form').length, 1)
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: removed photo cannot turn an existing photo draft into a general comment', async () => {
+  const props = { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1, PHOTO2], photosOnly: true }
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', props, {
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic stale-photo draft' } })
+    props.mediaIds = [PHOTO1]; await h.settle()
+    assert.equal(h.nodes().filter(node => node.type === 'form').length, 0)
+    assert.equal(h.find('select').props.value, '')
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: fresh read/write/hide denials clear the entire private profile, photos and draft', async () => {
+  for (const [operation, status] of [['read', 401], ['write', 403], ['hide', 404]]) {
+    let denyRead = false
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+      getNetworkProfile: async () => profile({ version: 1, can_edit: false }), getProfilePosts: async () => page([galleryPost()]),
+      getNetworkMediaBlob: async () => new Blob(['synthetic']),
+      getPostComments: async () => { if (denyRead) throw syntheticDenied(status); return page([galleryComment({ can_hide: true })]) },
+      createPostComment: async () => { throw syntheticDenied(status) }, hideNetworkComment: async () => { throw syntheticDenied(status) },
+    })
+    try {
+      await h.settle(); await selectMemberTab(h, 'photos')
+      await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+      await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic private draft to clear' } })
+      assert.ok(h.nodes().some(node => node.type === 'img'))
+      if (operation === 'read') { denyRead = true; await h.advance(30000) }
+      else if (operation === 'write') await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+      else await h.fire(h.find('button', n => h.text(n) === h.t('hide_comment')), 'onClick')
+      assert.ok(h.visibleText.includes(h.t('error_access')))
+      for (const text of ['Synthetic biography', 'Synthetic gallery caption', 'Synthetic private draft to clear', 'Synthetic photo comment']) assert.ok(!h.visibleText.includes(text), `${operation}: cached private text removed`)
+      assert.equal(h.nodes().filter(node => ['textarea', 'img', 'select'].includes(node.type)).length, 0)
+      assert.ok(h.revoked.length >= 2, 'Private object URLs released on access loss')
+    } finally { h.dispose() }
+  }
+})
+
+test('profile photo comments: pending post remains read-only in gallery and never exposes a reply composer', async () => {
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+    getNetworkProfile: async () => profile({ version: 1, can_edit: false }),
+    getProfilePosts: async () => page([galleryPost({ status: 'pending', can_comment: false })]),
+    getNetworkMediaBlob: async () => new Blob(['synthetic']), getPostComments: async () => page([]),
+  })
+  try {
+    await h.settle(); await selectMemberTab(h, 'photos')
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.ok(h.visibleText.includes(h.t('post_statuses.pending')))
+    assert.ok(h.visibleText.includes(h.t('comments_readonly')))
+    assert.equal(h.nodes().filter(node => ['form', 'select', 'textarea'].includes(node.type)).length, 0)
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: transient read failure keeps the photo draft but blocks saves until a fresh successful read', async () => {
+  let unavailable = false, writes = 0
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1], photosOnly: true }, {
+    getPostComments: async () => { if (unavailable) throw syntheticDenied(503); return page([]) },
+    getNetworkMediaBlob: async () => new Blob(['synthetic']), createPostComment: async () => { writes++; return {} },
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic surviving draft' } })
+    unavailable = true; await h.advance(30000)
+    assert.equal(h.find('textarea').props.value, 'Synthetic surviving draft'); assert.equal(h.find('textarea').props.disabled, true)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(writes, 0)
+    unavailable = false; await h.fire(h.find('button', n => h.text(n) === h.t('refresh')), 'onClick')
+    assert.equal(h.find('textarea').props.disabled, false)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(writes, 1)
+  } finally { h.dispose() }
+})
