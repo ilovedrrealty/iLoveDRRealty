@@ -61,7 +61,7 @@ export default function AdminDash({ go, view = 'home', user, onUserUpdate }: { g
       case 'settings': return <AdminSettings user={user} onUserUpdate={onUserUpdate} />
       case 'bulk-import': return <BulkImportListings />
       case 'research': return <ResearchTools user={user} />
-      case 'resources': return <Resources go={go} />
+      case 'resources': return <Resources go={go} audience="all" />
       case 'buyer-tools': return <ToolHub workspace="Buyer" user={user} go={goToTool} />
       case 'owner-tools': return <ToolHub workspace="Owner" user={user} go={goToTool} />
       case 'realtor-tools':

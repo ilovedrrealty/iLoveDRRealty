@@ -19,7 +19,14 @@ export type LearningTrack = typeof learningTracks[number]
 export const localize = (value: Localized, language: string) => language.startsWith('es') ? value.es : value.en
 export const normalizeLearningSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export function modulesForTrack(track: string) {
-  return learningCatalog.modules.filter(module => track === 'all' || track === 'admin' || module.roles.includes(track) || module.roles.includes('all'))
+  return learningCatalog.modules.filter(module => {
+    if (track === 'all' || track === 'admin') return true
+    if (module.id === 'role-admin-platform-workflow') return false
+    if (['buyer', 'seller'].includes(track) && [
+      'dr-foundations', 'dr-service-marketing', 'dr-rentals-current-law', 'dr-property-operations',
+    ].includes(module.id)) return false
+    return module.roles.includes(track) || module.roles.includes('all')
+  })
 }
 export function searchModules(track: string, search: string) {
   const query = normalizeLearningSearch(search.trim())

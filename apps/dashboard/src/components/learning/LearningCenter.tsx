@@ -25,7 +25,7 @@ export function LearningCenter({ library, audience = 'buyer' }: { library: React
   const controller = useRef<AbortController | null>(null)
   const requestedSection = params.get('section')
   const section: Section = sections.includes(requestedSection as Section) ? requestedSection as Section : 'courses'
-  const requestedTrack = params.get('track') ?? audience
+  const requestedTrack = params.get('track') ?? (params.has('lesson') ? 'all' : audience)
   const track = learningTracks.includes(requestedTrack as typeof learningTracks[number]) ? requestedTrack : audience
   const requestedLesson = params.get('lesson')
   const lesson = modulesForTrack(track).find(module => module.id === requestedLesson)
@@ -53,6 +53,7 @@ export function LearningCenter({ library, audience = 'buyer' }: { library: React
       const value = new URLSearchParams(previous)
       if (next.section) value.set('section', next.section)
       if (next.track) value.set('track', next.track)
+      if (next.lesson && !value.has('track')) value.set('track', track)
       if (next.lesson === null) value.delete('lesson')
       else if (next.lesson) value.set('lesson', next.lesson)
       return value
