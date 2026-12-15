@@ -1,7 +1,7 @@
 'use client'
 import { useNav } from '../hooks/useNav'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { PhoneInput } from 'react-international-phone'
 import 'react-international-phone/style.css'
 import { isValidPhoneNumber } from 'libphonenumber-js'
@@ -12,15 +12,16 @@ import GoogleAuthSection from '../components/GoogleAuthSection'
 import { useTranslation } from 'react-i18next'
 import { usePlatformStats } from '../hooks/usePlatformStats'
 import { professionalAuthParams, rememberProfessionalDirectory, rememberProfessionalJoin } from '../lib/professionalJoin'
+import { signupInterests, selectedSignupInterests, type SignupInterest } from '../lib/signupInterests'
 
-type Fields = { name: string; phone: string; email: string; password: string; confirmPassword: string; agreed: boolean }
+type Fields = { name: string; phone: string; email: string; password: string; confirmPassword: string; agreed: boolean; interests: SignupInterest[] }
 type FieldErrors = Partial<Record<keyof Fields, string>>
 
 export default function Signup() {
   const [professionalJoin, setProfessionalJoin] = useState(false)
   const [professionalDirectory, setProfessionalDirectory] = useState(false)
   const { t: tProfessional } = useTranslation('professionals')
-  useEffect(() => { setProfessionalJoin(rememberProfessionalJoin()); setProfessionalDirectory(rememberProfessionalDirectory()) }, [])
+  useEffect(() => { const join = rememberProfessionalJoin(); setProfessionalJoin(join); setProfessionalDirectory(rememberProfessionalDirectory()); if (join) setInterests(['professional']) }, [])
   const go = useNav()
   const router = useRouter()
   const { t } = useTranslation('auth')
@@ -40,6 +41,7 @@ export default function Signup() {
       .required(t('signup.validation.password_required')),
     confirmPassword: Yup.string().required(t('signup.validation.confirm_required')).oneOf([Yup.ref('password')], t('signup.validation.confirm_match')),
     agreed:          Yup.boolean().oneOf([true], t('signup.validation.terms_required')),
+    interests:       Yup.array().of(Yup.mixed<SignupInterest>().oneOf([...signupInterests]).required()).min(1, t('signup.types.required')).max(8).required(),
   }), [t])
 
   const [name, setName] = useState('')
@@ -48,36 +50,42 @@ export default function Signup() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
+  const [interests, setInterests] = useState<SignupInterest[]>([])
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [loading, setLoading] = useState(false)
+  const submitting = useRef(false)
 
   function clearField(field: keyof FieldErrors) {
     setFieldErrors(prev => ({ ...prev, [field]: undefined }))
   }
 
   async function handleSignup() {
+    if (submitting.current) return
+    submitting.current = true
     setFieldErrors({})
     try {
-      await schema.validate({ name, phone, email, password, confirmPassword, agreed }, { abortEarly: false })
+      await schema.validate({ name, phone, email, password, confirmPassword, agreed, interests }, { abortEarly: false })
     } catch (err) {
       if (err instanceof Yup.ValidationError) {
         const errs: FieldErrors = {}
         err.inner.forEach(e => { if (e.path) errs[e.path as keyof FieldErrors] = e.message })
         setFieldErrors(errs)
       }
+      submitting.current = false
       return
     }
     setLoading(true)
     try {
-      await register({ display_name: name, email, password, phone: phone || undefined })
+      await register({ display_name: name, email, password, phone: phone || undefined, signup_interests: selectedSignupInterests(interests) })
       toast.success(t('signup.toast.email_sent'))
       const verifyParams = new URLSearchParams({ email, ...professionalAuthParams() })
       setTimeout(() => router.push(`/verify?${verifyParams}`), 1500)
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : t('signup.toast.signup_error'))
     } finally {
+      submitting.current = false
       setLoading(false)
     }
   }
@@ -129,19 +137,31 @@ export default function Signup() {
           {(professionalJoin || professionalDirectory) && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-ink2">{tProfessional(professionalJoin ? 'join_auth' : 'directory_auth')}</p>}
           <div className="bg-paper border border-line rounded-2xl p-5 sm:p-7">
 
+            <fieldset className="mb-5" aria-describedby="signup-interests-help">
+              <legend className={labelCls}>{t('signup.types.title')}</legend>
+              <p id="signup-interests-help" className="mb-3 text-xs leading-relaxed text-ink2">{t('signup.types.help')}</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{signupInterests.map(type => <label key={type} className="flex min-h-11 items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink">
+                <input type="checkbox" checked={interests.includes(type)} disabled={loading} className="accent-coral" onChange={event => { setInterests(current => event.target.checked ? [...current, type] : current.filter(value => value !== type)); clearField('interests') }} />
+                {t('signup.types.options.' + type)}
+              </label>)}</div>
+              <p className="mt-3 text-xs leading-relaxed text-ink2">{t('signup.types.approval')}</p>
+              {fieldErrors.interests && <p role="alert" className={errCls}>{fieldErrors.interests}</p>}
+            </fieldset>
+
             {/* Name */}
             <div className="mb-3.5">
-              <label className={labelCls}>{t('signup.form.name_label')}</label>
-              <input value={name} onChange={e => { setName(e.target.value); clearField('name') }} placeholder="Maria Rodríguez" className={inputCls('name')} />
+              <label htmlFor="signup-name" className={labelCls}>{t('signup.form.name_label')}</label>
+              <input id="signup-name" autoComplete="name" maxLength={100} value={name} onChange={e => { setName(e.target.value); clearField('name') }} placeholder="Maria Rodríguez" className={inputCls('name')} />
               {fieldErrors.name && <p className={errCls}>{fieldErrors.name}</p>}
             </div>
 
             {/* Phone */}
             <div className="mb-3.5">
-              <label className={labelCls}>{t('signup.form.phone_label')}</label>
+              <label htmlFor="signup-phone" className={labelCls}>{t('signup.form.phone_label')}</label>
               <PhoneInput
                 defaultCountry="do"
                 allowMaskOverflow
+                inputProps={{ id: 'signup-phone', autoComplete: 'tel' }}
                 value={phone}
                 onChange={v => { setPhone(v); clearField('phone') }}
                 placeholder="+1 (809) 000-0000"
@@ -168,17 +188,17 @@ export default function Signup() {
 
             {/* Email */}
             <div className="mb-3.5">
-              <label className={labelCls}>{t('signup.form.email_label')}</label>
-              <input type="email" value={email} onChange={e => { setEmail(e.target.value); clearField('email') }} placeholder="you@email.com" className={inputCls('email')} />
+              <label htmlFor="signup-email" className={labelCls}>{t('signup.form.email_label')}</label>
+              <input id="signup-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={e => { setEmail(e.target.value); clearField('email') }} placeholder="you@email.com" className={inputCls('email')} />
               {fieldErrors.email && <p className={errCls}>{fieldErrors.email}</p>}
             </div>
 
             {/* Password */}
             <div className="mb-3.5">
-              <label className={labelCls}>{t('signup.form.password_label')}</label>
+              <label htmlFor="signup-password" className={labelCls}>{t('signup.form.password_label')}</label>
               <div className="relative">
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  id="signup-password" autoComplete="new-password" maxLength={128} type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={e => { setPassword(e.target.value); clearField('password') }}
                   placeholder={t('signup.form.password_placeholder')}
@@ -207,10 +227,10 @@ export default function Signup() {
 
             {/* Confirm password */}
             <div className="mb-5">
-              <label className={labelCls}>{t('signup.form.confirm_label')}</label>
+              <label htmlFor="signup-confirm" className={labelCls}>{t('signup.form.confirm_label')}</label>
               <div className="relative">
                 <input
-                  type={showConfirm ? 'text' : 'password'}
+                  id="signup-confirm" autoComplete="new-password" maxLength={128} type={showConfirm ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={e => { setConfirmPassword(e.target.value); clearField('confirmPassword') }}
                   placeholder={t('signup.form.confirm_placeholder')}
@@ -262,7 +282,7 @@ export default function Signup() {
               {loading ? t('signup.form.submitting') : t('signup.form.submit')}
             </button>
 
-            <GoogleAuthSection mode="signup" />
+            <GoogleAuthSection mode="signup" signupInterests={interests} />
           </div>
 
         </div>

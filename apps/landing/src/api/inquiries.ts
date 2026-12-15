@@ -60,7 +60,7 @@ export function preparePropertyInquiry(data: {
   return { name, email, phone, message, issue }
 }
 
-function inquiryTracking(form: 'get_started' | 'contact' | 'spanish_landing' | 'lead_popup' | 'property_inquiry',
+export function inquiryTracking(form: 'get_started' | 'contact' | 'spanish_landing' | 'lead_popup' | 'property_inquiry',
   locale: 'en' | 'es', intent: 'buy' | 'sell' | 'rent' | 'general', contactConsent: boolean) {
   captureTrackingParams()
   return {

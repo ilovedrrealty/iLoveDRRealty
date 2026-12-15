@@ -43,6 +43,8 @@ import enProfessionals from './locales/en/professionals.json'
 import esProfessionals from './locales/es/professionals.json'
 import enTracking from './locales/en/tracking.json'
 import esTracking from './locales/es/tracking.json'
+import enViewingRequest from './locales/en/viewing_request.json'
+import esViewingRequest from './locales/es/viewing_request.json'
 
 i18n.use(initReactI18next).init({
   resources: {
@@ -68,6 +70,7 @@ i18n.use(initReactI18next).init({
       get_started: enGetStarted,
       professionals: enProfessionals,
       tracking: enTracking,
+      viewing_request: enViewingRequest,
     },
     es: {
       common: esCommon,
@@ -91,11 +94,12 @@ i18n.use(initReactI18next).init({
       get_started: esGetStarted,
       professionals: esProfessionals,
       tracking: esTracking,
+      viewing_request: esViewingRequest,
     },
   },
   lng: 'en',
   fallbackLng: 'en',
-  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'property_deal', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals'],
+  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'property_deal', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals', 'viewing_request'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })

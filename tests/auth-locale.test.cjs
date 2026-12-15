@@ -79,13 +79,15 @@ test('actual Verify initial email-link effect carries saved Spanish before i18n 
 test('actual shared Google callback preserves locale for either first-account entry point', async () => {
   for (const mode of ['login', 'signup']) {
     const f = fixture({ language: 'en', saved: 'es', pathname: `/${mode}/` })
-    const child = f.load('components/GoogleAuthSection.tsx').default({ mode })
+    const child = f.load('components/GoogleAuthSection.tsx').default({ mode, ...(mode === 'signup' ? { signupInterests: ['investor', 'buyer'] } : {}) })
     child.type(child.props)
     assert.equal(f.oauth.length, 1)
     await f.oauth[0].onSuccess({ access_token: 'synthetic-access-token' })
     assert.equal(f.calls.length, 1)
     assert.equal(f.calls[0].url, '/auth/google')
     assert.equal(f.calls[0].body.locale, 'es')
+    assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].body.signup_interests ?? [])), mode === 'signup' ? ['buyer', 'investor'] : [])
+    assert.equal(Object.hasOwn(f.calls[0].body, 'role'), false)
     assert.equal(f.browser.location.href, '')
   }
   for (const [file, mode] of [['views/Login.tsx', 'login'], ['views/Signup.tsx', 'signup']]) {

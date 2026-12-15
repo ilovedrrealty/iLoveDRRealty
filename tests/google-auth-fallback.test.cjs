@@ -40,6 +40,7 @@ function harness(clientId, language = 'en') {
     'react-hot-toast': { default: { success() {}, error() {} } },
     '../api/auth': authAPI, '../lib/googleAuth': config,
     '../lib/authLocale': load('apps/landing/src/lib/authLocale.ts'),
+    '../lib/signupInterests': load('apps/landing/src/lib/signupInterests.ts'),
     '../lib/professionalJoin': { dashboardAfterAuth: () => 'https://app.ilovedrrealty.com/professional-profile' },
   }, { process: { env: {} } }).default
   const provider = load('apps/landing/src/components/GoogleAuthProvider.tsx', {
@@ -92,6 +93,7 @@ test('the email signup form renders with no Google provider or client identifier
     '../components/GoogleAuthSection': { __esModule: true, default: fixture.section },
     'react-i18next': fixture.translate,
     '../hooks/usePlatformStats': { usePlatformStats: () => null },
+    '../lib/signupInterests': load('apps/landing/src/lib/signupInterests.ts'),
     '../lib/professionalJoin': { professionalAuthParams: () => ({ join: 'professional' }), rememberProfessionalJoin: () => true },
   }).default
   const html = renderToStaticMarkup(React.createElement(Signup))
@@ -99,5 +101,7 @@ test('the email signup form renders with no Google provider or client identifier
   assert.match(html, /type="password"/)
   assert.match(html, /Create account/)
   assert.match(html, /Continue with email/)
+  assert.equal((html.match(/type="checkbox"/g) ?? []).length, 9, 'Eight explicit interests plus the existing terms checkbox')
+  assert.doesNotMatch(html, /checked=""/, 'Signup starts without silently selecting an interest')
   assert.deepEqual(fixture.counts(), { hookCalls: 0, providerCalls: 0, authCalls: 0 })
 })

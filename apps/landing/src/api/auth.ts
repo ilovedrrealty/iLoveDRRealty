@@ -1,6 +1,7 @@
 import axios from 'axios'
 import client from './axios'
 import type { AuthLocale } from '../lib/authLocale'
+import type { SignupInterest } from '../lib/signupInterests'
 
 function requireLocale(locale: AuthLocale): void {
   if (locale !== 'en' && locale !== 'es') throw new Error('Unsupported language')
@@ -18,6 +19,7 @@ export async function register(body: {
   email: string
   password: string
   phone?: string
+  signup_interests?: readonly SignupInterest[]
 }): Promise<{ email: string; message: string }> {
   return client.post('/auth/register', body).then(r => r.data).catch(errorMessage)
 }
@@ -50,9 +52,9 @@ export async function logout(): Promise<void> {
   return client.post('/auth/logout').then(() => undefined).catch(errorMessage)
 }
 
-export async function googleAuth(accessToken: string, locale: AuthLocale): Promise<{ expires_in: number }> {
+export async function googleAuth(accessToken: string, locale: AuthLocale, signup_interests?: readonly SignupInterest[]): Promise<{ expires_in: number }> {
   requireLocale(locale)
-  return client.post('/auth/google', { access_token: accessToken, locale }).then(r => r.data).catch(errorMessage)
+  return client.post('/auth/google', { access_token: accessToken, locale, ...(signup_interests ? { signup_interests } : {}) }).then(r => r.data).catch(errorMessage)
 }
 
 export async function forgotPassword(email: string): Promise<void> {
