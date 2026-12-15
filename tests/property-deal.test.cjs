@@ -21,6 +21,49 @@ const listing = changes => ({ id, status: 'active', type: 'villa', transaction: 
   bedrooms: 3, bathrooms: '2.5', area_sqft: 2000, lot_size_sqft: 4000, year_built: 2020, images: [], features: [], ...changes })
 const context = changes => deal.propertyDealContext(id, listing(changes))
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.max(0.000001, Math.abs(expected) * 1e-10), `${actual} != ${expected}`)
+
+test('rejected public photo responses cancel their unconsumed body before any reader or decoder is acquired', async () => {
+  const image = load('packages/sharing/shareImage.ts')
+  const priorFetch = globalThis.fetch, priorBitmap = globalThis.createImageBitmap
+  let fetches = 0, decodes = 0
+  try {
+    globalThis.createImageBitmap = async () => { decodes++; throw new Error('A rejected response must not be decoded') }
+    for (const variant of [
+      { status: 404, type: 'image/jpeg', length: 1 },
+      { status: 200, type: 'text/html', length: 1 },
+      { status: 200, type: 'image/jpeg', length: 8 * 1024 * 1024 + 1 },
+    ]) {
+      let cancelled = 0, readers = 0
+      const stream = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array([0])) }, cancel() { cancelled++ } })
+      const response = new Response(stream, { status: variant.status,
+        headers: { 'content-type': variant.type, 'content-length': String(variant.length) } })
+      const originalReader = response.body.getReader.bind(response.body)
+      response.body.getReader = (...args) => { readers++; return originalReader(...args) }
+      const controller = new AbortController()
+      globalThis.fetch = async (url, options) => {
+        fetches++
+        assert.equal(url, 'https://images.example.com/synthetic-public.jpg')
+        assert.equal(options.signal, controller.signal)
+        assert.equal(options.credentials, 'omit'); assert.equal(options.redirect, 'error'); assert.equal(options.cache, 'no-store')
+        return response
+      }
+      try {
+        await assert.rejects(image.publicPhoto('https://images.example.com/synthetic-public.jpg', controller.signal), /Unavailable public photo/)
+        assert.equal(cancelled, 1, 'Rejected status/type/advertised size must release the response body')
+        assert.equal(readers, 0, 'Do not consume a rejected body')
+        assert.equal(decodes, 0)
+        assert.equal(stream.locked, false)
+        assert.equal(controller.signal.aborted, false, 'Body cleanup does not abort the caller\'s remaining work')
+      } finally { if (!stream.locked) await stream.cancel().catch(() => undefined) }
+    }
+    assert.equal(fetches, 3)
+  } finally {
+    globalThis.fetch = priorFetch
+    if (priorBitmap === undefined) delete globalThis.createImageBitmap
+    else globalThis.createImageBitmap = priorBitmap
+  }
+})
+
 function complete(scenario = 'rent', financing = 'mortgage') {
   let state = deal.createDealWorksheet(context())
   state = { ...state, scenario }

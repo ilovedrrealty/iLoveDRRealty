@@ -86,7 +86,10 @@ export async function publicPhoto(url: string, signal: AbortSignal): Promise<Ima
   const response = await fetch(url, { signal, credentials: 'omit', mode: 'cors', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' })
   const type = (response.headers.get('content-type') ?? '').split(';')[0].toLowerCase()
   if (!response.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(type)
-    || Number(response.headers.get('content-length') ?? 0) > PHOTO_BYTES || !response.body) throw new Error('Unavailable public photo')
+    || Number(response.headers.get('content-length') ?? 0) > PHOTO_BYTES || !response.body) {
+    if (response.body && !response.body.locked) await response.body.cancel().catch(() => undefined)
+    throw new Error('Unavailable public photo')
+  }
   const reader = response.body.getReader(), chunks: Uint8Array<ArrayBuffer>[] = []
   let bytes = 0
   try {
