@@ -1,0 +1,48 @@
+name: Public customer flows 20261215
+on:
+  push:
+    branches: [codex/customer-public-flows-20261215]
+permissions:
+  contents: read
+concurrency:
+  group: customer-public-flows-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  landing:
+    if: >-
+      github.repository == 'ilovedrrealty/iLoveDRRealty' &&
+      github.ref == 'refs/heads/codex/customer-public-flows-20261215' &&
+      github.event_name == 'push' && github.event.deleted == false && github.event.forced == false &&
+      github.event.after == github.sha && github.run_attempt == 1 &&
+      github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Read exact reviewed public source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check Landing types, focused cases, static build and public browser flows
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="$GITHUB_WORKSPACE/source/tests/customer-public-flows-20261215/run-frontend.sh"
+          bash --noprofile --norc -n "$runner"
+          exec bash --noprofile --norc "$runner" "$GITHUB_WORKSPACE/source"
+      - name: Check finite synthetic PDF and page preview allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -S -B "$GITHUB_WORKSPACE/source/tests/customer-public-flows-20261215/artifact-guard.py" "$RUNNER_TEMP/ildr-customer-public-evidence-$GITHUB_RUN_ID"
+      - name: Retain synthetic downloads and every rendered page for visual review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-public-property-pdf-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/ildr-customer-public-evidence-${{ github.run_id }}/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 6
+          include-hidden-files: false
