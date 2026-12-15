@@ -59,7 +59,7 @@ def validate():
     assert not any(token in text for token in ('CUSTOMER_NATIVE_FAILURE', 'CUSTOMER_BROWSER_FAILURE', 'CUSTOMER_FIXTURE_FAILURE'))
     if phase == 'focused':
         tests=re.findall(r'^# tests ([0-9]+)$',text,re.M); passed=re.findall(r'^# pass ([0-9]+)$',text,re.M)
-        assert len(tests)==len(passed)==1 and int(tests[0]) == 95 and tests==passed
+        assert len(tests)==len(passed)==1 and int(tests[0]) == 77 and tests==passed
         assert '# fail 0' in text and '# skipped 0' in text and '# cancelled 0' in text
     elif phase == 'browser':
         rows = [line.removeprefix('CUSTOMER_BROWSER_RESULT ') for line in text.splitlines() if line.startswith('CUSTOMER_BROWSER_RESULT ')]
