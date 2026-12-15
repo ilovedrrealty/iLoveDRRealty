@@ -10,9 +10,9 @@
   "routing_help": "Buyers can contact their current assigned eligible agent or an Admin. Other members can find eligible people who allow member messaging. Service-request conversations remain in the service workspace.",
   "find_member": "Search by member name or member number",
   "search": "Search",
-  "select_member": "Choose member",
+  "select_member": "Message",
   "empty_recipients": "No eligible members match this search. Current assignments, discovery preferences and blocks apply.",
-  "open_help": "Open or resume this conversation, then post an entry when you are ready.",
+  "open_help": "Choose Message beside a member to open or resume your conversation. Nothing is sent until you write and submit a message.",
   "start_conversation": "Open conversation",
   "open_conversation": "Open conversation",
   "empty_conversations": "No conversations are available in this view.",
@@ -158,5 +158,7 @@
     "error_unknown": "The result is not confirmed. Keep this tab open and check this attempt's result.",
     "error_unavailable": "The service is temporarily unavailable. Keep the original attempt and check its result before trying again.",
     "error_rate": "Too many requests. Wait before checking again."
-  }
+  },
+  "opening_conversation": "Opening conversation…",
+  "contact_options": "More options"
 }

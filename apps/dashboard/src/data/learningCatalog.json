@@ -1,6 +1,6 @@
 {
   "version": "dr-learning-2026-12-13-v1",
-  "reviewedAt": "2026-12-13",
+  "reviewedAt": "2026-12-15",
   "sources": [
     {
       "id": "core:prodominicana-investment",
@@ -703,6 +703,83 @@
       "authority": "Ministerio de Hacienda y Economía",
       "verifiedAt": "2026-12-13",
       "note": "Official exemption-request service page directly read via HTTPS 200. Used to explain ITI and the need for transaction-specific confirmation; no exemption or rate promised."
+    },
+    {
+      "id": "expansion:confotur-definitive",
+      "title": {
+        "en": "MITUR — definitive-classification requirements",
+        "es": "MITUR — requisitos de clasificación definitiva"
+      },
+      "url": "https://confotur.mitur.gob.do/requisitos-clasificacion-definitiva/",
+      "authority": "MITUR / CONFOTUR",
+      "verifiedAt": "2026-12-15",
+      "note": "Project submission requirements; not an individual tax-exemption decision."
+    },
+    {
+      "id": "expansion:confotur-provisional",
+      "title": {
+        "en": "MITUR — provisional-classification requirements",
+        "es": "MITUR — requisitos de clasificación provisional"
+      },
+      "url": "https://confotur.mitur.gob.do/requisitos-clasificacion-provisional/",
+      "authority": "MITUR / CONFOTUR",
+      "verifiedAt": "2026-12-15",
+      "note": "Separate provisional workflow; no guarantee of definitive approval or buyer eligibility."
+    },
+    {
+      "id": "expansion:bcrd-fx",
+      "title": {
+        "en": "Banco Central — reference and buy/sell exchange quotations",
+        "es": "Banco Central — referencia y cotizaciones de compra/venta"
+      },
+      "url": "https://www.bancentral.gov.do/a/CustomView/2538-mercado-cambiario/",
+      "authority": "Banco Central de la República Dominicana",
+      "verifiedAt": "2026-12-15",
+      "note": "Explains distinct rate series. All numeric exchange scenarios in the workshops are invented, not current quotations."
+    },
+    {
+      "id": "expansion:dgii-fx",
+      "title": {
+        "en": "DGII — exchange rates for tax/property transactions",
+        "es": "DGII — tasas de cambio para operaciones tributarias/inmobiliarias"
+      },
+      "url": "https://dgii.gov.do/estadisticas/tasaCambio/Paginas/default.aspx",
+      "authority": "DGII",
+      "verifiedAt": "2026-12-15",
+      "note": "Confirm applicable rate/date with the adviser for the actual filing; no daily rate is hardcoded."
+    },
+    {
+      "id": "expansion:popular-escrow",
+      "title": {
+        "en": "Banco Popular — custody and release in its escrow service",
+        "es": "Banco Popular — custodia y liberación en su servicio escrow"
+      },
+      "url": "https://popularenlinea.com/empresarial/Paginas/banca-de-inversion/Default.aspx",
+      "authority": "Banco Popular Dominicano — first-party product description",
+      "verifiedAt": "2026-12-15",
+      "note": "Primary provider description illustrates contractual custody/release only; no endorsement, universal availability, fee quote or legal guarantee. Search-indexed content was available; direct browser fetch failed."
+    },
+    {
+      "id": "expansion:civil-conditions",
+      "title": {
+        "en": "Civil Code — conditional obligations (official repository)",
+        "es": "Código Civil — obligaciones condicionales (repositorio oficial)"
+      },
+      "url": "https://proconsumidor.gob.do/documentos/leyes/codigo_civil_dominicano.pdf",
+      "authority": "Pro Consumidor official legal repository",
+      "verifiedAt": "2026-12-15",
+      "note": "Articles 1168 and 1181 support basic conditional-obligation vocabulary. The hosted compilation is dated 2007; no claim that it consolidates every later amendment, or that this course drafts an enforceable clause."
+    },
+    {
+      "id": "expansion:ri-2025-requirements",
+      "title": {
+        "en": "RI — DNRT-DT-2025-003 registry requirements",
+        "es": "RI — requisitos registrales DNRT-DT-2025-003"
+      },
+      "url": "https://ri.gob.do/wp-content/uploads/2025/12/Disposicio%CC%81n-Te%CC%81cnica-sobre-Requisitos-para-Actuaciones-Registrales-_-DNRT-DT-2025-003.pdf",
+      "authority": "Registro Inmobiliario / Dirección Nacional de Registro de Títulos",
+      "verifiedAt": "2026-12-15",
+      "note": "Official 2 December 2025 disposition includes conventional-mortgage cancellation and contract annotations naming purchase options/promises. Supports terminology and referral to actual requirements; no automatic registration or priority guarantee."
     }
   ],
   "modules": [
@@ -4021,6 +4098,1051 @@
           }
         }
       ]
+    },
+    {
+      "id": "dr-confotur-evidence-workshop",
+      "kind": "course",
+      "title": {
+        "en": "CONFOTUR workshop: prove the benefit before pricing it",
+        "es": "Taller CONFOTUR: comprobar el beneficio antes de valorarlo"
+      },
+      "summary": {
+        "en": "Compare a developer sale and a resale using a project, unit and buyer evidence file.",
+        "es": "Compara una venta del promotor y una reventa con un expediente del proyecto, la unidad y el comprador."
+      },
+      "objective": {
+        "en": "Turn a tourism-incentive advertisement into questions, evidence and a budget with an unresolved-tax case.",
+        "es": "Convertir un anuncio de incentivos turísticos en preguntas, evidencia y un presupuesto con un caso fiscal pendiente."
+      },
+      "minutes": 22,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor",
+        "seller"
+      ],
+      "sourceIds": [
+        "core:confotur-about",
+        "guide:mitur-confotur",
+        "expansion:confotur-definitive",
+        "expansion:confotur-provisional",
+        "core:hacienda-transfer-exemption",
+        "core:dgii-confotur"
+      ],
+      "learningPoints": [
+        {
+          "en": "MITUR separates provisional and definitive classifications. Record the project name, promoter, resolution number/date, classification and later amendments; distinguish a submitted application from an approval. The public consultation is a cross-check, not the buyer's complete exemption file.",
+          "es": "MITUR distingue las clasificaciones provisional y definitiva. Registra proyecto, promotor, número/fecha de resolución, clasificación y modificaciones posteriores; diferencia una solicitud depositada de una aprobación. La consulta pública es una comprobación, no el expediente completo de exención del comprador."
+        },
+        {
+          "en": "Build a matching chain: advertised development → classified project/phase → exact unit and cadastral evidence → seller → proposed buyer. Ask counsel to resolve a changed project name, excluded phase or mismatched unit before counting a saving. A nearby qualified resort does not establish eligibility for another property.",
+          "es": "Construye una cadena de coincidencias: desarrollo anunciado → proyecto/etapa clasificada → unidad exacta y evidencia catastral → vendedor → comprador propuesto. Pide al abogado resolver cambios de nombre, etapas excluidas o unidades que no coincidan antes de contar un ahorro. Un complejo cercano clasificado no acredita otro inmueble."
+        },
+        {
+          "en": "Hacienda's transfer-exemption requirements call for the definitive project-classification resolution and later resolutions where applicable. Keep the request, supporting evidence and resulting decision distinct. Ask who files, for which taxpayer/unit, and which tax the decision actually covers.",
+          "es": "Los requisitos de Hacienda para la exoneración de transferencia piden la resolución de clasificación definitiva del proyecto y las posteriores cuando correspondan. Distingue solicitud, documentos de soporte y decisión resultante. Pregunta quién tramita, para qué contribuyente/unidad y qué impuesto cubre realmente la decisión."
+        },
+        {
+          "en": "DGII's IPI guidance refers to first acquirers in qualifying tourism projects. A resale needs its own eligibility review. Have the adviser document the applicable beneficiary and remaining period; do not restart an advertised benefit clock merely because the property changes hands.",
+          "es": "La orientación de DGII sobre IPI se refiere a primeros adquirientes en proyectos turísticos amparados. Una reventa necesita su propio análisis de elegibilidad. Pide documentar beneficiario y período remanente aplicables; no reinicies el plazo anunciado solo porque cambia el dueño."
+        },
+        {
+          "en": "Run two cost columns while evidence is pending: confirmed charges and a tax allowance without the disputed benefit. Keep common charges, insurance, utilities, repairs and management in both. A benefit for one tax does not establish exemption from every ownership or business cost.",
+          "es": "Mientras falta evidencia, usa dos columnas: cargos confirmados y una provisión fiscal sin el beneficio discutido. Mantén cuotas comunes, seguro, servicios, reparaciones y gestión en ambas. Un beneficio de un impuesto no acredita exención de todos los costos de propiedad o negocio."
+        },
+        {
+          "en": "Realtor tip: approve a short evidence-based description with the owner and adviser. State the documented project status and which buyer-specific checks remain. Keep the dated supporting document privately and correct the advertisement if the evidence changes.",
+          "es": "Consejo para agentes: aprueba con propietario y asesor una descripción breve basada en evidencia. Indica el estado documentado del proyecto y las comprobaciones pendientes del comprador. Conserva el soporte fechado en privado y corrige el anuncio si cambia la evidencia."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Ask for the actual resolution and amendments, not just a brochure badge.",
+          "es": "Pide la resolución y sus modificaciones, no solo un sello del folleto."
+        },
+        {
+          "en": "Match project, phase, unit, seller and buyer in one evidence table.",
+          "es": "Relaciona proyecto, etapa, unidad, vendedor y comprador en una tabla de evidencia."
+        },
+        {
+          "en": "Separate transfer-tax, IPI and other claimed benefits by authority and decision.",
+          "es": "Separa transferencia, IPI y otros beneficios alegados por autoridad y decisión."
+        },
+        {
+          "en": "Record what remains unconfirmed and the adviser responsible for it.",
+          "es": "Registra lo no confirmado y el asesor responsable de resolverlo."
+        },
+        {
+          "en": "Keep a purchase budget that remains workable if the claimed saving is refused.",
+          "es": "Conserva un presupuesto viable si se rechaza el ahorro alegado."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: a resale advertisement says “CONFOTUR: a fresh 15 years, no taxes.” The seller supplies a provisional resolution for a similarly named first phase; the apartment is in phase two. No buyer-specific tax decision is supplied.",
+          "es": "Caso ficticio: una reventa anuncia «CONFOTUR: 15 años nuevos, sin impuestos». El vendedor entrega una resolución provisional de una primera etapa con nombre parecido; el apartamento está en la segunda. No aporta decisión fiscal para el comprador."
+        },
+        "task": {
+          "en": "Write three reasons to pause that claim, the documents to request and how to budget meanwhile.",
+          "es": "Escribe tres razones para pausar esa afirmación, los documentos que pedirías y cómo presupuestar mientras tanto."
+        },
+        "modelAnswer": {
+          "en": "The phase match, definitive status and resale/buyer eligibility are unresolved. Request definitive and subsequent resolutions, unit/phase evidence and adviser confirmation of each proposed exemption and remaining period. Until resolved, remove the unconditional claim and keep an allowance without the disputed savings. Do not describe an unresolved application as rejected or approved.",
+          "es": "Siguen pendientes la etapa, la clasificación definitiva y la elegibilidad de reventa/comprador. Pide resoluciones definitiva y posteriores, evidencia de unidad/etapa y confirmación del asesor para cada exención y período remanente. Mientras se resuelve, elimina la afirmación incondicional y conserva provisión sin esos ahorros. No presentes una solicitud pendiente como rechazada o aprobada."
+        }
+      },
+      "quiz": [
+        {
+          "id": "confotur-phase-match",
+          "question": {
+            "en": "Which evidence best resolves whether phase two is included?",
+            "es": "¿Qué evidencia resuelve mejor si se incluye la segunda etapa?"
+          },
+          "options": [
+            {
+              "en": "A nearby hotel has CONFOTUR",
+              "es": "Un hotel cercano tiene CONFOTUR"
+            },
+            {
+              "en": "The applicable resolutions matched to this project, phase and unit",
+              "es": "Las resoluciones aplicables relacionadas con este proyecto, etapa y unidad"
+            },
+            {
+              "en": "The listing uses the CONFOTUR logo",
+              "es": "El anuncio usa el logotipo de CONFOTUR"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "Match the legal project scope to the actual unit before relying on the claim.",
+            "es": "Relaciona el alcance del proyecto con la unidad real antes de confiar en la afirmación."
+          }
+        },
+        {
+          "id": "confotur-resale-clock",
+          "question": {
+            "en": "The seller promises every resale gets a new benefit period. What is the sound response?",
+            "es": "El vendedor promete un plazo nuevo para toda reventa. ¿Cómo respondes?"
+          },
+          "options": [
+            {
+              "en": "Confirm beneficiary, eligibility and remaining period for this transaction",
+              "es": "Confirmar beneficiario, elegibilidad y período remanente de esta operación"
+            },
+            {
+              "en": "Accept because a previous owner was exempt",
+              "es": "Aceptar porque el dueño anterior tenía exención"
+            },
+            {
+              "en": "Assume all taxes are waived permanently",
+              "es": "Suponer exención perpetua de todo impuesto"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "A previous owner's position is not a buyer-specific decision and does not reset time automatically.",
+            "es": "La situación del dueño anterior no es una decisión para el comprador ni reinicia automáticamente el plazo."
+          }
+        },
+        {
+          "id": "confotur-pending-budget",
+          "question": {
+            "en": "A disputed tax saving would make the purchase affordable. Which budget is usable now?",
+            "es": "Un ahorro fiscal discutido haría asequible la compra. ¿Qué presupuesto sirve ahora?"
+          },
+          "options": [
+            {
+              "en": "Delete all recurring costs",
+              "es": "Eliminar todos los gastos recurrentes"
+            },
+            {
+              "en": "Record the hoped-for saving as approved",
+              "es": "Registrar el ahorro esperado como aprobado"
+            },
+            {
+              "en": "Keep a case without that saving and flag the unresolved evidence",
+              "es": "Conservar un caso sin ese ahorro y señalar la evidencia pendiente"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "An unresolved benefit belongs in a conditional scenario, not confirmed available cash.",
+            "es": "Un beneficio pendiente pertenece a un escenario condicionado, no al efectivo disponible confirmado."
+          }
+        }
+      ]
+    },
+    {
+      "id": "dr-title-parcel-reconciliation",
+      "kind": "course",
+      "title": {
+        "en": "Title and parcel clinic: reconcile the documents",
+        "es": "Clínica de título y parcela: conciliar los documentos"
+      },
+      "summary": {
+        "en": "Work through a constancia anotada, a boundary discrepancy and a registered mortgage without guessing the outcome.",
+        "es": "Analiza una constancia anotada, una diferencia de linderos y una hipoteca registrada sin adivinar el resultado."
+      },
+      "objective": {
+        "en": "Create an issue log that distinguishes ownership, parcel identity, physical occupation and pending registry work.",
+        "es": "Crear un registro de incidencias que diferencie propiedad, identidad parcelaria, ocupación física y trabajo registral pendiente."
+      },
+      "minutes": 22,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor",
+        "seller",
+        "professional"
+      ],
+      "sourceIds": [
+        "guide:ri-faq",
+        "core:ri-legal-state",
+        "core:ri-deslinde",
+        "core:ri-deslinde-amendment",
+        "guide:ri-survey",
+        "guide:ri-register",
+        "expansion:ri-2025-requirements"
+      ],
+      "learningPoints": [
+        {
+          "en": "Use four separate columns: right/owner, parcel/unit identity, physical observations and unresolved actions. Copy identifiers exactly from their source, with date and document type. A street address or development nickname is useful for finding a property but is not the cadastral identifier.",
+          "es": "Usa cuatro columnas: derecho/titular, identidad de parcela/unidad, observaciones físicas y acciones pendientes. Copia los identificadores tal como aparecen, con fecha y tipo de documento. La dirección o nombre comercial ayuda a ubicar, pero no sustituye el identificador catastral."
+        },
+        {
+          "en": "RI distinguishes an individualized parcel title from a constancia anotada over a portion; older condominium documents also need context. Do not call every constancia worthless or every title physically verified. Ask the lawyer and agrimensor what the actual record supports.",
+          "es": "RI distingue el título de parcela individualizada de la constancia anotada sobre una porción; los documentos antiguos de condominio también requieren contexto. No califiques toda constancia como inútil ni todo título como verificación física. Pregunta al abogado y agrimensor qué acredita el documento concreto."
+        },
+        {
+          "en": "For a constancia case, the professionals must assess the applicable regularización parcelaria or deslinde route under 790-2022 as amended by 82-2025. This is not completed by drawing a polygon on a map. Record the current stage, responsible professional and missing evidence without promising an approval date.",
+          "es": "Para una constancia, los profesionales deben evaluar la regularización parcelaria o el deslinde aplicables conforme a 790-2022 modificada por 82-2025. Dibujar un polígono en el mapa no completa el proceso. Registra etapa, profesional y evidencia faltante sin prometer fecha de aprobación."
+        },
+        {
+          "en": "The legal-state certification reports current registered entries at issuance. Have counsel explain each relevant charge and its required treatment. A mortgage payoff estimate, payment receipt and registered cancellation are different evidence; identify the pending step rather than marking all three “done.”",
+          "es": "La certificación de estado jurídico refleja asientos vigentes al emitirse. Pide al abogado explicar cada carga pertinente y su tratamiento. Una estimación de saldo hipotecario, un recibo de pago y la cancelación registrada son evidencias distintas; identifica el paso pendiente sin marcar los tres como terminados."
+        },
+        {
+          "en": "Use an exception log for mismatched area, names, parking/storage descriptions, boundaries or access. Preserve both conflicting documents. Send legal/authority questions to counsel and survey/area questions to the agrimensor; let them coordinate where the issues overlap. Do not alter source documents to make them agree.",
+          "es": "Usa un registro de diferencias de área, nombres, parqueo/depósito, linderos o acceso. Conserva ambos documentos en conflicto. Remite asuntos jurídicos/de representación al abogado y medición/área al agrimensor; que coordinen los puntos comunes. No modifiques documentos para hacerlos coincidir."
+        },
+        {
+          "en": "Decision tip: distinguish “document received,” “reviewed with findings” and “resolved with evidence.” A red flag is a question requiring resolution, not an accusation of fraud. The next offer condition should identify the evidence needed and who will accept it, as reviewed by counsel.",
+          "es": "Consejo de decisión: diferencia «documento recibido», «revisado con hallazgos» y «resuelto con evidencia». Una alerta es un asunto pendiente, no una acusación de fraude. La condición de oferta debe identificar la evidencia y quién la aceptará, con revisión del abogado."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Create a document/date/identifier/owner matrix.",
+          "es": "Crea una matriz de documento/fecha/identificador/titular."
+        },
+        {
+          "en": "Ask for the applicable legal-state certification and professional findings.",
+          "es": "Solicita la certificación de estado jurídico pertinente y los hallazgos profesionales."
+        },
+        {
+          "en": "Reconcile area, boundaries, access and unit appurtenances.",
+          "es": "Concilia área, linderos, acceso y anexos de la unidad."
+        },
+        {
+          "en": "Track each charge, release and registration step separately.",
+          "es": "Controla cada carga, liberación e inscripción por separado."
+        },
+        {
+          "en": "Keep unresolved issues visible in the purchase decision.",
+          "es": "Mantén visibles los asuntos pendientes al decidir la compra."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: an advertisement offers a fenced 900 m² lot as “fully deslindado.” The seller provides a constancia for a portion of a larger parcel; the phone map measures about 940 m². A certification also shows a mortgage. The seller says the loan was paid yesterday.",
+          "es": "Caso ficticio: se anuncia un solar cercado de 900 m² como «totalmente deslindado». Se aporta una constancia de una porción de parcela mayor; el mapa del teléfono mide unos 940 m². La certificación muestra hipoteca. El vendedor dice que la pagó ayer."
+        },
+        "task": {
+          "en": "Separate three unresolved questions and assign each to the appropriate professional.",
+          "es": "Separa tres cuestiones pendientes y asigna cada una al profesional adecuado."
+        },
+        "modelAnswer": {
+          "en": "Ask the agrimensor and counsel to establish parcel individualization and the applicable route; ask the agrimensor to reconcile documented and occupied area/boundaries; ask counsel to verify the mortgage status and required cancellation evidence. Keep the constancia, certification and survey observations. Neither the fence, phone area nor verbal payoff resolves the file.",
+          "es": "Pide al agrimensor y abogado establecer individualización y vía aplicable; al agrimensor conciliar área/linderos documentados y ocupados; al abogado verificar estado hipotecario y evidencia de cancelación necesaria. Conserva constancia, certificación y observaciones. Ni cerca, ni área del teléfono, ni pago verbal resuelven el expediente."
+        }
+      },
+      "quiz": [
+        {
+          "id": "parcel-phone-area",
+          "question": {
+            "en": "The phone map and seller document show different areas. What should the agent do?",
+            "es": "El mapa del teléfono y el documento muestran áreas distintas. ¿Qué debe hacer el agente?"
+          },
+          "options": [
+            {
+              "en": "Replace the document area with the phone estimate",
+              "es": "Sustituir el área documental por la del teléfono"
+            },
+            {
+              "en": "Average both numbers for the contract",
+              "es": "Promediar ambas áreas para el contrato"
+            },
+            {
+              "en": "Preserve both and obtain the agrimensor's reconciliation",
+              "es": "Conservar ambas y obtener conciliación del agrimensor"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "An informal map measurement is a lead for review, not a substitute for cadastral work.",
+            "es": "Una medición informal señala algo que revisar; no sustituye el trabajo catastral."
+          }
+        },
+        {
+          "id": "parcel-mortgage-release",
+          "question": {
+            "en": "A seller says a registered mortgage was repaid. What remains to check?",
+            "es": "El vendedor dice que pagó una hipoteca registrada. ¿Qué falta comprobar?"
+          },
+          "options": [
+            {
+              "en": "The lawyer's required payoff/release and registered-cancellation evidence",
+              "es": "La evidencia de pago/liberación y cancelación registrada que requiera el abogado"
+            },
+            {
+              "en": "Whether the seller seems trustworthy",
+              "es": "Si el vendedor parece confiable"
+            },
+            {
+              "en": "Nothing; a verbal statement clears the record",
+              "es": "Nada; la declaración verbal limpia el registro"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "Payment and registry treatment are separate steps; verify the actual status and required documents.",
+            "es": "Pago y tratamiento registral son pasos distintos; verifica estado y documentos necesarios."
+          }
+        },
+        {
+          "id": "parcel-route",
+          "question": {
+            "en": "What determines the route for a constancia anotada?",
+            "es": "¿Qué determina la vía para una constancia anotada?"
+          },
+          "options": [
+            {
+              "en": "The listing category chosen by the agent",
+              "es": "La categoría que selecciona el agente en el anuncio"
+            },
+            {
+              "en": "Qualified review of the documents and current amended rules",
+              "es": "La revisión profesional de documentos y normas modificadas vigentes"
+            },
+            {
+              "en": "The buyer's preferred completion date",
+              "es": "La fecha de cierre preferida del comprador"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "790-2022 must be read with 82-2025; the course does not select a route for a real parcel.",
+            "es": "790-2022 se lee con 82-2025; el curso no selecciona la vía para una parcela real."
+          }
+        }
+      ]
+    },
+    {
+      "id": "dr-conditional-funds-workshop",
+      "kind": "course",
+      "title": {
+        "en": "Reservation, option and escrow: build the decision gates",
+        "es": "Reserva, opción y escrow: definir las condiciones de avance"
+      },
+      "summary": {
+        "en": "Translate payment labels into a clear conditions, custody and refund plan.",
+        "es": "Convierte los nombres de pagos en un plan claro de condiciones, custodia y devolución."
+      },
+      "objective": {
+        "en": "Identify what must happen before each payment and avoid counting credited deposits twice.",
+        "es": "Identificar qué debe suceder antes de cada pago y evitar contar dos veces depósitos acreditados."
+      },
+      "minutes": 22,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor",
+        "seller"
+      ],
+      "sourceIds": [
+        "core:proconsumidor-advertising",
+        "expansion:popular-escrow",
+        "core:dgii-aml",
+        "expansion:civil-conditions",
+        "expansion:ri-2025-requirements"
+      ],
+      "learningPoints": [
+        {
+          "en": "Begin with a lawyer-reviewed term sheet: parties/authority, exact property, currency, price, included items and intended next document. A label such as reserva, option or escrow does not itself tell you whether money is refundable or whether the parties must complete a purchase.",
+          "es": "Empieza con una hoja de términos revisada por abogado: partes/facultades, inmueble exacto, moneda, precio, incluidos y siguiente documento previsto. Nombres como reserva, opción o escrow no indican por sí solos si el dinero se devuelve ni si existe obligación de comprar."
+        },
+        {
+          "en": "For an option, ask counsel to state who may exercise it, by what method and deadline, any fee and its treatment, and the effect of exercising or letting it expire. Compare that with the actual obligations in a promise of sale. Do not import a foreign standard form or assume either document is harmless.",
+          "es": "En una opción, pide precisar quién puede ejercerla, forma/plazo, eventual prima y su tratamiento, y efectos de ejercerla o dejarla vencer. Compara con las obligaciones de la promesa de venta real. No importes un formulario extranjero ni supongas que un documento carece de consecuencias."
+        },
+        {
+          "en": "Create one row per condition: evidence required, responsible person, review date, acceptance decision and contract consequence if unmet. Examples to discuss with counsel include financing, title/authority findings, inspection and project documentation. Put extensions or waivers through the agreed written process before a deadline passes.",
+          "es": "Crea una fila por condición: evidencia, responsable, fecha de revisión, decisión de aceptación y consecuencia contractual si no se cumple. Ejemplos para consultar al abogado: financiamiento, título/facultades, inspección y documentos del proyecto. Tramita prórrogas o renuncias por la vía escrita acordada antes del vencimiento."
+        },
+        {
+          "en": "A Dominican bank's escrow description illustrates contractual custody and release on authorization or fulfilled obligations. For the actual arrangement, verify the custodian, account ownership, release evidence, dispute/freeze procedure, charges and refund route. Do not treat a developer's ordinary receiving account as an escrow merely because an advertisement uses that word.",
+          "es": "La descripción de escrow de un banco dominicano ilustra custodia contractual y liberación por autorización u obligaciones cumplidas. En el acuerdo real, verifica custodio, titularidad de cuenta, evidencia para liberar, procedimiento ante disputa/bloqueo, cargos y devolución. No llames escrow a una cuenta ordinaria del promotor solo porque el anuncio use esa palabra."
+        },
+        {
+          "en": "Fictional ledger: price USD 180,000; reservation USD 5,000 credited to price; next credited installment USD 25,000. Remaining price is 150,000. Separate any noncredited option/service charge and itemized closing costs. Ask for dated receipts identifying what each amount pays; the price is not 180,000 plus both credited deposits.",
+          "es": "Libro ficticio: precio USD 180,000; reserva USD 5,000 acreditada al precio; próxima cuota acreditada USD 25,000. Saldo del precio: 150,000. Separa primas/cargos no acreditados y gastos de cierre desglosados. Pide recibos fechados que identifiquen cada concepto; el precio no es 180,000 más ambos abonos."
+        },
+        {
+          "en": "Payment tip: independently confirm any changed beneficiary or bank instruction through an established contact channel and the approved compliance process. A plausible invoice, urgent message or bank transfer does not replace identity/authority checks. Keep sensitive documents private and escalate uncertainty before releasing funds.",
+          "es": "Consejo de pago: confirma independientemente cambios de beneficiario o instrucciones bancarias por un contacto establecido y el proceso de cumplimiento aprobado. Una factura plausible, mensaje urgente o transferencia no sustituye verificar identidad/facultades. Conserva documentos sensibles en privado y escala dudas antes de liberar fondos."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Identify each payment as credited, separate fee or held funds.",
+          "es": "Identifica cada pago como abono al precio, cargo separado o fondos en custodia."
+        },
+        {
+          "en": "Get written custody, release, expiry and refund terms reviewed.",
+          "es": "Revisa por escrito custodia, liberación, vencimiento y devolución."
+        },
+        {
+          "en": "Create a conditions/deadlines/evidence table.",
+          "es": "Crea una tabla de condiciones/plazos/evidencia."
+        },
+        {
+          "en": "Reconcile receipts to the remaining price and charges.",
+          "es": "Concilia recibos con saldo del precio y cargos."
+        },
+        {
+          "en": "Confirm beneficiary changes before sending money.",
+          "es": "Confirma cambios de beneficiario antes de enviar dinero."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: an agent requests USD 5,000 today for a “fully refundable reservation.” The draft says the developer may release it immediately and a financing refusal is not addressed. A new email supplies a different account.",
+          "es": "Caso ficticio: un agente pide USD 5,000 hoy para una «reserva totalmente reembolsable». El borrador permite al promotor disponer inmediatamente del dinero y no trata la negativa del préstamo. Un correo nuevo indica otra cuenta."
+        },
+        "task": {
+          "en": "Explain the unresolved decisions before payment; do not draft a binding clause or supply bank instructions.",
+          "es": "Explica las decisiones pendientes antes de pagar; no redactes una cláusula vinculante ni instrucciones bancarias."
+        },
+        "modelAnswer": {
+          "en": "The spoken refund claim conflicts with the draft. Counsel must reconcile conditions, financing refusal, release/refund rules and deadlines with the actual parties and custodian. Independently verify the account change and authority. Record the unresolved points and pause the payment recommendation until the buyer understands the reviewed terms.",
+          "es": "La promesa verbal de devolución contradice el borrador. El abogado debe conciliar condiciones, negativa del crédito, liberación/devolución y plazos con partes y custodio reales. Verifica independientemente el cambio de cuenta y facultades. Registra lo pendiente y pausa la recomendación de pago hasta que el comprador comprenda los términos revisados."
+        }
+      },
+      "quiz": [
+        {
+          "id": "funds-price-credit",
+          "question": {
+            "en": "USD 5,000 and USD 25,000 are both credited to a USD 180,000 price. What remains of the price?",
+            "es": "USD 5,000 y USD 25,000 se acreditan a un precio de USD 180,000. ¿Qué saldo del precio queda?"
+          },
+          "options": [
+            {
+              "en": "USD 150,000",
+              "es": "USD 150,000"
+            },
+            {
+              "en": "USD 180,000",
+              "es": "USD 180,000"
+            },
+            {
+              "en": "USD 210,000",
+              "es": "USD 210,000"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "180,000 − 5,000 − 25,000 = 150,000. Separate closing costs and noncredited charges.",
+            "es": "180,000 − 5,000 − 25,000 = 150,000. Separa gastos de cierre y cargos no acreditados."
+          }
+        },
+        {
+          "id": "funds-refund-conflict",
+          "question": {
+            "en": "A spoken refund promise conflicts with the draft. What is the next step?",
+            "es": "Una promesa verbal de devolución contradice el borrador. ¿Qué sigue?"
+          },
+          "options": [
+            {
+              "en": "Pay quickly to preserve the verbal promise",
+              "es": "Pagar rápido para conservar la promesa verbal"
+            },
+            {
+              "en": "Assume every reservation is refundable by definition",
+              "es": "Suponer que toda reserva se devuelve por definición"
+            },
+            {
+              "en": "Resolve the actual written conditions and custody/refund terms with counsel",
+              "es": "Resolver condiciones escritas y custodia/devolución con el abogado"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "The payment label does not decide the actual contractual consequences.",
+            "es": "El nombre del pago no determina sus consecuencias contractuales reales."
+          }
+        },
+        {
+          "id": "funds-account-change",
+          "question": {
+            "en": "A last-minute email changes the account beneficiary. What should happen first?",
+            "es": "Un correo de último momento cambia el beneficiario de cuenta. ¿Qué ocurre primero?"
+          },
+          "options": [
+            {
+              "en": "Use the new details because the message is urgent",
+              "es": "Usar los datos nuevos porque el mensaje es urgente"
+            },
+            {
+              "en": "Independently verify the change through an established channel and compliance process",
+              "es": "Verificar independientemente el cambio por canal establecido y proceso de cumplimiento"
+            },
+            {
+              "en": "Publish the buyer's bank details to ask strangers",
+              "es": "Publicar los datos bancarios del comprador para preguntar a desconocidos"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "Verification must be independent of the message carrying the changed instructions.",
+            "es": "La comprobación debe ser independiente del mensaje que trae las instrucciones cambiadas."
+          }
+        }
+      ]
+    },
+    {
+      "id": "dr-finance-fx-workshop",
+      "kind": "course",
+      "title": {
+        "en": "Mortgage and currency lab: compare the whole cash burden",
+        "es": "Laboratorio de hipoteca y moneda: comparar la carga completa"
+      },
+      "summary": {
+        "en": "Practice a lender comparison and a peso-income/dollar-payment stress case using invented figures.",
+        "es": "Practica comparar prestamistas y un caso de ingreso en pesos/pago en dólares con cifras inventadas."
+      },
+      "objective": {
+        "en": "Distinguish nominal cost, disclosed effective cost, rate resets and exchange exposure.",
+        "es": "Distinguir costo nominal, costo efectivo divulgado, revisión de tasa y exposición cambiaria."
+      },
+      "minutes": 22,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor"
+      ],
+      "sourceIds": [
+        "core:sb-financial-disclosure",
+        "expansion:bcrd-fx",
+        "expansion:dgii-fx"
+      ],
+      "learningPoints": [
+        {
+          "en": "Ask lenders to quote the same loan amount, currency, term and disbursement timing. Record nominal rate, TAE, fees, required insurance, appraisal/legal charges, initial payment, remaining balance and the offer's validity. Ask which costs are financed and which require cash before disbursement.",
+          "es": "Pide cotizaciones para igual monto, moneda, plazo y fecha de desembolso. Registra tasa nominal, TAE, comisiones, seguros exigidos, tasación/gastos legales, cuota inicial, saldo y vigencia. Pregunta qué costos se financian y cuáles exigen efectivo antes del desembolso."
+        },
+        {
+          "en": "SB defines active TAE as annualized total credit cost including relevant charges, commissions, mandatory insurance and taxes. Ask the lender for its disclosed TAE and amortization table; do not estimate it by simply adding a one-time fee percentage to the nominal annual rate.",
+          "es": "SB define TAE activa como costo total anualizado del crédito con cargos, comisiones, seguros obligatorios e impuestos pertinentes. Solicita al prestamista su TAE y tabla de amortización; no la calcules sumando simplemente un porcentaje de comisión única a la tasa nominal anual."
+        },
+        {
+          "en": "A fixed introductory period is not necessarily the whole loan term. Ask how a later rate is set, how often it may change, what notices apply, and what the installment would be in a higher-rate scenario. A variable-rate TAE based on current inputs does not promise unchanged future payments.",
+          "es": "Un período inicial fijo no necesariamente cubre todo el préstamo. Pregunta cómo se fija la tasa posterior, con qué frecuencia cambia, qué avisos corresponden y qué cuota resultaría con una tasa mayor. Una TAE variable basada en datos actuales no promete cuotas futuras constantes."
+        },
+        {
+          "en": "BCRD separates reference rates from banks' and exchange agents' public buy/sell quotes. For an actual conversion, obtain the provider's quote, direction, date, amount, fees and net funds delivered. DGII also publishes rates for tax/property transactions; ask the adviser which rate is required for that purpose.",
+          "es": "BCRD distingue tasas de referencia de cotizaciones públicas de compra/venta de bancos y agentes. Para convertir dinero, pide cotización del proveedor, dirección, fecha, monto, cargos y fondos netos entregados. DGII publica tasas para operaciones fiscales/inmobiliarias; consulta cuál corresponde a ese fin."
+        },
+        {
+          "en": "Fictional affordability test: monthly income DOP 120,000; essential nonloan spending DOP 70,000; loan payment USD 700. At an assumed DOP 60 per USD, debt costs DOP 42,000 and leaves 8,000. At 66, it costs 46,200 and leaves 3,800. Both omit conversion fees and any additional insurance. These are stress inputs, not current exchange or loan quotes.",
+          "es": "Prueba ficticia: ingreso mensual DOP 120,000; gastos esenciales sin préstamo DOP 70,000; cuota USD 700. Con supuesto de 60 DOP por USD, cuesta DOP 42,000 y deja 8,000. A 66 cuesta 46,200 y deja 3,800. Ambos omiten cargos cambiarios y seguros adicionales. Son supuestos de estrés, no cotizaciones actuales."
+        },
+        {
+          "en": "Decision tip: test the combined burden, not each risk in isolation. If the same fictional payment rises to USD 800 at DOP 66, it requires DOP 52,800 and the monthly budget is short by 2,800. Revisit debt size, reserves and affordability with the lender before assuming rent increases or refinancing will fill the gap.",
+          "es": "Consejo de decisión: prueba riesgos combinados, no cada uno aislado. Si la cuota ficticia sube a USD 800 y el cambio es 66, exige DOP 52,800 y faltan 2,800 al mes. Revisa deuda, reservas y capacidad con el prestamista antes de suponer que mayor renta o refinanciamiento cubrirán el déficit."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Compare dated offers with identical amount, term and currency.",
+          "es": "Compara ofertas fechadas de igual monto, plazo y moneda."
+        },
+        {
+          "en": "Read the disclosed TAE, amortization and reset terms.",
+          "es": "Lee TAE, amortización y condiciones de revisión divulgadas."
+        },
+        {
+          "en": "Separate upfront cash, loan proceeds and ongoing payments.",
+          "es": "Separa efectivo inicial, fondos desembolsados y pagos recurrentes."
+        },
+        {
+          "en": "Stress the income currency against payment currency and fees.",
+          "es": "Prueba estrés entre moneda de ingresos, moneda de pagos y cargos."
+        },
+        {
+          "en": "Test rate and FX changes together before deciding affordability.",
+          "es": "Prueba juntos cambios de tasa y cambio antes de decidir capacidad de pago."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: two lenders advertise the same nominal rate. One charges more upfront; the other fixes the rate for a shorter period. The buyer earns pesos and wants a dollar loan. The buyer asks which offer is “obviously cheaper.”",
+          "es": "Caso ficticio: dos prestamistas anuncian igual tasa nominal. Uno cobra más al inicio; el otro fija la tasa por menos tiempo. El comprador gana pesos y quiere crédito en dólares. Pregunta cuál oferta es «obviamente más barata»."
+        },
+        "task": {
+          "en": "List the missing comparison fields and explain why a nominal-rate tie cannot decide the choice.",
+          "es": "Enumera campos faltantes y explica por qué la igualdad nominal no decide la elección."
+        },
+        "modelAnswer": {
+          "en": "Obtain comparable TAE, complete fees/insurance, term, disbursement, amortization and reset rules. Compare upfront cash and total scheduled payments under stated assumptions, then stress the dollar burden in pesos and future resets. The exercise does not contain enough evidence to rank the actual offers or establish approval.",
+          "es": "Obtén TAE comparable, cargos/seguros completos, plazo, desembolso, amortización y revisión de tasa. Compara efectivo inicial y pagos programados bajo supuestos explícitos; luego prueba la carga en pesos y revisiones futuras. Faltan datos para ordenar las ofertas reales o establecer aprobación."
+        }
+      },
+      "quiz": [
+        {
+          "id": "finance-nominal-tie",
+          "question": {
+            "en": "Two loans show the same nominal rate. What else is needed?",
+            "es": "Dos préstamos muestran igual tasa nominal. ¿Qué más necesitas?"
+          },
+          "options": [
+            {
+              "en": "Only the lender's logo",
+              "es": "Solo el logotipo del prestamista"
+            },
+            {
+              "en": "Comparable TAE, charges, currency, term, amortization and reset rules",
+              "es": "TAE, cargos, moneda, plazo, amortización y revisión comparables"
+            },
+            {
+              "en": "A claim that approval is guaranteed",
+              "es": "Una afirmación de aprobación garantizada"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "Equal nominal rates do not establish equal cash costs, terms or future rate exposure.",
+            "es": "Tasas nominales iguales no acreditan iguales costos, condiciones o exposición futura."
+          }
+        },
+        {
+          "id": "finance-fx-budget",
+          "question": {
+            "en": "In the fictional case, USD 700 at DOP 66 leaves how much after DOP 70,000 spending from DOP 120,000 income?",
+            "es": "En el caso ficticio, ¿cuánto queda al pagar USD 700 a DOP 66 y gastar DOP 70,000 de un ingreso de DOP 120,000?"
+          },
+          "options": [
+            {
+              "en": "DOP 8,000",
+              "es": "DOP 8,000"
+            },
+            {
+              "en": "DOP 46,200",
+              "es": "DOP 46,200"
+            },
+            {
+              "en": "DOP 3,800 before omitted costs",
+              "es": "DOP 3,800 antes de costos omitidos"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "700 × 66 = 46,200; 120,000 − 70,000 − 46,200 = 3,800.",
+            "es": "700 × 66 = 46,200; 120,000 − 70,000 − 46,200 = 3,800."
+          }
+        },
+        {
+          "id": "finance-reference-rate",
+          "question": {
+            "en": "Can a public reference rate alone confirm net funds from a bank conversion?",
+            "es": "¿Una tasa pública de referencia confirma por sí sola los fondos netos de conversión bancaria?"
+          },
+          "options": [
+            {
+              "en": "No; obtain the actual quote, conversion direction and charges",
+              "es": "No; pide la cotización real, dirección de conversión y cargos"
+            },
+            {
+              "en": "Yes; every customer receives it without fees",
+              "es": "Sí; todo cliente la recibe sin cargos"
+            },
+            {
+              "en": "Yes; the contract currency never matters",
+              "es": "Sí; la moneda contractual nunca importa"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "Reference information and the provider's executable quote serve different purposes.",
+            "es": "La información de referencia y la cotización ejecutable del proveedor tienen fines distintos."
+          }
+        }
+      ]
+    },
+    {
+      "id": "dr-seasonal-rental-lab",
+      "kind": "course",
+      "title": {
+        "en": "Tourist-rental lab: seasonality, condominium rules and break-even",
+        "es": "Laboratorio de alquiler turístico: temporada, condominio y equilibrio"
+      },
+      "summary": {
+        "en": "Build a monthly rental case with owner-use nights, turnover costs and a downside before believing an annual yield.",
+        "es": "Construye un caso mensual con uso del dueño, rotación y escenario adverso antes de confiar en un rendimiento anual."
+      },
+      "objective": {
+        "en": "Calculate transparent pre-tax cash flow and identify the separate evidence for operating permission.",
+        "es": "Calcular flujo transparente antes de impuestos e identificar por separado la evidencia de uso permitido."
+      },
+      "minutes": 28,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor",
+        "landlord",
+        "property_manager"
+      ],
+      "sourceIds": [
+        "core:ri-condominium-law",
+        "core:rental-law-85-25",
+        "core:proconsumidor-advertising"
+      ],
+      "learningPoints": [
+        {
+          "en": "Permission comes before a rental projection. Obtain the actual condominium reglamento, applicable amendments, administrator evidence and professional review of the proposed tourist operation. Unit ownership and common interests do not make every business model permissible. This exercise grants no operating permit or tax treatment.",
+          "es": "El uso permitido va antes de proyectar rentas. Obtén reglamento real, modificaciones aplicables, evidencia del administrador y revisión profesional de la operación turística propuesta. La propiedad de unidad y áreas comunes no permite automáticamente todo negocio. El ejercicio no otorga permiso operativo ni tratamiento fiscal."
+        },
+        {
+          "en": "Check the legal category instead of using a long-term residential template. Law 85-25 includes category exclusions, including specified short tourist/recreational stays. Have counsel classify the actual service and agreement; do not infer a universal deposit, notice or eviction rule from this lesson.",
+          "es": "Verifica la categoría jurídica antes de usar un modelo residencial de largo plazo. La Ley 85-25 contiene exclusiones, incluidas determinadas estancias turísticas/recreativas cortas. Pide clasificar el servicio y acuerdo reales; no deduzcas una regla universal de depósito, aviso o desalojo de esta lección."
+        },
+        {
+          "en": "Make a 12-month table: calendar nights, owner-use/closure nights, rentable nights, paid occupied nights, achieved nightly rate, collected income and costs. Keep booking screenshots separate from settled receipts. State how cancellations, refunds, taxes collected for others and cleaning charges are treated so they do not inflate income.",
+          "es": "Haz una tabla de 12 meses: noches calendario, uso del dueño/cierres, disponibles, ocupadas pagadas, tarifa lograda, cobros y costos. Separa capturas de reservas de cobros liquidados. Explica cancelaciones, devoluciones, impuestos cobrados para terceros y limpieza para no inflar ingresos."
+        },
+        {
+          "en": "Original fictional month: 30 nights − 5 owner-use/closure = 25 rentable nights. Sell 15 at USD 100: room receipts 1,500 and occupancy 60% of rentable nights. Assume combined channel/management cost 20% of room receipts = 300, variable turnover/utilities 20 per sold night = 300, and fixed operating costs 600. Modeled NOI is 300; after a separate 100 capital reserve allocation, cash is 200 before financing and income tax.",
+          "es": "Mes ficticio original: 30 noches − 5 de uso/cierre = 25 disponibles. Vende 15 a USD 100: cobros por alojamiento 1,500 y ocupación 60% de disponibles. Supón canal/gestión combinados del 20% = 300, rotación/servicios variables de 20 por noche vendida = 300 y costos operativos fijos 600. NOI modelado: 300; tras asignar reserva de capital separada de 100, quedan 200 antes de financiamiento e ISR."
+        },
+        {
+          "en": "In this simplified model each additional sold night contributes 100 − 20% × 100 − 20 = USD 60 toward fixed costs. Covering 600 fixed costs plus the 100 reserve takes 700 ÷ 60 = 11.67, so at least 12 sold nights, or 48% of 25 rentable nights. This cash break-even excludes debt and income tax; it is not a market occupancy target.",
+          "es": "En este modelo simplificado, cada noche adicional aporta 100 − 20% × 100 − 20 = USD 60 a costos fijos. Cubrir 600 fijos más reserva de 100 exige 700 ÷ 60 = 11.67: al menos 12 noches vendidas, 48% de 25 disponibles. Este equilibrio de caja excluye deuda e ISR; no es una meta de ocupación de mercado."
+        },
+        {
+          "en": "Downside: only 8 sold nights at the same invented rate give 800 receipts − 160 percentage costs − 160 variable costs − 600 fixed costs = negative 120 NOI; after the 100 reserve allocation, negative 220 cash. Do not multiply one peak month by twelve. Model seasons, special assessments, repairs, closures and debt by their actual payment months, and replace every fictional input with evidence.",
+          "es": "Escenario adverso: 8 noches a la misma tarifa inventada dan 800 de cobros − 160 de costos porcentuales − 160 variables − 600 fijos = NOI negativo de 120; tras reserva de 100, caja negativa de 220. No multipliques un mes pico por doce. Modela temporadas, cuotas extraordinarias, reparaciones, cierres y deuda según el mes de pago; reemplaza todo supuesto ficticio con evidencia."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Verify proposed use separately from rental economics.",
+          "es": "Verifica el uso propuesto por separado de la rentabilidad."
+        },
+        {
+          "en": "Reconcile booking, cancellation, collection and owner-use records.",
+          "es": "Concilia reservas, cancelaciones, cobros y uso del dueño."
+        },
+        {
+          "en": "Itemize channel, management, cleaning, utilities, insurance, dues and repairs.",
+          "es": "Desglosa canal, gestión, limpieza, servicios, seguro, cuotas y reparaciones."
+        },
+        {
+          "en": "Keep operating costs, capital allocation, debt and income tax distinct.",
+          "es": "Diferencia operación, reserva de capital, deuda e impuesto sobre renta."
+        },
+        {
+          "en": "Show monthly downside cash requirements and the annual investment denominator.",
+          "es": "Muestra necesidad mensual de caja adversa y denominador anual de inversión."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: a seller shows the best month's bookings and advertises a guaranteed net annual return. Ten owner-use nights and a planned roof assessment are absent from the spreadsheet. The rental-use evidence is only a neighbor's message.",
+          "es": "Caso ficticio: se muestran reservas del mejor mes y un rendimiento anual neto garantizado. Faltan diez noches de uso del dueño y una cuota prevista para el techo. La evidencia de uso turístico es solo un mensaje de un vecino."
+        },
+        "task": {
+          "en": "Name the evidence and model corrections needed before presenting an investment conclusion.",
+          "es": "Indica evidencia y correcciones necesarias antes de presentar una conclusión de inversión."
+        },
+        "modelAnswer": {
+          "en": "Obtain actual rules and qualified use review, settled monthly income/cost evidence, owner-use/closure calendar and assessment amount/timing. Replace peak-month annualization with seasons, disclose all costs and a consistent investment denominator, and test a downside. Remove the unsupported guarantee. The outcome may remain undecidable until missing evidence arrives.",
+          "es": "Obtén reglas reales y revisión del uso, evidencia mensual de cobros/costos, calendario del dueño/cierres y monto/fecha de la cuota. Sustituye anualización del mes pico por temporadas, revela costos y denominador coherente, y prueba adversidad. Elimina la garantía sin sustento. Puede no ser posible concluir hasta recibir evidencia."
+        }
+      },
+      "quiz": [
+        {
+          "id": "rental-available-nights",
+          "question": {
+            "en": "15 paid nights out of 25 rentable nights represent what occupancy in this exercise?",
+            "es": "¿Qué ocupación representan 15 noches pagadas de 25 disponibles en el ejercicio?"
+          },
+          "options": [
+            {
+              "en": "50%",
+              "es": "50%"
+            },
+            {
+              "en": "60%",
+              "es": "60%"
+            },
+            {
+              "en": "100%",
+              "es": "100%"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "15 ÷ 25 = 60%. The denominator excludes the stated 5 owner-use/closure nights and must be disclosed.",
+            "es": "15 ÷ 25 = 60%. El denominador excluye las 5 noches indicadas de uso/cierre y debe revelarse."
+          }
+        },
+        {
+          "id": "rental-cash-break-even",
+          "question": {
+            "en": "At USD 60 contribution per sold night, how many whole nights cover USD 600 fixed costs plus USD 100 reserve?",
+            "es": "Con aporte de USD 60 por noche, ¿cuántas noches enteras cubren USD 600 fijos más USD 100 de reserva?"
+          },
+          "options": [
+            {
+              "en": "10 nights",
+              "es": "10 noches"
+            },
+            {
+              "en": "11 nights",
+              "es": "11 noches"
+            },
+            {
+              "en": "12 nights",
+              "es": "12 noches"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "700 ÷ 60 = 11.67; round up to 12. This simplified cash break-even excludes financing and income tax.",
+            "es": "700 ÷ 60 = 11.67; redondea hacia arriba a 12. El equilibrio simplificado excluye financiamiento e ISR."
+          }
+        },
+        {
+          "id": "rental-use-evidence",
+          "question": {
+            "en": "Which resolves the condominium-use question better than a neighbor's message?",
+            "es": "¿Qué resuelve mejor el uso del condominio que un mensaje del vecino?"
+          },
+          "options": [
+            {
+              "en": "Actual applicable rules, administrator evidence and qualified review",
+              "es": "Reglas aplicables reales, evidencia del administrador y revisión profesional"
+            },
+            {
+              "en": "A high nightly rate",
+              "es": "Una tarifa alta por noche"
+            },
+            {
+              "en": "An annual yield spreadsheet alone",
+              "es": "Solo una hoja de rendimiento anual"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "A cash model does not establish permission to operate the proposed rental model.",
+            "es": "Un modelo de caja no acredita permiso para operar el alquiler propuesto."
+          }
+        }
+      ]
+    },
+    {
+      "id": "dr-closing-cost-control",
+      "kind": "course",
+      "title": {
+        "en": "Closing control: budget, tax questions and possession",
+        "es": "Control del cierre: presupuesto, preguntas fiscales y posesión"
+      },
+      "summary": {
+        "en": "Prepare an auditable funds-to-close statement and distinguish tax, registration and physical handover milestones.",
+        "es": "Prepara una liquidación verificable de fondos al cierre y diferencia impuestos, inscripción y entrega física."
+      },
+      "objective": {
+        "en": "Reconcile deposits, separate uncertain tax treatment and carry unresolved items through the handover.",
+        "es": "Conciliar abonos, separar tratamiento fiscal pendiente y dar seguimiento a pendientes de entrega."
+      },
+      "minutes": 22,
+      "level": "applied",
+      "roles": [
+        "admin",
+        "realtor",
+        "buyer",
+        "investor",
+        "seller"
+      ],
+      "sourceIds": [
+        "core:dgii-transfer",
+        "core:dgii-transfer-rule",
+        "core:dgii-ipi",
+        "expansion:dgii-fx",
+        "core:ri-title-procedures",
+        "core:ri-condominium-law"
+      ],
+      "learningPoints": [
+        {
+          "en": "Prepare a draft closing statement with line item, payer, recipient, currency, due date, evidence and status: estimate, confirmed, paid or reconciled. Include the price balance, professionally confirmed taxes/fees, loan costs, agreed adjustments and approved releases. A single “closing cost percentage” hides who owes what and when.",
+          "es": "Prepara una liquidación de cierre con concepto, pagador, receptor, moneda, fecha, evidencia y estado: estimado, confirmado, pagado o conciliado. Incluye saldo del precio, impuestos/honorarios confirmados, crédito, ajustes y liberaciones aprobadas. Un solo «porcentaje de cierre» oculta quién debe qué y cuándo."
+        },
+        {
+          "en": "DGII's transfer service states a general 3% property-value charge, while Norma 03-2024 discusses the six-month period from the perfected conveyance. Ask counsel/accountant to confirm the taxable valuation, transaction date, currency conversion and any applicable exemption. Do not turn that tax deadline into permission to delay legal review or title registration.",
+          "es": "El trámite de transferencia de DGII señala un cargo general de 3% del valor del inmueble, y la Norma 03-2024 trata el plazo de seis meses desde el acto traslativo perfeccionado. Pide confirmar valoración fiscal, fecha, conversión y exención aplicable. No conviertas ese plazo tributario en permiso para retrasar revisión jurídica o inscripción."
+        },
+        {
+          "en": "IPI is a separate recurring-tax question. The DGII page distinguishes taxpayer categories, aggregated taxable holdings and exemptions; annual thresholds can change. Record the relevant year and taxpayer, then have the adviser confirm whether and how IPI applies. Do not apply one per-apartment threshold to every buyer or equate an IPI position with an income-tax exemption.",
+          "es": "IPI es una cuestión recurrente separada. DGII distingue contribuyentes, patrimonio gravado agregado y exenciones; los umbrales anuales cambian. Registra año y contribuyente y confirma con el asesor si corresponde y cómo. No apliques un umbral por apartamento a todo comprador ni equipares IPI con exención de renta."
+        },
+        {
+          "en": "Fictional closing reconciliation: price USD 210,000, credited prior payments 21,000, unpaid agreed costs/adjustments 7,500, and net lender funds available for this closing 120,000. Remaining buyer funds are 210,000 − 21,000 + 7,500 − 120,000 = 76,500. The 7,500 is a placeholder, not a tax quote. Check that no lender charge is counted in costs after already reducing net proceeds for the same charge.",
+          "es": "Conciliación ficticia: precio USD 210,000, abonos previos 21,000, costos/ajustes acordados sin pagar 7,500 y desembolso neto del prestamista disponible 120,000. Fondos pendientes del comprador: 210,000 − 21,000 + 7,500 − 120,000 = 76,500. Los 7,500 son provisión ilustrativa, no cotización fiscal. Verifica no duplicar un cargo ya descontado de fondos netos."
+        },
+        {
+          "en": "Request condominium balances and approved extraordinary-assessment evidence. Ask the lawyer to record who bears each agreed amount and any proration, with cut-off date and calculation. A paid ordinary monthly fee does not resolve every assessment, dispute or future major-work obligation.",
+          "es": "Solicita balances de condominio y evidencia de cuotas extraordinarias aprobadas. Pide registrar quién asume cada monto y prorrateo pactados, con fecha de corte y cálculo. Pagar la cuota mensual ordinaria no resuelve toda derrama, disputa u obligación futura de obra mayor."
+        },
+        {
+          "en": "Maintain separate milestones: cleared funds, signed documents, applicable tax proof, registry submission/observations, resulting registered documents and physical possession. At handover, record keys/remotes, inventory, meters, defects, manuals, utilities and responsible follow-up. A receipt or keys alone do not establish that all legal and registration steps are finished.",
+          "es": "Mantén hitos separados: fondos disponibles, documentos firmados, constancia fiscal aplicable, depósito/observaciones registrales, documentos inscritos y posesión física. Registra llaves/controles, inventario, medidores, defectos, manuales, servicios y seguimiento. Un recibo o las llaves no acreditan que todo el trabajo jurídico y registral terminó."
+        }
+      ],
+      "checklist": [
+        {
+          "en": "Reconcile credited payments and lender net proceeds to funds required.",
+          "es": "Concilia abonos y desembolso neto con fondos requeridos."
+        },
+        {
+          "en": "Label uncertain taxes and fees, with source/date and assigned adviser.",
+          "es": "Identifica impuestos/honorarios pendientes con fuente/fecha y asesor."
+        },
+        {
+          "en": "Review condo balances, assessments and agreed cut-off adjustments.",
+          "es": "Revisa balances, cuotas extraordinarias y ajustes al corte pactado."
+        },
+        {
+          "en": "Track tax, registry and possession evidence separately.",
+          "es": "Controla por separado evidencia fiscal, registral y de posesión."
+        },
+        {
+          "en": "Assign each remaining item an owner, evidence and follow-up date.",
+          "es": "Asigna a cada pendiente responsable, evidencia y fecha de seguimiento."
+        }
+      ],
+      "scenario": {
+        "situation": {
+          "en": "Fictional case: the buyer has the keys and a tax payment receipt. The registry filing has an observation; a roof assessment is unresolved. The agent wants to mark the entire transaction complete.",
+          "es": "Caso ficticio: el comprador tiene llaves y recibo de impuesto. El depósito registral tiene una observación y una cuota para el techo sigue pendiente. El agente quiere marcar toda la operación como terminada."
+        },
+        "task": {
+          "en": "Write a completion note that accurately separates achieved milestones and open work.",
+          "es": "Escribe una nota que diferencie con precisión hitos logrados y trabajo pendiente."
+        },
+        "modelAnswer": {
+          "en": "Record documented possession and tax payment as their own milestones. Keep the registry observation open with counsel until the required result/evidence is obtained; record the assessment amount, allocation and professional follow-up as unresolved. Confirm the handover inventory. Do not erase completed work or declare unresolved work complete.",
+          "es": "Registra posesión y pago fiscal documentados como hitos propios. Mantén abierta la observación registral con el abogado hasta obtener resultado/evidencia requerida; registra monto, reparto y seguimiento de la cuota como pendientes. Confirma inventario de entrega. No borres lo completado ni declares terminados asuntos pendientes."
+        }
+      },
+      "quiz": [
+        {
+          "id": "closing-net-funds",
+          "question": {
+            "en": "Using the fictional closing figures, how much remains for the buyer to provide?",
+            "es": "Según las cifras ficticias de cierre, ¿cuánto falta que aporte el comprador?"
+          },
+          "options": [
+            {
+              "en": "USD 76,500",
+              "es": "USD 76,500"
+            },
+            {
+              "en": "USD 97,500",
+              "es": "USD 97,500"
+            },
+            {
+              "en": "USD 196,500",
+              "es": "USD 196,500"
+            }
+          ],
+          "correctIndex": 0,
+          "explanation": {
+            "en": "210,000 − 21,000 + 7,500 − 120,000 = 76,500. This uses net loan funds and unpaid costs only.",
+            "es": "210,000 − 21,000 + 7,500 − 120,000 = 76,500. Usa fondos netos del préstamo y solo costos sin pagar."
+          }
+        },
+        {
+          "id": "closing-ipi-scope",
+          "question": {
+            "en": "Which is the sound IPI approach?",
+            "es": "¿Cuál es el enfoque correcto para IPI?"
+          },
+          "options": [
+            {
+              "en": "Apply last year's threshold separately to every apartment",
+              "es": "Aplicar el umbral pasado por cada apartamento"
+            },
+            {
+              "en": "Confirm the year, taxpayer, relevant holdings and actual exemptions with DGII/adviser",
+              "es": "Confirmar año, contribuyente, patrimonio pertinente y exenciones con DGII/asesor"
+            },
+            {
+              "en": "Assume a transfer receipt exempts rental income",
+              "es": "Suponer que el recibo de transferencia exime rentas"
+            }
+          ],
+          "correctIndex": 1,
+          "explanation": {
+            "en": "IPI and transfer/income taxes are separate questions; taxpayer facts and current guidance matter.",
+            "es": "IPI, transferencia e impuesto sobre renta son asuntos distintos; importan contribuyente y orientación vigente."
+          }
+        },
+        {
+          "id": "closing-open-observation",
+          "question": {
+            "en": "Keys were delivered but a registry observation remains. What should the record show?",
+            "es": "Se entregaron llaves pero sigue una observación registral. ¿Qué debe mostrar el registro?"
+          },
+          "options": [
+            {
+              "en": "Everything complete because possession occurred",
+              "es": "Todo terminado porque hubo posesión"
+            },
+            {
+              "en": "Nothing happened until every issue is resolved",
+              "es": "Nada ocurrió hasta resolver todo"
+            },
+            {
+              "en": "Possession documented; registry work still open with responsible follow-up",
+              "es": "Posesión documentada; trabajo registral abierto con seguimiento asignado"
+            }
+          ],
+          "correctIndex": 2,
+          "explanation": {
+            "en": "Milestones need separate evidence so successful handover does not conceal unfinished registration.",
+            "es": "Los hitos requieren evidencia separada para que una entrega no oculte inscripción pendiente."
+          }
+        }
+      ]
     }
   ],
   "glossary": [
@@ -5980,6 +7102,560 @@
       "sourceIds": [
         "supplement:hacienda-transfer-tax"
       ]
+    },
+    {
+      "id": "confotur-provisional",
+      "category": "investment",
+      "term": {
+        "en": "Provisional CONFOTUR classification",
+        "es": "Clasificación provisional de CONFOTUR"
+      },
+      "definition": {
+        "en": "A project-classification category distinct from definitive status; do not label an application or provisional evidence as the final buyer exemption.",
+        "es": "Categoría de clasificación del proyecto distinta de la definitiva; no presentes una solicitud o constancia provisional como exención final del comprador."
+      },
+      "example": {
+        "en": "Record the resolution status before repeating the developer's claim.",
+        "es": "Registra el estado de la resolución antes de repetir la afirmación del promotor."
+      },
+      "sourceIds": [
+        "expansion:confotur-provisional",
+        "core:confotur-about"
+      ]
+    },
+    {
+      "id": "confotur-definitive",
+      "category": "investment",
+      "term": {
+        "en": "Definitive CONFOTUR classification",
+        "es": "Clasificación definitiva de CONFOTUR"
+      },
+      "definition": {
+        "en": "The project's definitive classification, whose actual resolution and scope must be reviewed separately from a buyer's tax request.",
+        "es": "Clasificación definitiva del proyecto; su resolución y alcance se revisan por separado de la solicitud fiscal del comprador."
+      },
+      "example": {
+        "en": "Match the named phase and unit; keep later resolutions.",
+        "es": "Relaciona etapa y unidad; conserva resoluciones posteriores."
+      },
+      "sourceIds": [
+        "expansion:confotur-definitive",
+        "core:hacienda-transfer-exemption"
+      ]
+    },
+    {
+      "id": "first-acquirer",
+      "category": "investment",
+      "term": {
+        "en": "First acquirer",
+        "es": "Primer adquiriente"
+      },
+      "definition": {
+        "en": "A beneficiary condition identified in DGII's IPI tourism-project guidance; resale eligibility requires its own review.",
+        "es": "Condición del beneficiario señalada por DGII para IPI en proyectos turísticos; la elegibilidad de reventa requiere revisión propia."
+      },
+      "example": {
+        "en": "Do not copy a developer-sale tax statement into a resale listing unchanged.",
+        "es": "No copies sin revisión la afirmación fiscal de venta del promotor a una reventa."
+      },
+      "sourceIds": [
+        "core:dgii-confotur"
+      ]
+    },
+    {
+      "id": "remaining-benefit-period",
+      "category": "investment",
+      "term": {
+        "en": "Remaining benefit period",
+        "es": "Período remanente del beneficio"
+      },
+      "definition": {
+        "en": "The unused time, if any, established for an applicable benefit by the actual approvals and rules; a transaction does not automatically restart it.",
+        "es": "Tiempo pendiente, si existe, que establecen aprobaciones y normas aplicables; una operación no lo reinicia automáticamente."
+      },
+      "example": {
+        "en": "Ask the adviser to document the applicable dates instead of advertising a fresh period.",
+        "es": "Pide al asesor documentar fechas aplicables antes de anunciar un plazo nuevo."
+      },
+      "sourceIds": [
+        "core:confotur-about",
+        "core:hacienda-transfer-exemption"
+      ]
+    },
+    {
+      "id": "parcel-regularization",
+      "category": "registry",
+      "term": {
+        "en": "Administrative parcel regularization",
+        "es": "Regularización parcelaria"
+      },
+      "definition": {
+        "en": "Administrative individualization of qualifying rights in constancias anotadas under the applicable amended rules; professionals determine the route.",
+        "es": "Individualización administrativa de derechos en constancias anotadas que cumplen las normas modificadas aplicables; profesionales determinan la vía."
+      },
+      "example": {
+        "en": "Have the agrimensor and counsel review 790-2022 with 82-2025.",
+        "es": "Pide revisar 790-2022 junto con 82-2025 al agrimensor y abogado."
+      },
+      "sourceIds": [
+        "core:ri-deslinde-amendment"
+      ]
+    },
+    {
+      "id": "approved-parcel-plan",
+      "category": "registry",
+      "term": {
+        "en": "Approved parcel plan",
+        "es": "Plano parcelario aprobado"
+      },
+      "definition": {
+        "en": "Technical parcel evidence approved through the competent cadastral process; distinguish it from a sales drawing or phone map.",
+        "es": "Evidencia técnica aprobada por el proceso catastral competente; se distingue del dibujo comercial o mapa del teléfono."
+      },
+      "example": {
+        "en": "Ask the agrimensor to match the approved plan to the parcel identifiers.",
+        "es": "Pide al agrimensor relacionar plano aprobado e identificadores parcelarios."
+      },
+      "sourceIds": [
+        "guide:ri-survey",
+        "guide:ri-faq"
+      ]
+    },
+    {
+      "id": "mortgage-cancellation",
+      "category": "registry",
+      "term": {
+        "en": "Mortgage cancellation",
+        "es": "Cancelación de hipoteca"
+      },
+      "definition": {
+        "en": "Registry treatment of a mortgage release; payment of a debt and the evidence required to cancel its entry are separate matters.",
+        "es": "Tratamiento registral de la liberación hipotecaria; pagar la deuda y aportar evidencia para cancelar su asiento son asuntos separados."
+      },
+      "example": {
+        "en": "Track the lawyer's cancellation evidence after the payoff receipt.",
+        "es": "Controla la evidencia de cancelación del abogado después del recibo de saldo."
+      },
+      "sourceIds": [
+        "expansion:ri-2025-requirements"
+      ]
+    },
+    {
+      "id": "registry-observation",
+      "category": "registry",
+      "term": {
+        "en": "Registry observation",
+        "es": "Observación registral"
+      },
+      "definition": {
+        "en": "A filing issue or request requiring response in the actual registry process; it is not the same as completed registration.",
+        "es": "Incidencia o requerimiento que exige respuesta en el trámite registral concreto; no equivale a inscripción completada."
+      },
+      "example": {
+        "en": "Assign the observation to counsel and preserve its reference and response evidence.",
+        "es": "Asigna la observación al abogado y conserva referencia y respuesta."
+      },
+      "sourceIds": [
+        "core:ri-title-procedures"
+      ]
+    },
+    {
+      "id": "purchase-option",
+      "category": "transactions",
+      "term": {
+        "en": "Purchase option",
+        "es": "Opción de compra"
+      },
+      "definition": {
+        "en": "A contractual arrangement describing a right to elect a purchase on defined terms; counsel must confirm exercise, fee, expiry and actual obligations.",
+        "es": "Acuerdo contractual que describe un derecho a optar por comprar en condiciones definidas; el abogado confirma ejercicio, prima, vencimiento y obligaciones reales."
+      },
+      "example": {
+        "en": "Ask whether an option fee is credited, refundable or separate under this agreement.",
+        "es": "Pregunta si la prima de opción se acredita, devuelve o cobra aparte en este acuerdo."
+      },
+      "sourceIds": [
+        "expansion:ri-2025-requirements"
+      ]
+    },
+    {
+      "id": "contract-condition",
+      "category": "transactions",
+      "term": {
+        "en": "Contract condition / suspensive condition",
+        "es": "Condición contractual / condición suspensiva"
+      },
+      "definition": {
+        "en": "A future uncertain event on which an obligation depends; a suspensive condition concerns its effects pending the event. Have counsel determine the actual effect and valid drafting.",
+        "es": "Hecho futuro e incierto del que depende una obligación; la condición suspensiva concierne a sus efectos mientras se verifica. El abogado determina el efecto concreto y la redacción válida."
+      },
+      "example": {
+        "en": "A financing condition should state how refusal or a missed deadline is handled.",
+        "es": "Una condición de financiamiento debe precisar cómo tratar negativa o vencimiento."
+      },
+      "sourceIds": [
+        "expansion:civil-conditions"
+      ]
+    },
+    {
+      "id": "funds-release",
+      "category": "transactions",
+      "term": {
+        "en": "Funds release",
+        "es": "Liberación de fondos"
+      },
+      "definition": {
+        "en": "Delivery of held money according to the applicable custody agreement and required authorization or conditions.",
+        "es": "Entrega del dinero custodiado conforme al acuerdo y autorizaciones o condiciones exigidas."
+      },
+      "example": {
+        "en": "Identify who verifies the release evidence and what happens if parties disagree.",
+        "es": "Identifica quién verifica la evidencia de liberación y qué pasa si hay desacuerdo."
+      },
+      "sourceIds": [
+        "expansion:popular-escrow"
+      ]
+    },
+    {
+      "id": "price-balance",
+      "category": "transactions",
+      "term": {
+        "en": "Remaining purchase-price balance",
+        "es": "Saldo pendiente del precio"
+      },
+      "definition": {
+        "en": "Agreed price less payments actually credited to it; separate fees and unpaid closing costs remain separate lines.",
+        "es": "Precio acordado menos pagos efectivamente acreditados; cargos separados y gastos de cierre pendientes son conceptos distintos."
+      },
+      "example": {
+        "en": "180,000 less 5,000 and 25,000 credited leaves 150,000 of price.",
+        "es": "180,000 menos abonos de 5,000 y 25,000 deja saldo de precio de 150,000."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "closing-statement",
+      "category": "transactions",
+      "term": {
+        "en": "Closing funds statement",
+        "es": "Liquidación de fondos al cierre"
+      },
+      "definition": {
+        "en": "An itemized reconciliation of price credits, costs, adjustments and funding required; its figures need supporting evidence.",
+        "es": "Conciliación desglosada de abonos, costos, ajustes y fondos necesarios; sus cifras requieren soporte."
+      },
+      "example": {
+        "en": "List payer, recipient, currency, evidence and paid/unpaid status for each line.",
+        "es": "Indica pagador, receptor, moneda, evidencia y estado pagado/pendiente por concepto."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "closing-proration",
+      "category": "transactions",
+      "term": {
+        "en": "Agreed closing proration",
+        "es": "Prorrateo pactado al cierre"
+      },
+      "definition": {
+        "en": "An agreed allocation of a periodic cost or income across a cut-off date; method and responsibility must be confirmed for the transaction.",
+        "es": "Reparto acordado de costo o ingreso periódico en una fecha de corte; método y responsabilidad se confirman para la operación."
+      },
+      "example": {
+        "en": "Document how the parties allocate a prepaid common charge rather than assuming a universal rule.",
+        "es": "Documenta cómo reparten una cuota común prepagada sin suponer una regla universal."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "active-tae",
+      "category": "money",
+      "term": {
+        "en": "Annual effective credit cost (active TAE)",
+        "es": "Tasa anual efectiva activa (TAE)"
+      },
+      "definition": {
+        "en": "Annualized total credit cost defined by SB, including relevant charges, commissions, mandatory insurance and taxes beyond nominal interest.",
+        "es": "Costo total anualizado del crédito definido por SB, con cargos, comisiones, seguros obligatorios e impuestos pertinentes además del interés nominal."
+      },
+      "example": {
+        "en": "Request the lender's disclosed TAE for comparable amounts, terms and currencies.",
+        "es": "Solicita TAE divulgada para montos, plazos y monedas comparables."
+      },
+      "sourceIds": [
+        "core:sb-financial-disclosure"
+      ]
+    },
+    {
+      "id": "fixed-rate-period",
+      "category": "money",
+      "term": {
+        "en": "Fixed-rate period",
+        "es": "Período de tasa fija"
+      },
+      "definition": {
+        "en": "The agreed interval during which a loan rate stays fixed; it may be shorter than the full repayment term.",
+        "es": "Intervalo pactado de tasa fija; puede ser menor al plazo total del préstamo."
+      },
+      "example": {
+        "en": "Ask how the rate is determined after the initial fixed period.",
+        "es": "Pregunta cómo se determina la tasa tras el período inicial."
+      },
+      "sourceIds": [
+        "core:sb-financial-disclosure"
+      ]
+    },
+    {
+      "id": "rate-reset",
+      "category": "money",
+      "term": {
+        "en": "Interest-rate reset",
+        "es": "Revisión de tasa de interés"
+      },
+      "definition": {
+        "en": "A change determined under the loan's agreed rate-review method and timing; verify its effect on payments with the lender.",
+        "es": "Cambio según método y calendario de revisión pactados; confirma su efecto en cuotas con el prestamista."
+      },
+      "example": {
+        "en": "Model a higher post-reset payment before committing to a loan.",
+        "es": "Modela una cuota mayor tras revisión antes de asumir el crédito."
+      },
+      "sourceIds": [
+        "core:sb-financial-disclosure"
+      ]
+    },
+    {
+      "id": "amortization-table",
+      "category": "money",
+      "term": {
+        "en": "Amortization table",
+        "es": "Tabla de amortización"
+      },
+      "definition": {
+        "en": "A payment schedule separating principal, interest and relevant charges while showing the remaining loan balance.",
+        "es": "Calendario que separa capital, interés y cargos pertinentes y muestra saldo restante del préstamo."
+      },
+      "example": {
+        "en": "Check whether quoted insurance is inside the listed installment or additional.",
+        "es": "Verifica si el seguro cotizado está dentro de la cuota o se añade."
+      },
+      "sourceIds": [
+        "core:sb-financial-disclosure"
+      ]
+    },
+    {
+      "id": "net-loan-proceeds",
+      "category": "money",
+      "term": {
+        "en": "Net loan proceeds",
+        "es": "Desembolso neto del préstamo"
+      },
+      "definition": {
+        "en": "Loan funds actually available for the stated purpose after relevant deductions; distinguish them from the approved gross amount.",
+        "es": "Fondos realmente disponibles para el fin indicado tras deducciones pertinentes; se distinguen del monto bruto aprobado."
+      },
+      "example": {
+        "en": "Avoid counting a lender fee twice if it already reduced net proceeds.",
+        "es": "Evita duplicar un cargo ya descontado del desembolso neto."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "fx-exposure",
+      "category": "money",
+      "term": {
+        "en": "Currency mismatch / FX exposure",
+        "es": "Descalce de moneda / exposición cambiaria"
+      },
+      "definition": {
+        "en": "Budget risk when income, assets or payments use different currencies and the conversion required changes.",
+        "es": "Riesgo presupuestario cuando ingresos, activos o pagos están en distintas monedas y cambia la conversión necesaria."
+      },
+      "example": {
+        "en": "A USD 700 installment needs more pesos at 66 than at 60 pesos per dollar.",
+        "es": "Una cuota de USD 700 requiere más pesos a 66 que a 60 por dólar."
+      },
+      "sourceIds": [
+        "expansion:bcrd-fx"
+      ]
+    },
+    {
+      "id": "fx-spread",
+      "category": "money",
+      "term": {
+        "en": "Buy/sell exchange spread",
+        "es": "Diferencial de compra y venta de divisas"
+      },
+      "definition": {
+        "en": "The gap between a provider's buy and sell quotes; the direction and fees affect what the customer receives.",
+        "es": "Diferencia entre cotizaciones de compra y venta del proveedor; dirección y cargos afectan lo que recibe el cliente."
+      },
+      "example": {
+        "en": "Ask which quote applies when you buy dollars using pesos.",
+        "es": "Pregunta qué cotización corresponde al comprar dólares con pesos."
+      },
+      "sourceIds": [
+        "expansion:bcrd-fx"
+      ]
+    },
+    {
+      "id": "tax-exchange-rate",
+      "category": "money",
+      "term": {
+        "en": "Tax-purpose exchange rate",
+        "es": "Tasa de cambio para fines tributarios"
+      },
+      "definition": {
+        "en": "The applicable conversion input for a tax/property transaction, checked against current DGII guidance; it need not be the customer's bank deal.",
+        "es": "Dato de conversión aplicable a una operación fiscal/inmobiliaria según DGII vigente; no necesariamente es el cambio negociado con el banco."
+      },
+      "example": {
+        "en": "Have the adviser confirm the required rate and date for the tax filing.",
+        "es": "Pide al asesor confirmar tasa y fecha exigidas para el trámite fiscal."
+      },
+      "sourceIds": [
+        "expansion:dgii-fx"
+      ]
+    },
+    {
+      "id": "extraordinary-assessment",
+      "category": "operations",
+      "term": {
+        "en": "Extraordinary condominium assessment",
+        "es": "Cuota extraordinaria / derrama de condominio"
+      },
+      "definition": {
+        "en": "An additional shared-property contribution to examine alongside ordinary dues, with the actual approval, allocation and due dates.",
+        "es": "Aporte adicional común que se revisa junto a cuotas ordinarias, con aprobación, reparto y vencimientos reales."
+      },
+      "example": {
+        "en": "Ask for the approved roof-work amount and payment schedule.",
+        "es": "Pide monto aprobado y calendario del aporte para el techo."
+      },
+      "sourceIds": [
+        "core:ri-condominium-law"
+      ]
+    },
+    {
+      "id": "owners-meeting-minutes",
+      "category": "operations",
+      "term": {
+        "en": "Owners' meeting minutes",
+        "es": "Acta de asamblea de propietarios"
+      },
+      "definition": {
+        "en": "The dated record of a condominium meeting and its decisions; review it with applicable rules rather than assuming every recorded vote is sufficient.",
+        "es": "Registro fechado de reunión y decisiones del condominio; se revisa junto a reglas aplicables sin suponer suficiente toda votación anotada."
+      },
+      "example": {
+        "en": "Check decisions on major work and the supporting approval evidence.",
+        "es": "Revisa decisiones de obras mayores y evidencia de aprobación."
+      },
+      "sourceIds": [
+        "core:ri-condominium-law"
+      ]
+    },
+    {
+      "id": "rentable-nights",
+      "category": "investment",
+      "term": {
+        "en": "Rentable nights",
+        "es": "Noches disponibles para alquiler"
+      },
+      "definition": {
+        "en": "The nights offered for sale under a disclosed calendar convention, after stated closures or owner use; state the occupancy denominator.",
+        "es": "Noches ofrecidas bajo una convención de calendario explícita, tras cierres o uso del dueño indicados; revela el denominador de ocupación."
+      },
+      "example": {
+        "en": "In the workshop, 30 calendar nights less 5 blocked gives 25 rentable nights.",
+        "es": "En el taller, 30 noches menos 5 bloqueadas dejan 25 disponibles."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "owner-use-nights",
+      "category": "investment",
+      "term": {
+        "en": "Owner-use nights",
+        "es": "Noches de uso del propietario"
+      },
+      "definition": {
+        "en": "Nights reserved for personal use that affect rental availability; show them separately from paid guest demand.",
+        "es": "Noches de uso personal que afectan disponibilidad; se muestran aparte de demanda pagada."
+      },
+      "example": {
+        "en": "Block personal stays before projecting sold nights and income.",
+        "es": "Bloquea estancias personales antes de proyectar noches vendidas e ingresos."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "night-contribution",
+      "category": "investment",
+      "term": {
+        "en": "Contribution per sold night",
+        "es": "Contribución por noche vendida"
+      },
+      "definition": {
+        "en": "For a stated model, nightly receipts less the variable costs caused by that sold night, available to cover fixed costs.",
+        "es": "En un modelo definido, cobro por noche menos costos variables causados por venderla, disponible para cubrir fijos."
+      },
+      "example": {
+        "en": "100 − 20% of 100 − 20 variable cost = 60 contribution in the fictional lab.",
+        "es": "100 − 20% de 100 − 20 variables = 60 de contribución en el laboratorio ficticio."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "cash-break-even-occupancy",
+      "category": "investment",
+      "term": {
+        "en": "Cash break-even occupancy",
+        "es": "Ocupación de equilibrio de caja"
+      },
+      "definition": {
+        "en": "Sold-night requirement to cover specified cash costs divided by disclosed rentable nights; state whether reserves, debt and taxes are included.",
+        "es": "Noches vendidas necesarias para cubrir costos de caja definidos entre noches disponibles declaradas; indica si incluye reservas, deuda e impuestos."
+      },
+      "example": {
+        "en": "The lab needs 12 of 25 nights, or 48%, before financing and income tax.",
+        "es": "El laboratorio necesita 12 de 25 noches, 48%, antes de financiamiento e ISR."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "monthly-cash-gap",
+      "category": "investment",
+      "term": {
+        "en": "Monthly cash shortfall",
+        "es": "Déficit mensual de caja"
+      },
+      "definition": {
+        "en": "The amount by which the month's stated cash payments exceed its available cash inflows; an annual profit estimate can hide it.",
+        "es": "Monto por el que pagos del mes superan entradas disponibles; una estimación anual de utilidad puede ocultarlo."
+      },
+      "example": {
+        "en": "Map repairs and low-season debt payments to the months they occur.",
+        "es": "Asigna reparaciones y pagos de deuda en temporada baja a sus meses reales."
+      },
+      "sourceIds": []
+    },
+    {
+      "id": "evidence-issue-log",
+      "category": "transactions",
+      "term": {
+        "en": "Due-diligence issue log",
+        "es": "Registro de incidencias de debida diligencia"
+      },
+      "definition": {
+        "en": "An original working checklist recording each unresolved question, its evidence, responsible reviewer and next decision; it is not a legal certification.",
+        "es": "Lista de trabajo que registra cada duda pendiente, evidencia, revisor responsable y siguiente decisión; no es certificación jurídica."
+      },
+      "example": {
+        "en": "Keep “received,” “reviewed” and “resolved” as different statuses.",
+        "es": "Distingue los estados «recibido», «revisado» y «resuelto»."
+      },
+      "sourceIds": []
     }
   ]
 }

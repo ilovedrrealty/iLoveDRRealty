@@ -10,9 +10,9 @@
   "routing_help": "Los compradores pueden contactar a su agente elegible asignado actualmente o a un administrador. Otros miembros pueden encontrar personas elegibles que permitan mensajes entre miembros. Las conversaciones de solicitudes de servicio siguen en su espacio de servicios.",
   "find_member": "Buscar por nombre o número de miembro",
   "search": "Buscar",
-  "select_member": "Elegir miembro",
+  "select_member": "Escribir",
   "empty_recipients": "No hay miembros elegibles para esta búsqueda. Se aplican las asignaciones actuales, preferencias de búsqueda y bloqueos.",
-  "open_help": "Abre o retoma esta conversación y publica una entrada cuando estés listo.",
+  "open_help": "Elige Escribir junto al miembro para abrir o retomar la conversación. No se envía nada hasta que escribas y envíes un mensaje.",
   "start_conversation": "Abrir conversación",
   "open_conversation": "Abrir conversación",
   "empty_conversations": "No hay conversaciones disponibles en esta vista.",
@@ -158,5 +158,7 @@
     "error_unknown": "El resultado no está confirmado. Mantén esta pestaña abierta y comprueba el resultado de este intento.",
     "error_unavailable": "El servicio no está disponible temporalmente. Conserva el intento original y comprueba su resultado antes de intentar de nuevo.",
     "error_rate": "Demasiadas solicitudes. Espera antes de comprobar de nuevo."
-  }
+  },
+  "opening_conversation": "Abriendo conversación…",
+  "contact_options": "Más opciones"
 }

@@ -220,6 +220,59 @@ function hookHarness(client) {
 }
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
 
+test('Message on an actual recipient row opens that conversation in one click, waits for verified participants and never sends an entry', async () => {
+  const copy = JSON.parse(fs.readFileSync(path.join(root, prefix, 'locale/en/inbox.json')))
+  const nodes = value => !React.isValidElement(value) ? [] : [value, ...React.Children.toArray(value.props.children).flatMap(nodes)]
+  const rows = Array.from({ length: 25 }, (_, i) => ({ ...member(i + 2, 'realtor'), relationship: 'member' }))
+  const write = deferred(), calls = [], opened = [], target = rows[0]
+  const h = hookHarness({
+    get(endpoint) {
+      calls.push({ method: 'get', endpoint })
+      if (endpoint === '/messaging/recipients') return Promise.resolve(response(page(rows)))
+      assert.equal(endpoint, '/messaging/conversations/' + source.id)
+      return Promise.resolve(response(summary({ participants: [member(1, 'buyer'), member(2, 'realtor')] })))
+    },
+    post(endpoint, body) { calls.push({ method: 'post', endpoint, body }); return write.promise },
+  })
+  const { InboxRecipients } = h.load(prefix + 'components/inbox/InboxDirectory.tsx')
+  h.setHook(() => InboxRecipients({ actor: id(1), freshPolicy: true, onOpen: value => opened.push(value) }))
+  try {
+    await h.flush()
+    const firstRow = nodes(h.value).find(value => value.type === 'li')
+    const message = nodes(firstRow).find(value => value.type === 'button' && value.props.children === copy.select_member)
+    assert.ok(message, 'Conversation action stays beside the selected name, ahead of the other 24 contacts')
+    message.props.onClick(); message.props.onClick(); await h.flush()
+    assert.equal(calls.filter(call => call.method === 'post').length, 1, 'Immediate duplicate activation reuses the guarded single attempt')
+    const sent = calls.find(call => call.method === 'post')
+    assert.equal(sent.endpoint, '/messaging/conversations'); assert.equal(sent.body.recipient_id, target.id)
+    assert.equal(opened.length, 0, 'No navigation before receipt and authorized participant verification')
+    assert.ok(nodes(h.value).some(value => value.type === 'button' && value.props.children === copy.opening_conversation && value.props.disabled))
+    write.resolve(response({ submission_id: sent.body.submission_id, action: 'conversation_opened', target_id: source.id })); await h.flush()
+    assert.deepEqual(opened, [source.id])
+    assert.equal(calls.filter(call => call.method !== 'get').length, 1)
+    assert.ok(!calls.some(call => /entries|notifications/.test(call.endpoint)), 'Opening a composer does not send a message or notification')
+  } finally { h.dispose() }
+  assert.equal(h.timers, 0); assert.equal(h.listeners, 0)
+})
+
+test('recipient conversation recovery stays beside that member when the returned conversation fails participant verification', async () => {
+  const copy = JSON.parse(fs.readFileSync(path.join(root, prefix, 'locale/en/inbox.json')))
+  const nodes = value => !React.isValidElement(value) ? [] : [value, ...React.Children.toArray(value.props.children).flatMap(nodes)]
+  const target = { ...member(2, 'realtor'), relationship: 'assigned_agent' }
+  const h = hookHarness({
+    get(endpoint) { return Promise.resolve(response(endpoint === '/messaging/recipients' ? page([target]) : summary({ participants: [member(1, 'buyer'), member(3, 'realtor')] }))) },
+    post(_, body) { return Promise.resolve(response({ submission_id: body.submission_id, action: 'conversation_opened', target_id: source.id })) },
+  })
+  const { InboxRecipients } = h.load(prefix + 'components/inbox/InboxDirectory.tsx')
+  h.setHook(() => InboxRecipients({ actor: id(1), freshPolicy: true, onOpen() { assert.fail('Wrong recipient cannot open') } }))
+  try {
+    await h.flush(); nodes(h.value).find(value => value.type === 'button' && value.props.children === copy.select_member).props.onClick(); await h.flush()
+    const row = nodes(h.value).find(value => value.type === 'li')
+    assert.ok(nodes(row).some(value => value.type?.name === 'InboxCommandStatus'), 'Recovery controls remain alongside the chosen member')
+    assert.ok(nodes(row).some(value => value.type === 'button' && value.props.children === copy.select_member && value.props.disabled))
+  } finally { h.dispose() }
+})
+
 test('actual Inbox reader suppresses late prior-resource results, clears expired reviews and supports explicit authorized refresh', async () => {
   const h = hookHarness({ get() { assert.fail('Only explicit synthetic read promises') } }), { useInboxRead } = h.load(prefix + 'hooks/useInboxRead.ts')
   const requests = []; let key = 'resource-A'
@@ -353,9 +406,8 @@ test('actual private components immediately hide cached projections after write 
         } else if (view === 'recipients') {
           assert.ok(html(h).includes(member(2).display_name))
           find(h, 'input').onChange({ target: { value: 'LOCAL_DIRECTORY_DRAFT' } }); await h.flush()
-          button(h, copy.select_member).onClick(); await h.flush()
           readsBeforeDenial = calls.filter(call => call.method === 'get').length
-          button(h, copy.start_conversation).onClick()
+          button(h, copy.select_member).onClick()
         } else if (view === 'preferences') {
           find(h, 'input', props => props.type === 'checkbox').onChange({ target: { checked: true } }); await h.flush()
           readsBeforeDenial = calls.filter(call => call.method === 'get').length

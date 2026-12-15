@@ -3,10 +3,12 @@ import catalogData from './learningCatalog.json'
 export type Localized = { en: string; es: string }
 export type LearningSource = { id: string; title: string | Localized; url: string; authority: string; verifiedAt: string; note?: string }
 export type LearningQuestion = { id: string; question: Localized; options: Localized[]; correctIndex: number; explanation: Localized }
+export type LearningScenario = { situation: Localized; task: Localized; modelAnswer: Localized }
 export type LearningModule = {
   id: string; title: Localized; summary: Localized; objective: Localized; minutes: number; level: string
   roles: string[]; sourceIds: string[]; learningPoints: Localized[]; checklist: Localized[]; quiz: LearningQuestion[]
   kind: 'course' | 'guide'
+  scenario?: LearningScenario
 }
 export type LearningTerm = { id: string; term: Localized; definition: Localized; example: Localized; category: string; sourceIds: string[] }
 export type LearningCatalog = { version: string; reviewedAt: string; sources: LearningSource[]; modules: LearningModule[]; glossary: LearningTerm[] }
@@ -33,6 +35,8 @@ export function searchModules(track: string, search: string) {
   return modulesForTrack(track).filter(module => !query || normalizeLearningSearch([
     module.title.en, module.title.es, module.summary.en, module.summary.es,
     ...module.learningPoints.flatMap(point => [point.en, point.es]),
+    ...module.checklist.flatMap(point => [point.en, point.es]),
+    ...(module.scenario ? [module.scenario.situation.en, module.scenario.situation.es, module.scenario.task.en, module.scenario.task.es] : []),
   ].join(' ')).includes(query))
 }
 export function searchTerms(category: string, search: string) {

@@ -145,7 +145,7 @@ export function LearningCenter({ library, audience = 'buyer' }: { library: React
       <p role="status" className="text-sm text-ink2">{t('results', { count: modules.length })}</p>
       {!modules.length ? <p className="rounded-xl border border-line p-5 text-sm">{t('noClasses')}</p> : null}
       <div className="grid gap-4 xl:grid-cols-2">{modules.map((module, index) => <article key={module.id} className="flex flex-col rounded-2xl border border-line bg-white p-5">
-        <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-wide text-sea">{t(module.kind === 'guide' ? 'roleGuide' : 'coreClass')}</span>
+        <div className="flex items-center justify-between gap-3"><span className="text-xs font-bold uppercase tracking-wide text-sea">{t(module.kind === 'guide' ? 'roleGuide' : module.level === 'applied' ? 'appliedWorkshop' : 'coreClass')}</span>
           {progress?.lessons[module.id]?.complete ? <span className="flex items-center gap-1 text-xs font-semibold text-green-800"><CheckCircle2 size={15} aria-hidden="true" />{t('complete')}</span> : null}</div>
         <h3 className="mt-3 text-lg font-bold text-ink">{index + 1}. {localize(module.title, i18n.language)}</h3>
         <p className="mt-2 flex-1 text-sm leading-relaxed text-ink2">{localize(module.summary, i18n.language)}</p>
@@ -233,12 +233,22 @@ function LessonReader({ lesson, saved, ready, saving, onBack, onSave }: {
       <button type="button" onClick={() => void copyLink()} className={buttonStyle}>{t('copyLessonLink')}</button></div>
     {copyMessage ? <p role="status" className="text-sm text-ink2">{t(copyMessage)}</p> : null}
     <section className="rounded-2xl border border-line bg-white p-5 sm:p-7" aria-labelledby="learning-lesson-heading">
-      <p className="text-xs font-bold uppercase tracking-wide text-sea">{t(lesson.kind === 'guide' ? 'roleGuide' : 'coreClass')} · {t('minutes', { count: lesson.minutes })}</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-sea">{t(lesson.kind === 'guide' ? 'roleGuide' : lesson.level === 'applied' ? 'appliedWorkshop' : 'coreClass')} · {t('minutes', { count: lesson.minutes })}</p>
       <h3 ref={heading} tabIndex={-1} id="learning-lesson-heading" className="mt-3 text-2xl font-bold text-ink focus-visible:outline-coral">{localize(lesson.title, i18n.language)}</h3>
       <p className="mt-3 text-sm leading-relaxed text-ink2">{localize(lesson.summary, i18n.language)}</p>
       <div className="mt-5 rounded-xl bg-[#f1f7fb] p-4"><h4 className="font-bold text-ink">{t('objective')}</h4><p className="mt-2 text-sm leading-relaxed text-ink2">{localize(lesson.objective, i18n.language)}</p></div>
       <h4 className="mt-6 text-lg font-bold">{t('lessonContent')}</h4>
       <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm leading-relaxed text-ink2">{lesson.learningPoints.map((point, index) => <li key={index} className="pl-1">{localize(point, i18n.language)}</li>)}</ol>
+      {lesson.scenario ? <section className="mt-6 rounded-xl border border-sea/25 bg-[#f1f7fb] p-4 sm:p-5" aria-labelledby="learning-scenario-heading">
+        <h4 id="learning-scenario-heading" className="text-lg font-bold text-ink">{t('scenarioTitle')}</h4>
+        <p className="mt-3 text-sm leading-relaxed text-ink2">{localize(lesson.scenario.situation, i18n.language)}</p>
+        <p className="mt-3 text-sm font-semibold leading-relaxed text-ink">{localize(lesson.scenario.task, i18n.language)}</p>
+        <p className="mt-2 text-xs leading-relaxed text-ink2">{t('scenarioIntro')}</p>
+        <details className="mt-4 rounded-lg border border-line bg-white p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-sea focus-visible:outline-coral">{t('scenarioModelAnswer')}</summary>
+          <p className="mt-3 text-sm leading-relaxed text-ink2">{localize(lesson.scenario.modelAnswer, i18n.language)}</p>
+        </details>
+      </section> : null}
       <h4 className="mt-6 text-lg font-bold">{t('practicalChecklist')}</h4>
       <ul className="mt-3 space-y-3">{lesson.checklist.map((item, index) => <li key={index} className="flex gap-2 rounded-xl border border-line p-3 text-sm leading-relaxed text-ink2"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-sea" aria-hidden="true" />{localize(item, i18n.language)}</li>)}</ul>
       {lesson.sourceIds.length ? <div className="mt-6 border-t border-line pt-5"><h4 className="font-bold">{t('sources')}</h4><Sources ids={lesson.sourceIds} /></div> : null}
