@@ -97,7 +97,8 @@ async function staticFile(req,res){
 reset()
 const servers=[]
 for(const [port,handler] of [[8918,api],[4175,staticFile]]){const server=http.createServer((req,res)=>{Promise.resolve(handler(req,res)).catch(error=>{malformed++;process.stderr.write('FIXTURE_CONTRACT '+String(error.message).slice(0,180)+'\n');if(!res.headersSent)json(res,400,{detail:'fixture_contract'});else res.destroy()})});await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));servers.push(server)}
-let browser,contexts=0,closed=0,unexpected=0,pageErrors=0,externalBlocked=0,stage='launch'
+let browser,currentPage,contexts=0,closed=0,unexpected=0,pageErrors=0,externalBlocked=0,stage='launch'
+const consoleDiagnostics=[]
 const screenshots=[],cases=[]
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const visible=locator=>locator.waitFor({state:'visible',timeout:15000})
@@ -116,7 +117,12 @@ try{
   reset();stage=language+'-'+width
   const context=await browser.newContext({viewport:{width,height:900},locale:language,serviceWorkers:'block'});contexts++
   await context.addCookies([{name:'ildr_synthetic',value:'owned-buyer-learning-messaging-fixture',domain:'127.0.0.1',path:'/'}])
-  await context.addInitScript(language=>localStorage.setItem('ildr_lang',language),language)
+  await context.addInitScript(language=>{
+   localStorage.setItem('ildr_lang',language)
+   // The container has no external network; its synthetic loopback API is online.
+   // Match the established directory fixture so the real freshness loop performs its reads.
+   Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true})
+  },language)
   await context.route('**/*',async route=>{
    const request=route.request(),u=new URL(request.url()),m=request.method()
    if(u.origin===WEB&&m==='GET'&&(['/','/inbox','/resources','/favicon.ico'].includes(u.pathname)||/^\/assets\/[A-Za-z0-9_.-]+\.(js|css|png|svg|webp|woff2)$/.test(u.pathname)))return route.continue()
@@ -127,7 +133,10 @@ try{
    unexpected++;process.stderr.write(`UNEXPECTED_FIXTURE_REQUEST ${m} ${u.origin}${u.pathname}\n`);return route.abort('blockedbyclient')
   })
   const page=await context.newPage(),ci=copies[language].inbox,cl=copies[language].learning
+  currentPage=page
   page.on('pageerror',error=>{pageErrors++;process.stderr.write('PAGE_ERROR '+String(error.message).slice(0,180)+'\n')})
+  page.on('console',message=>{if(['error','warning'].includes(message.type())&&consoleDiagnostics.length<6)consoleDiagnostics.push(message.type()+': '+message.text().slice(0,240))})
+  stage=`${language}-${width}-inbox-policy`
   await page.goto(WEB+'/inbox',{waitUntil:'domcontentloaded'})
   await visible(button(page,ci.tabs.new));await button(page,ci.tabs.new).click()
   const directory=page.getByRole('heading',{name:ci.new_conversation,exact:true}).locator('..')
@@ -194,5 +203,15 @@ try{
  const proof={status:'PASS',source:process.env.GITHUB_SHA,curriculum:catalog.version,compiled_dashboard:true,compiled_index_sha256:createHash('sha256').update(await readFile(ROOT+'/index.html')).digest('hex'),contexts,closed,cases,screenshots,all_six_workshops_per_context:true,synthetic_conversation_opens:totalOpens,synthetic_entries_created:totalEntries,synthetic_learning_saves:totalLearningSaves,unexpected_requests:unexpected,page_errors:pageErrors,fixture_refused:refused,fixture_malformed:malformed,expected_external_requests_blocked:externalBlocked,external_provider_dispatches:0,production_backend_connected:false,real_credentials:false}
  await writeFile('/evidence/buyer-learning-messaging-proof.json',JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o600})
  process.stdout.write(`BUYER_LEARNING_MESSAGING_BROWSER_PASS contexts=4 screenshots=8 workshop_saves=24 in_app_synthetic_entries=4 source=${process.env.GITHUB_SHA}\n`)
-}catch(error){process.stderr.write(`BUYER_LEARNING_MESSAGING_BROWSER_FAIL stage=${stage} error=${String(error.message).slice(0,260)}\n`);process.exitCode=1}
+}catch(error){
+ process.stderr.write(`BUYER_LEARNING_MESSAGING_BROWSER_FAIL stage=${stage} error=${String(error.message).slice(0,260)}\n`)
+ if(currentPage&&!currentPage.isClosed()){
+  const url=new URL(currentPage.url())
+  if(url.origin===WEB){
+   const state=await currentPage.evaluate(()=>({online:navigator.onLine,body:document.body.innerText.slice(0,8000)})).catch(()=>({unavailable:true}))
+   process.stderr.write('SYNTHETIC_BROWSER_DIAGNOSTIC '+JSON.stringify({path:url.pathname,reads,journal,state,console:consoleDiagnostics}).slice(0,16000)+'\n')
+  }
+ }
+ process.exitCode=1
+}
 finally{releaseOpen?.();if(browser)await browser.close();for(const server of servers){server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}}
