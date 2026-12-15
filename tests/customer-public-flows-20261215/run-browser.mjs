@@ -5,7 +5,7 @@ import { inspectPdf, pdfDiagnostic } from './pdf-review.mjs'
 const API = 'http://127.0.0.1:8918', WEB = 'http://127.0.0.1:4176'
 const ID = '18e0b859-d0d9-4e38-bbe0-448d332735b2', A = '10000000-0000-4000-8000-000000000001', B = '20000000-0000-4000-8000-000000000002'
 let oversizeExceptionObservation = null, stopOversizeExceptionObservation = null, lastOwnedPage = null
-const photoBoundary = [], faultDocuments = []
+const photoBoundary = [], faultDocuments = [], cancellationObservations = []
 // Match fixed known error first lines only; never retain arbitrary exception text.
 function classifyException(description) {
   const first = typeof description === 'string' && description.length <= 65536 ? description.split('\n',1)[0] : ''
@@ -128,17 +128,15 @@ function failure(error) {
   const reason = /^[A-Z][A-Z0-9_]{0,90}$/.test(error?.message ?? '') ? error.message : error?.name === 'TimeoutError' ? 'TIMEOUT' : 'PROCESS_ERROR'
   void (async () => {
     try { if (stopOversizeExceptionObservation) await stopOversizeExceptionObservation() } catch { /* Cleanup code is reflected in the finite observer. */ }
-    const labels = activeCopy?.property_deal
-    let ui = null
-    try {
-      if (lastOwnedPage && !lastOwnedPage.isClosed()) ui = await Promise.race([lastOwnedPage.evaluate(copy => ({
-        working:!!document.querySelector('[data-testid="property-analysis-pdf-basic"][disabled]'),
-        fixed_pdf_error:[...document.querySelectorAll('[role="alert"]')].some(el => el.textContent?.includes(copy?.pdf?.error ?? '__never__')),
-        decode_count:window.__ownedPhotoDecode?.decodes ?? null, photo_fetch:window.__ownedPhotoFetch ?? null,
-      }),labels),new Promise(resolve => setTimeout(()=>resolve({deadline:true}),1500))])
-    } catch { ui={unavailable:true} }
+    const possible=browser?.contexts().flatMap(context=>context.pages()).filter(page=>!page.isClosed()) ?? []
+    const target=lastOwnedPage && !lastOwnedPage.isClosed() ? lastOwnedPage : possible.reverse().find(page=>{
+      try { const url=new URL(page.url());return url.origin===WEB && !url.pathname.startsWith('/__ci/') } catch {return false}
+    })
+    let ui = { owned_page_unavailable:true }
+    try { if(target) ui=await Promise.race([ownedUi(target,activeCopy),new Promise(resolve=>setTimeout(()=>resolve({deadline:true}),1500))]) }
+    catch {ui={unavailable:true}}
     emit('FAILURE', { stage, step, reason, pdf:pdfDiagnostic(error), unexpected, externalWrites, ownedWrites, pageErrors,
-      photo_boundary:photoBoundary, ui, oversize_exception_observer:oversizeExceptionObservation })
+      photo_boundary:photoBoundary, cancellation_observations:cancellationObservations, ui, oversize_exception_observer:oversizeExceptionObservation })
     process.exit(1)
   })().catch(() => process.exit(1))
 }
@@ -294,11 +292,20 @@ async function photoFaults(page, context, locale, copy) {
     const before = await page.evaluate(() => window.__ownedPhotoDecode.decodes), priorRequests = photoFaultRequests
     photoMode = mode
     step='analysis_photo_fault_'+mode; const stopObserver=locale==='en' && mode==='oversize' ? await observeOversizeExceptions(page) : null
-    const pending = page.waitForEvent('download', { timeout: 20000 })
-    const failedAlert=page.getByRole('alert').filter({hasText:copy.pdf.error}).waitFor({state:'visible',timeout:20000}).then(()=>{throw Error('KNOWN_PDF_ERROR_ALERT')})
-    await page.getByTestId('property-analysis-pdf-basic').click()
-    let download
-    try { download=await Promise.race([pending,failedAlert]) } finally { if (stopObserver) await stopObserver() }
+    // Observe the download immediately; poll only while this photo action owns the UI.
+    // A successful photo case leaves no alert waiter that can see a later intentional cancel error.
+    let receipt=null, download
+    const pending=page.waitForEvent('download',{timeout:20000}).then(file=>{receipt={file}},error=>{receipt={error}})
+    try {
+      await page.getByTestId('property-analysis-pdf-basic').click()
+      for(let attempt=0;!receipt && attempt<400;attempt++) {
+        if(await page.getByRole('alert').filter({hasText:copy.pdf.error}).isVisible()) throw Error('KNOWN_PDF_ERROR_ALERT')
+        await new Promise(resolve=>setTimeout(resolve,50))
+      }
+      await pending
+      if(receipt.error) throw receipt.error
+      download=receipt.file
+    } finally { if(stopObserver) await stopObserver() }
     const path = await download.path()
     check(path && photoFaultRequests > priorRequests && await page.evaluate(() => window.__ownedPhotoDecode.decodes) === before, 'PHOTO_FAULT_REFUSED_BEFORE_PLATFORM_DECODE')
     const proof = await inspectPdf(context, `${locale}-partial-basic.pdf`, { kind:'basic', locale, scope:'partial', id:ID,
@@ -311,28 +318,83 @@ async function photoFaults(page, context, locale, copy) {
     faultDocuments.push(proof); photoMode = 'healthy'; faultCases.push(locale + '_photo_' + mode)
   }
 }
+async function ownedUi(page, copy) {
+  return page.evaluate(({cancel,viewing,pdfError,id})=>{
+    if(location.origin!=='http://127.0.0.1:4176') return {refused_non_owned_page:true}
+    const visible=element=>{const rect=element.getBoundingClientRect();return rect.width>0 && rect.height>0}
+    const normalized=value=>String(value??'').replace(/\s+/g,' ').trim()
+    const buttons=[...document.querySelectorAll('button')].filter(visible)
+    const basic=document.querySelector('[data-testid="property-analysis-pdf-basic"]')
+    return {
+      path:['/calculator/','/listing/'+id+'/'].includes(location.pathname)?location.pathname:'<redacted-owned-path>',
+      ready_state:document.readyState, analysis_present:!!document.querySelector('[data-testid="property-deal-analysis"]'),
+      export_present:!!basic, export_disabled:basic?basic.disabled:null, export_busy:basic?basic.getAttribute('aria-busy'):null,
+      cancel_count:buttons.filter(button=>normalized(button.textContent)===normalized(cancel)).length,
+      viewing_count:buttons.filter(button=>normalized(button.textContent)===normalized(viewing)).length,
+      fixed_pdf_error:[...document.querySelectorAll('[role="alert"]')].some(element=>element.textContent?.includes(pdfError??'__never__')),
+      decode_count:window.__ownedPhotoDecode?.decodes??null, photo_fetch:window.__ownedPhotoFetch??null,
+    }
+  },{cancel:copy?.property_deal?.cancel,viewing:copy?.viewing_request?.open,pdfError:copy?.property_deal?.pdf?.error,id:ID})
+}
+async function cancelProbe(page,locale,kind,phase,downloads) {
+  check(cancellationObservations.length<24,'FINITE_CANCELLATION_OBSERVATIONS')
+  const ui=await ownedUi(page,activeCopy)
+  cancellationObservations.push({case:locale+'_pdf_'+kind,phase,downloads,held:!!heldPhoto,settlements:heldPhotoSettlements,ui})
+}
 async function cancellation(page, locale, copy) {
+  lastOwnedPage=page
   let downloads = 0; const listener = () => downloads++
   page.on('download', listener)
   for (const kind of ['cancel', 'unmount']) {
-    check(!heldPhoto && photoMode === 'healthy', 'PHOTO_CANCEL_STARTS_IDLE'); photoMode = 'hold'
-    const beforeSettlements = heldPhotoSettlements
-    await page.getByTestId('property-analysis-pdf-basic').click()
+    step='analysis_pdf_'+kind+'_ready_before_start'
+    check(!heldPhoto && photoMode === 'healthy', 'PHOTO_CANCEL_STARTS_IDLE')
+    await cancelProbe(page,locale,kind,'ready_before_start',downloads)
+    photoMode = 'hold'; const beforeSettlements=heldPhotoSettlements, beforeRequests=photoFaultRequests
+    step='analysis_pdf_'+kind+'_start_export'; await page.getByTestId('property-analysis-pdf-basic').click()
+    step='analysis_pdf_'+kind+'_wait_photo_held'
     for (let attempt=0; !heldPhoto && attempt<80; attempt++) await new Promise(resolve => setTimeout(resolve,50))
-    check(heldPhoto, 'ACTUAL_PUBLIC_PHOTO_FETCH_HELD')
+    check(heldPhoto && photoFaultRequests===beforeRequests+1, 'ACTUAL_PUBLIC_PHOTO_FETCH_HELD')
+    await cancelProbe(page,locale,kind,'request_held',downloads)
+    step='analysis_pdf_'+kind+'_perform_action'
     if (kind === 'cancel') await page.getByRole('button', { name:copy.property_deal.cancel, exact:true }).click()
     else await page.goto(WEB + '/listing/' + ID + '/', { waitUntil:'domcontentloaded' })
+    lastOwnedPage=page
+    await cancelProbe(page,locale,kind,'action_completed',downloads)
+    step='analysis_pdf_'+kind+'_release_owned_route'
     const held = heldPhoto; heldPhoto = null; photoMode = 'healthy'; held.resolve()
+    step='analysis_pdf_'+kind+'_wait_owned_route_settled'
     for (let attempt=0; heldPhotoSettlements === beforeSettlements && attempt<80; attempt++) await new Promise(resolve => setTimeout(resolve,50))
-    check(heldPhotoSettlements === beforeSettlements + 1, 'ACTUAL_HELD_PHOTO_ROUTE_SETTLED')
-    if (kind === 'cancel') await page.getByTestId('property-analysis-pdf-basic').waitFor()
-    else await page.getByRole('button', { name:copy.viewing_request.open, exact:true }).waitFor()
-    await page.waitForLoadState('networkidle')
-    check(downloads === 0, 'CANCELED_OR_UNMOUNTED_PHOTO_EXPORT_NEVER_DOWNLOADS')
+    check(heldPhotoSettlements===beforeSettlements+1 && photoFaultRequests===beforeRequests+1, 'ACTUAL_HELD_PHOTO_ROUTE_SETTLED')
+    await cancelProbe(page,locale,kind,'route_settled',downloads)
+    step='analysis_pdf_'+kind+'_wait_owned_ui_ready'
+    if (kind === 'cancel') {
+      await page.waitForFunction(cancel=>{
+        const button=document.querySelector('[data-testid="property-analysis-pdf-basic"]')
+        const cancelVisible=[...document.querySelectorAll('button')].some(element=>{
+          const rect=element.getBoundingClientRect();return rect.width>0 && rect.height>0 && element.textContent?.trim()===cancel
+        })
+        return !!button && !button.disabled && button.getAttribute('aria-busy')==='false' && !cancelVisible
+      },copy.property_deal.cancel,{timeout:6000})
+    } else {
+      const open=page.getByRole('button',{name:copy.viewing_request.open,exact:true})
+      await open.waitFor({state:'visible'});check(await open.isEnabled(),'UNMOUNTED_EXPORT_DESTINATION_READY')
+      check(await page.getByRole('heading',{level:1,name:'OWNED Cabarete Villa',exact:true}).isVisible(),'UNMOUNTED_EXPORT_SELECTED_PROPERTY_READY')
+    }
+    await cancelProbe(page,locale,kind,'ui_ready',downloads)
+    step='analysis_pdf_'+kind+'_zero_download_observation'
+    // Negative observation after owned route settlement and UI readiness; no global network-idle heuristic.
+    for(let attempt=0;attempt<15;attempt++) {
+      check(downloads===0,'CANCELED_OR_UNMOUNTED_PHOTO_EXPORT_NEVER_DOWNLOADS')
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    check(downloads===0 && !heldPhoto && photoMode==='healthy' && heldPhotoSettlements===beforeSettlements+1,'CANCELED_OR_UNMOUNTED_PHOTO_EXPORT_NEVER_DOWNLOADS')
+    await cancelProbe(page,locale,kind,'no_download_window',downloads)
     faultCases.push(locale + '_pdf_' + kind)
   }
   page.off('download',listener)
+  step='analysis_pdf_cancel_unmount_restore_analysis'
   await page.goto(WEB + '/calculator/?listing=' + ID, { waitUntil:'domcontentloaded' }); await page.getByTestId('property-deal-analysis').waitFor()
+  lastOwnedPage=page;step='analysis_pdf_cancel_unmount_complete'
 }
 
 async function signup(locale, copy) {
@@ -525,12 +587,12 @@ try {
     step='signup'; await signup(locale, copy.landing); await guest(locale, copy.landing); await timeCorrection(locale, copy.landing); await profile(locale, copy.landing)
     await analysis(locale, copy.landing)
   }
-  stage = 'final'; check(unexpected === 0 && externalWrites === 0 && ownedWrites === 0 && pageErrors === 0, 'NO_UNEXPECTED_BROWSER_DISPATCH_OR_EXCEPTION')
+  stage = 'final';check(cancellationObservations.length===24,'EXACT_CANCELLATION_OBSERVATION_COUNT'); check(unexpected === 0 && externalWrites === 0 && ownedWrites === 0 && pageErrors === 0, 'NO_UNEXPECTED_BROWSER_DISPATCH_OR_EXCEPTION')
   check(documents.length === 12 && geometries.length === 6 && journeys.length === 10 && faultCases.length === 8 && !heldPhoto && photoMode === 'healthy' && closed.size === contexts.length && browser.contexts().length === 0, 'EXACT_BOUNDED_JOURNEY_COUNTS')
   await browser.close(); clearTimeout(timeout); stopped = true
   const result = { status: 'PASS', frontend: facts.frontend, locales: 2, journeys, geometries, fault_cases: faultCases, pdfs: documents,
     unexpected_requests: unexpected, external_writes: externalWrites, unexpected_owned_writes: ownedWrites, page_errors: pageErrors,
     blocked_external_reads: blocked, contexts: contexts.length, closed_contexts: closed.size, remaining_contexts: 0,
-    synthetic_HTTP_only: true, native_backend_connected: false, real_provider_calls: 0, visual_review_pending: true, retained_pdf_count:12, fault_pdf_count:4, fault_pdfs:faultDocuments, photo_boundary:photoBoundary, oversize_exception_observer:oversizeExceptionObservation }
+    synthetic_HTTP_only: true, native_backend_connected: false, real_provider_calls: 0, visual_review_pending: true, retained_pdf_count:12, fault_pdf_count:4, fault_pdfs:faultDocuments, photo_boundary:photoBoundary, cancellation_observations:cancellationObservations, oversize_exception_observer:oversizeExceptionObservation }
   await writeFile('/synthetic-evidence/review.json', JSON.stringify(result,null,2)+'\n', {flag:'wx',mode:0o600}); emit('RESULT',result)
 } catch (error) { failure(error) }
