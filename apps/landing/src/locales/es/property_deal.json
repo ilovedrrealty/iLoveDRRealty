@@ -16,7 +16,7 @@
   "currency_rule": "Todos los importes del análisis deben usar la moneda seleccionada. Cambiar de moneda borra los importes; no los convierte.",
   "assumptions": "Importes y supuestos utilizados",
   "results": "Desglose calculado",
-  "confirm_required": "Confirme el importe y su periodicidad mensual",
+  "confirm_required": "Confirme este supuesto",
   "confirm": "Confirmar importe mensual",
   "zero_note": "Introduzca 0 solo si espera expresamente que no haya costo o préstamo.",
   "reported_roi_note": "El ROI publicado se muestra como dato del anuncio; no se utiliza para inventar alquiler, ocupación ni un rendimiento calculado.",

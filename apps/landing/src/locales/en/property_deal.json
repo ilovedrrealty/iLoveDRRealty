@@ -16,7 +16,7 @@
   "currency_rule": "All analysis amounts must use the selected currency. Changing currency clears money inputs; it does not convert them.",
   "assumptions": "Amounts and assumptions used",
   "results": "Calculated breakdown",
-  "confirm_required": "Confirm the amount and monthly period",
+  "confirm_required": "Confirm this assumption",
   "confirm": "Confirm monthly amount",
   "zero_note": "Enter 0 only when you explicitly expect no cost or no borrowing.",
   "reported_roi_note": "The listing's reported ROI is shown as a listing figure; it is not used to invent rent, occupancy or a calculated return.",
