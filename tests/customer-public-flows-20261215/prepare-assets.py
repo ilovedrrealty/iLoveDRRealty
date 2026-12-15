@@ -44,7 +44,7 @@ for name, version, digest in (
     assert json.loads((directory / 'package.json').read_bytes())['version'] == version
 for locale in ('en', 'es'):
     copy = {'landing': {name: json.loads((source / f'apps/landing/src/locales/{locale}/{name}.json').read_bytes())
-        for name in ('auth', 'viewing_request', 'property_deal', 'property_detail')}}
+        for name in ('auth', 'common', 'viewing_request', 'property_deal', 'property_detail')}}
     (target / f'{locale}.json').write_text(json.dumps(copy, ensure_ascii=False), encoding='utf-8')
 (target / 'owned.json').write_text(json.dumps({'scope': 'owned-customer-public-flows-20261215', 'nonce': nonce,
     'frontend': commit}, separators=(',', ':')), encoding='utf-8')

@@ -174,6 +174,7 @@ async function create(locale, width = 390) {
     if (!['http://127.0.0.1:4176'].includes(location.origin)) return
     localStorage.setItem('ildr_lang', locale)
     Object.defineProperty(navigator, 'onLine', { configurable:true, get:() => true })
+    Object.defineProperty(window,'__ownedDocumentToken',{value:crypto.randomUUID()})
     const fetchPhoto={started:0,resolved:0,rejected:0,ok:0,advertised_oversize:0,advertised_small:0,jpeg:0}
     Object.defineProperty(window,'__ownedPhotoFetch',{value:fetchPhoto})
     const originalFetch=window.fetch.bind(window)
@@ -326,8 +327,8 @@ async function ownedUi(page, copy) {
     const buttons=[...document.querySelectorAll('button')].filter(visible)
     const basic=document.querySelector('[data-testid="property-analysis-pdf-basic"]')
     return {
-      path:['/calculator/','/listing/'+id+'/'].includes(location.pathname)?location.pathname:'<redacted-owned-path>',
-      ready_state:document.readyState, analysis_present:!!document.querySelector('[data-testid="property-deal-analysis"]'),
+      path:['/calculator','/calculator/','/signup','/signup/','/listing/'+id+'/'].includes(location.pathname)?location.pathname:'<redacted-owned-path>',
+      ready_state:document.readyState, signup_ready:!!document.querySelector('#signup-name'), analysis_present:!!document.querySelector('[data-testid="property-deal-analysis"]'),
       export_present:!!basic, export_disabled:basic?basic.disabled:null, export_busy:basic?basic.getAttribute('aria-busy'):null,
       cancel_count:buttons.filter(button=>normalized(button.textContent)===normalized(cancel)).length,
       viewing_count:buttons.filter(button=>normalized(button.textContent)===normalized(viewing)).length,
@@ -343,6 +344,8 @@ async function cancelProbe(page,locale,kind,phase,downloads) {
 }
 async function cancellation(page, locale, copy) {
   lastOwnedPage=page
+  const documentToken=await page.evaluate(()=>window.__ownedDocumentToken)
+  check(typeof documentToken==='string','OWNED_DOCUMENT_TOKEN_PRESENT')
   let downloads = 0; const listener = () => downloads++
   page.on('download', listener)
   for (const kind of ['cancel', 'unmount']) {
@@ -357,7 +360,13 @@ async function cancellation(page, locale, copy) {
     await cancelProbe(page,locale,kind,'request_held',downloads)
     step='analysis_pdf_'+kind+'_perform_action'
     if (kind === 'cancel') await page.getByRole('button', { name:copy.property_deal.cancel, exact:true }).click()
-    else await page.goto(WEB + '/listing/' + ID + '/', { waitUntil:'domcontentloaded' })
+    else {
+      // Navbar uses the real Next router; full document navigation does not prove React unmount cleanup.
+      await page.getByRole('button',{name:copy.common.auth.signup,exact:true}).click()
+      await page.getByRole('group',{name:copy.auth.signup.types.title,exact:true}).waitFor({state:'visible'})
+      await page.getByTestId('property-deal-analysis').waitFor({state:'detached'})
+      check(await page.evaluate(token=>window.__ownedDocumentToken===token,documentToken),'UNMOUNT_USES_SAME_DOCUMENT_CLIENT_NAVIGATION')
+    }
     lastOwnedPage=page
     await cancelProbe(page,locale,kind,'action_completed',downloads)
     step='analysis_pdf_'+kind+'_release_owned_route'
@@ -376,9 +385,10 @@ async function cancellation(page, locale, copy) {
         return !!button && !button.disabled && button.getAttribute('aria-busy')==='false' && !cancelVisible
       },copy.property_deal.cancel,{timeout:6000})
     } else {
-      const open=page.getByRole('button',{name:copy.viewing_request.open,exact:true})
-      await open.waitFor({state:'visible'});check(await open.isEnabled(),'UNMOUNTED_EXPORT_DESTINATION_READY')
-      check(await page.getByRole('heading',{level:1,name:'OWNED Cabarete Villa',exact:true}).isVisible(),'UNMOUNTED_EXPORT_SELECTED_PROPERTY_READY')
+      check(['/signup','/signup/'].includes(new URL(page.url()).pathname),'UNMOUNTED_EXPORT_DESTINATION_ROUTE')
+      await page.getByRole('group',{name:copy.auth.signup.types.title,exact:true}).waitFor({state:'visible'})
+      await page.locator('#signup-name').waitFor({state:'visible'})
+      check(await page.getByTestId('property-deal-analysis').count()===0 && await page.evaluate(token=>window.__ownedDocumentToken===token,documentToken),'UNMOUNTED_EXPORT_SAME_DOCUMENT_ANALYZER_REMOVED')
     }
     await cancelProbe(page,locale,kind,'ui_ready',downloads)
     step='analysis_pdf_'+kind+'_zero_download_observation'
