@@ -110,7 +110,7 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
       }
     }
   }
-  const blocked = identity.kind === 'checking' || identity.kind === 'unavailable' || identity.kind === 'blocked' || status === 'unavailable'
+  const blocked = identity.kind === 'checking' || identity.kind === 'unavailable' || identity.kind === 'blocked' || status === 'unavailable' || status === 'access'
   const field = 'w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
   return <section className="mt-4 space-y-2">
     <p className="text-xs leading-relaxed text-ink2">{t(identity.kind === 'profile' ? 'profile_consent' : 'intro')}</p>
@@ -119,7 +119,7 @@ export default function ViewingRequest({ listingId, title, itineraryUrl }: { lis
       {saved ? t('received') : busy || identity.kind === 'checking' ? t('working') : identity.kind === 'profile' ? t('profile_send') : t('open')}
     </button>
     {status && status !== 'received' ? <p role="status" className="text-xs leading-relaxed">{t('states.' + status)}</p> : null}
-    {identity.kind === 'unavailable' || identity.kind === 'blocked' ? <button type="button" onClick={() => void refresh()} className="text-sm underline">{t('refresh')}</button> : null}
+    {identity.kind === 'unavailable' || identity.kind === 'blocked' || status === 'access' ? <button type="button" onClick={() => void refresh()} className="text-sm underline">{t('refresh')}</button> : null}
     <p className="text-xs leading-relaxed text-ink2">{t('pending')}</p>
     {itineraryUrl ? <a href={itineraryUrl} className="text-xs underline">{t('itinerary')}</a> : null}
     {open ? <div className="fixed inset-0 z-[999999999] flex items-center justify-center bg-black/40 p-4" onClick={event => { if (event.target === event.currentTarget) { setOpen(false); trigger.current?.focus() } }}>

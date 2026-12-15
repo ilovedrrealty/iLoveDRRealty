@@ -123,3 +123,99 @@ test('the actual Signup handler retains multiple interests and coalesces clicks 
   release(); await Promise.all([one, two])
   assert.equal(calls.length, 1); assert.equal(timers.length, 1)
 })
+
+test('actual viewing component blocks a changed or expired actor until explicit refresh, preserving the old scoped attempt', async () => {
+  const React = require('react'), crypto = require('node:crypto')
+  const copy = require('../apps/landing/src/locales/en/viewing_request.json')
+  const nextActor = '20000000-0000-4000-8000-000000000099'
+  const lib = fixture().load('lib/viewingRequest.ts')
+  const digest = value => crypto.createHash('sha256').update(value).digest('hex')
+  const oldKey = 'ildr:viewing-request:v1:profile:' + actor + ':' + listing
+  const newKey = 'ildr:viewing-request:v1:profile:' + nextActor + ':' + listing
+  const pending = JSON.stringify({ version: 1, request_id: submission,
+    digest: digest(lib.viewingBusiness({ listing_id: listing, contact_source: 'profile', profile_user_id: actor, tracking: {} })), receipt: null })
+  for (const transition of ['changed', 'expired']) {
+    const slots = [], effects = [], requests = [], values = new Map([[oldKey, pending]]), listeners = new Map()
+    let cursor = 0, dirty = true, tree, identity = { id: actor }, identityReads = 0
+    const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+    const same = (before, after) => before && after && before.length === after.length && before.every((value, index) => Object.is(value, after[index]))
+    const hooks = { ...React,
+      useState(initial) {
+        const index = cursor++; if (!(index in slots)) slots[index] = { value: typeof initial === 'function' ? initial() : initial }
+        return [slots[index].value, value => { const next = typeof value === 'function' ? value(slots[index].value) : value; if (!Object.is(slots[index].value, next)) { slots[index].value = next; dirty = true } }]
+      },
+      useRef(initial) { const index = cursor++; if (!(index in slots)) slots[index] = { current: initial }; return slots[index] },
+      useId() { const index = cursor++; return ':synthetic-viewing-' + index + ':' },
+      useMemo(create, dependencies) { const index = cursor++; if (!(index in slots) || !same(slots[index].dependencies, dependencies)) slots[index] = { dependencies, value: create() }; return slots[index].value },
+      useEffect(create, dependencies) {
+        const index = cursor++
+        if (!(index in slots) || !same(slots[index].dependencies, dependencies)) {
+          const prior = slots[index]; slots[index] = { dependencies, cleanup: prior?.cleanup }
+          effects.push(() => { prior?.cleanup?.(); slots[index].cleanup = create() })
+        }
+      },
+    }
+    const browser = { sessionStorage: storage, crypto: { randomUUID: () => crypto.randomUUID() },
+      addEventListener: (name, callback) => listeners.set(name, callback),
+      removeEventListener: (name, callback) => { if (listeners.get(name) === callback) listeners.delete(name) },
+    }
+    const imports = {
+      react: hooks, 'react/jsx-runtime': require('react/jsx-runtime'),
+      'react-i18next': { useTranslation: () => ({ t: key => { const value = key.split('.').reduce((value, part) => value?.[part], copy); assert.equal(typeof value, 'string', key); return value }, i18n: { resolvedLanguage: 'en' } }) },
+      'react-international-phone': { PhoneInput: () => null }, 'libphonenumber-js': require('libphonenumber-js'),
+      '../api/viewingRequests': { viewingIdentity: async () => { identityReads++; return identity }, submitViewingRequest: async (id, payload) => { requests.push({ id, payload: plain(payload) }); return receipt } },
+      '../api/inquiries': { inquiryTracking: () => ({ form: 'property_inquiry', locale: 'en', intent: 'general', contact_consent: true, measurement_consent: 'denied' }), preparePropertyInquiry: () => assert.fail('Profile flow must not copy guest contacts') },
+      '../lib/viewingRequest': { ...lib, viewingDigest: async value => digest(value) },
+    }
+    const module = { exports: {} }, file = path.join(root, 'components/ViewingRequest.tsx')
+    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), { fileName: file, compilerOptions: {
+      target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+    } }).outputText
+    vm.runInNewContext(output, { module, exports: module.exports, window: browser,
+      require: name => { assert.ok(Object.hasOwn(imports, name), name); return imports[name] },
+    }, { filename: file })
+    const Component = module.exports.default
+    const nodes = value => Array.isArray(value) ? value.flatMap(nodes) : React.isValidElement(value) ? [value, ...nodes(value.props.children)] : []
+    const findButton = text => nodes(tree).find(item => item.type === 'button' && item.props.children === text)
+    async function flush() {
+      for (let tick = 0; tick < 40; tick++) {
+        if (dirty) { dirty = false; cursor = 0; tree = Component({ listingId: listing, title: 'Synthetic listing', itineraryUrl: null }) }
+        while (effects.length) effects.shift()()
+        await new Promise(resolve => setImmediate(resolve))
+        if (!dirty && effects.length === 0) return
+      }
+      assert.fail('Viewing component did not settle within its bounded synthetic render loop')
+    }
+    try {
+      await flush()
+      assert.equal(findButton(copy.profile_send).props.disabled, false)
+      assert.equal(values.get(oldKey), pending)
+      identity = transition === 'changed' ? { id: nextActor } : null
+      findButton(copy.profile_send).props.onClick(); await flush()
+      assert.equal(requests.length, 0, transition + ' preflight must not POST')
+      assert.equal(findButton(copy.profile_send).props.disabled, true, 'Retired profile action stays disabled')
+      assert.ok(findButton(copy.refresh), 'Existing sign-in refresh action must be available')
+      assert.ok(nodes(tree).some(item => item.props.role === 'status' && item.props.children === copy.states.access))
+      assert.equal(values.get(oldKey), pending, 'The original opaque uncertain request remains intact')
+      identity = { id: nextActor }
+      findButton(copy.refresh).props.onClick(); await flush()
+      assert.equal(requests.length, 0, 'Refreshing identity never sends a request')
+      assert.equal(findButton(copy.profile_send).props.disabled, false)
+      assert.equal(findButton(copy.refresh), undefined)
+      assert.ok(!nodes(tree).some(item => item.props.role === 'status' && item.props.children === copy.states.access))
+      assert.equal(values.has(newKey), false)
+      findButton(copy.profile_send).props.onClick(); await flush()
+      assert.equal(requests.length, 1)
+      assert.equal(requests[0].payload.profile_user_id, nextActor)
+      assert.equal(requests[0].payload.contact_source, 'profile')
+      for (const key of ['name', 'email', 'phone']) assert.equal(Object.hasOwn(requests[0].payload, key), false)
+      assert.notEqual(requests[0].id, submission)
+      assert.equal(values.get(oldKey), pending)
+      assert.equal(JSON.parse(values.get(newKey)).receipt.viewing_request_registered, true)
+      assert.ok(identityReads >= 4)
+    } finally {
+      for (const slot of slots) slot?.cleanup?.()
+      assert.equal(listeners.size, 0)
+    }
+  }
+})
