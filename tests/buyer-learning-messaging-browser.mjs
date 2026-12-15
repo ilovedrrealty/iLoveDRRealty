@@ -149,7 +149,7 @@ try{
   await visible(firstRow.getByRole('button',{name:ci.opening_conversation,exact:true}));assert.equal(await firstRow.getByRole('button',{name:ci.opening_conversation,exact:true}).isDisabled(),true)
   assert.equal(new URL(page.url()).searchParams.has('conversation'),false)
   releaseOpen()
-  const composer=page.getByLabel(ci.message_body,{exact:true})
+  const composer=page.getByRole('textbox',{name:ci.message_body,exact:true})
   await visible(composer);await waitFor(()=>opened,'open_receipt_missing');await composer.waitFor({state:'visible'})
   await waitFor(()=>reads.some(value=>value===`/messaging/conversations/${source.id}/entries`),'thread_read_missing')
   assert.equal(new URL(page.url()).searchParams.get('conversation'),source.id)
@@ -159,15 +159,17 @@ try{
   await button(page,ci.post_message).click();await waitFor(()=>entries.length===1,'explicit_synthetic_message_missing')
   const sentBody=entries[0].body
   await visible(page.getByText(sentBody,{exact:true}));await waitFor(()=>journal.length===2,'message_receipt_missing')
-  await page.reload({waitUntil:'domcontentloaded'});await visible(page.getByText(sentBody,{exact:true}));await visible(page.getByLabel(ci.message_body,{exact:true}))
-  assert.equal(await page.getByLabel(ci.message_body,{exact:true}).inputValue(),'');assert.equal(journal.length,2)
+  await page.reload({waitUntil:'domcontentloaded'});await visible(page.getByText(sentBody,{exact:true}));await visible(page.getByRole('textbox',{name:ci.message_body,exact:true}))
+  assert.equal(await page.getByRole('textbox',{name:ci.message_body,exact:true}).inputValue(),'');assert.equal(journal.length,2)
   await capture(page,language,width,'inbox')
 
+  stage=`${language}-${width}-learning-paths`
   await page.goto(WEB+'/resources',{waitUntil:'domcontentloaded'});await visible(page.getByText(cl.progressReady,{exact:false}))
-  assert.equal(await page.getByLabel(cl.track,{exact:true}).inputValue(),'buyer')
+  assert.equal(await page.getByRole('combobox',{name:cl.track,exact:true}).inputValue(),'buyer')
   for(const track of ['realtor','investor','buyer']){
-   await page.getByLabel(cl.track,{exact:true}).selectOption(track)
-   for(const module of workshops)await visible(page.getByRole('heading',{name:module.title[language],exact:true}))
+   await page.getByRole('combobox',{name:cl.track,exact:true}).selectOption(track)
+   // Course cards prefix their localized title with the current list number.
+   for(const module of workshops)await visible(page.getByRole('heading',{level:3}).filter({hasText:module.title[language]}))
   }
   for(const module of workshops){
    stage=`${language}-${width}-${module.id}`
@@ -190,7 +192,7 @@ try{
    assert.equal(await button(page,cl.saveProgress).isEnabled(),false)
   }
   assert.equal(journal.filter(row=>row.action==='learning_saved').length,6);assert.equal(learning.version,13);assert.deepEqual(learning.lessons[legacy.id],legacyProgress)
-  await button(page,cl.section.glossary).click();await page.getByLabel(cl.searchTerms,{exact:true}).fill('regularizacion')
+  await button(page,cl.section.glossary).click();await page.getByRole('searchbox',{name:cl.searchTerms,exact:true}).fill('regularizacion')
   const term=catalog.glossary.find(term=>term.id==='parcel-regularization');await visible(page.locator('dt').filter({hasText:term.term[language]}))
   await page.goto(WEB+'/resources?lesson=dr-seasonal-rental-lab',{waitUntil:'domcontentloaded'});await visible(page.getByText(cl.progressReady,{exact:false}))
   await page.locator('summary').filter({hasText:cl.scenarioModelAnswer}).click()
