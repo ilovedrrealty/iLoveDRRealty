@@ -25,6 +25,8 @@ import enTeam from './locales/en/team.json'
 import esTeam from './locales/es/team.json'
 import enCalculator from './locales/en/calculator.json'
 import esCalculator from './locales/es/calculator.json'
+import enPropertyDeal from './locales/en/property_deal.json'
+import esPropertyDeal from './locales/es/property_deal.json'
 import enNotFound from './locales/en/not_found.json'
 import esNotFound from './locales/es/not_found.json'
 import enVerify from './locales/en/verify.json'
@@ -57,6 +59,7 @@ i18n.use(initReactI18next).init({
       blog: enBlog,
       team: enTeam,
       calculator: enCalculator,
+      property_deal: enPropertyDeal,
       not_found: enNotFound,
       verify: enVerify,
       property_detail: enPropertyDetail,
@@ -79,6 +82,7 @@ i18n.use(initReactI18next).init({
       blog: esBlog,
       team: esTeam,
       calculator: esCalculator,
+      property_deal: esPropertyDeal,
       not_found: esNotFound,
       verify: esVerify,
       property_detail: esPropertyDetail,
@@ -91,7 +95,7 @@ i18n.use(initReactI18next).init({
   },
   lng: 'en',
   fallbackLng: 'en',
-  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals'],
+  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'property_deal', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })
