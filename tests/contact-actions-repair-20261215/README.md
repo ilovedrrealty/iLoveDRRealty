@@ -1,0 +1,13 @@
+This lane checks the reviewed Contact repair against one actual Next static export with the public assistant flag OFF. It does not activate any deployment configuration. Root owns its first reviewed push on `codex/contact-actions-repair-20261215`; the exact repository, push SHA, first attempt and workflow SHA must agree.
+
+The existing accepted source guard is copied byte-identical (its historical `ASSISTANT_UI_SOURCE` log prefix remains). The runner reuses the reviewed checkout/upload action SHAs, Node24.22.1 image digest, Playwright image digest and SHA512-pinned playwright-core1.64.1 package. Checkout credentials are not persisted. Only dependency installation and exact public package/image retrieval use network access; application checks run in the owned loopback fixture namespace, with no secrets, real backend or provider access. Source/archive bytes and owned cleanup are checked after every phase.
+
+Finite scope:
+
+- Exactly5 focused TAP cases from `tests/contact-actions.test.cjs`, zero failures/skips; strict Landing typecheck; one actual Next build/export. No Dashboard or second ON build.
+- Four contexts: EN/ES at390/1280. Each makes a normal measurement Decline, waits for a synthetic legacy settings override to be applied, edits only synthetic contact drafts and leaves consent unchecked.
+- Each checks8 categories: compiled page, legacy-copy isolation, three named public-destination links, private draft exclusion from URLs, actual Tab/Shift+Tab focus, retained drafts/consent, three card geometries and zero writes/external navigation. There are20 focus receipts and12 geometry receipts total.
+- WhatsApp, telephone and Maps anchors are inspected and focused; never clicked or activated. No form is submitted. Every unexpected owned write, external navigation/write or browser error fails the lane. External fonts/images/Tidio/Google script requests are intercepted and aborted; the OFF Tidio script element remains present. No remote asset/font or OS dialer/WhatsApp behavior is claimed.
+- Four bounded full-page PNGs and `review.json` form the only artifact, at most12MiB and one-day retention. They contain synthetic input canaries only. Both aggregate file-manifest SHA and actual review.json byte SHA are printed distinctly. Geometry/source acceptance is not visual quality acceptance; Root must inspect the actual four PNGs.
+
+No local install, full build, browser or hosted run is part of preparing these files. Browser evidence remains unrun until Root commits/pushes the reviewed candidate. No general network-idle readiness waits, forced clicks, provider sends, calendar booking, account changes or product-code alterations are introduced by this lane.

@@ -5,7 +5,7 @@ import { useNav } from '../hooks/useNav'
 import { useSearchParams } from 'next/navigation'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Home, TrendingUp } from 'lucide-react'
-import { I, CHANNELS } from '../data/contactData'
+import { I, CONTACT_ACTIONS, whatsappDraftHref } from '../data/contactData'
 import { PhoneInput } from 'react-international-phone'
 import 'react-international-phone/style.css'
 import { isValidPhoneNumber } from 'libphonenumber-js'
@@ -37,11 +37,9 @@ const SELLER_INTEREST_VALUES = [
 
 export default function Contact() {
   const contactHero = useWebsiteImage('contact_hero', 'https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1600&q=80&auto=format&fit=crop')
-  const contactStory = useWebsiteImage('contact_story', 'https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80&auto=format&fit=crop')
   const go = useNav()
   const { t, i18n } = useTranslation('contact')
   const searchParams = useSearchParams()
-  const channelsText = t('channels.items', { returnObjects: true }) as Array<{ title: string; desc: string; value: string }>
   const buyerInterestOptions = t('form.interest_options', { returnObjects: true }) as string[]
   const sellerInterestOptions = t('form.interest_options_selling', { returnObjects: true }) as string[]
 
@@ -164,35 +162,28 @@ export default function Contact() {
             </div>
 
             <div className="flex flex-col gap-3.5">
-              {CHANNELS.map((ch, i) => (
-                <div key={i} className="bg-paper border border-line-soft rounded-xl p-5 flex gap-4 items-start">
+              {CONTACT_ACTIONS.map(ch => (
+                <a key={ch.id}
+                  href={ch.id === 'whatsapp' ? whatsappDraftHref(t('actions.whatsapp.draft')) : ch.href}
+                  aria-label={`${t(`actions.${ch.id}.action`)} · ${ch.value}`}
+                  target={ch.external ? '_blank' : undefined}
+                  rel={ch.external ? 'noopener noreferrer' : undefined}
+                  referrerPolicy={ch.external ? 'no-referrer' : undefined}
+                  className="bg-paper border border-line-soft rounded-xl p-5 flex gap-4 items-start no-underline hover:border-sea focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sea">
                   <div className="w-11.5 h-11.5 rounded-lg bg-paper2 grid place-items-center shrink-0"
                     style={{ color: ch.color }}>
                     <Icon d={ch.icon} size={22} />
                   </div>
-                  <div>
-                    <div className="font-bold text-3.75 text-ink mb-0.5">{channelsText[i]?.title ?? ch.title}</div>
-                    <div className="text-[12.5px] text-dim mb-1.5">{channelsText[i]?.desc ?? ch.desc}</div>
-                    <div className="text-[13.5px] font-semibold text-sea">{channelsText[i]?.value ?? ch.value}</div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-3.75 text-ink mb-0.5">{t(`actions.${ch.id}.title`)}</div>
+                    <div className="text-[12.5px] text-dim mb-1.5">{t(`actions.${ch.id}.description`)}</div>
+                    <div className="text-[13.5px] font-semibold text-sea break-words">{ch.value}</div>
+                    <div className="text-xs font-semibold text-sea mt-2">{t(`actions.${ch.id}.action`)} <span aria-hidden="true">↗</span></div>
                   </div>
-                </div>
+                </a>
               ))}
             </div>
 
-            {/* Map placeholder */}
-            <div className="mt-6 rounded-xl overflow-hidden border border-line">
-              <div className="h-45 flex flex-col items-center justify-center gap-2 text-white relative overflow-hidden"
-                style={{ backgroundImage: `url(${contactStory})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
-                <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(0,58,115,.72) 0%, rgba(11,99,171,.6) 50%, rgba(26,122,191,.55) 100%)' }} />
-                <div className="relative text-white/50 text-2.75 tracking-widest uppercase">{t('map.placeholder')}</div>
-                <div className="relative"><Icon d={I.map} size={28} /></div>
-                <div className="relative text-white/70 text-3.25 font-medium">Sosúa, Puerto Plata · Santo Domingo</div>
-              </div>
-              <div className="bg-paper2 py-3.5 px-4.5 flex flex-wrap gap-x-4.5 gap-y-2 text-3.25 text-ink2">
-                <span><Icon d={I.map} size={14} /> <strong>{t('map.north_label')}</strong> {t('map.north_val')}</span>
-                <span><Icon d={I.map} size={14} /> <strong>{t('map.capital_label')}</strong> {t('map.capital_val')}</span>
-              </div>
-            </div>
           </div>
 
           {/* Right — form */}
@@ -200,8 +191,8 @@ export default function Contact() {
             {sent ? (
               <div className="text-center py-10 px-5">
                 <div className="text-5xl mb-4">✅</div>
-                <h3 className="font-sans text-2xl font-bold text-ink mb-2.5">{t('success.heading')}</h3>
-                <p className="text-[14.5px] text-ink2 leading-[1.6] mb-6">{t('success.sub')}</p>
+                <h3 className="font-sans text-2xl font-bold text-ink mb-2.5">{t('success.received_heading')}</h3>
+                <p className="text-[14.5px] text-ink2 leading-[1.6] mb-6">{t('success.received_sub')}</p>
                 <button onClick={() => go('search')} className="font-sans text-sm font-semibold cursor-pointer py-3 px-7 rounded-full bg-coral text-white border-none">
                   {t('success.browse')}
                 </button>
