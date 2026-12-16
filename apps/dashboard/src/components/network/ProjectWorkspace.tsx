@@ -10,77 +10,200 @@ import { DueWorkReminders } from './DueWorkReminders'
 import { HistoryShareCreateControl } from './HistoryShareCreate'
 import { HistoryWorkMetadata } from './HistorySharing'
 import type { HistoryShareSource } from '../../api/historyShares'
+import { getMe } from '../../api/auth'
+import { PROJECT_BODY_LIFETIME_MS, PROJECT_CREATION_RETIRED_EVENT, projectCreationContinuity, type ProjectCreationReference } from '../../lib/projectCreationContinuity'
 
 type Catalog = ProfessionalOptions & { property_classes?: { id: string; label: { en: string; es: string } }[] }
 const PROJECT_STATUSES = ['open', 'in_progress', 'completed', 'archived'] as const
 const MILESTONE_STATUSES = ['open', 'in_progress', 'completed', 'cancelled'] as const
 
-export function ProjectList({ options, canCreate, onOpen, initialPropertyId }: { options: Catalog; canCreate: boolean; onOpen: (id: string) => void; initialPropertyId?: string }) {
+export function ProjectList({ options, canCreate, onOpen, initialPropertyId, actorContext }: { options: Catalog; canCreate: boolean; onOpen: (id: string) => void; initialPropertyId?: string; actorContext: string }) {
   const { t, i18n } = useTranslation('property_network')
-  const [page, setPage] = useState(1), [creating, setCreating] = useState(!!initialPropertyId), [revision, setRevision] = useState(0)
+  const [page, setPage] = useState(1), [creating, setCreating] = useState(() => {
+    if (initialPropertyId) return true
+    const [actor, role] = actorContext.split(':')
+    try { return !!projectCreationContinuity(() => window.sessionStorage).read(actor, `${role}:${canCreate}:all`) }
+    catch { return true } // Show an honest storage failure, never silently start afresh.
+  }), [revision, setRevision] = useState(0)
   const read = useNetworkRead(`projects:${page}:${revision}`, signal => getProjects({ page }, signal))
   const data = read.data, busy = read.checking, error = read.error ? networkError(read.error) : ''
   return <div className="space-y-5"><div className="flex flex-wrap justify-between gap-3"><p className="max-w-3xl text-sm leading-relaxed text-ink2">{t('projects_intro')}</p><button className={NETWORK_PRIMARY} onClick={() => { if (!creating || allowNetworkNavigation()) setCreating(value => !value) }} aria-expanded={creating}>{t(creating ? 'close_form' : 'create_project')}</button></div><NetworkFreshness read={{ ...read, refresh: () => setRevision(value => value+1) }} />
-    {creating ? <ProjectCreate options={options} canUseListings={canCreate} initialPropertyId={initialPropertyId} onCreated={onOpen} /> : null}
+    {creating ? <ProjectCreate options={options} canUseListings={canCreate} initialPropertyId={initialPropertyId} onCreated={onOpen} actorContext={actorContext} /> : null}
     {busy ? <p role="status">{t('loading')}</p> : null}{error ? <p role="alert" className="text-sm text-red-800">{t(error)}</p> : null}
     {data ? <><div className="grid gap-4 md:grid-cols-2">{data.items.map(project => <article key={project.id} className="min-w-0 rounded-2xl border border-line bg-paper p-5"><p className="text-xs font-semibold text-sea">{project.property_title ?? project.listing_title}</p><h2 className="mt-2 break-words text-xl font-bold text-ink">{project.title}</h2><p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink2 line-clamp-3">{project.summary}</p><p className="mt-3 text-xs text-dim">{t(`statuses.${project.status}`)} · {t(project.property_id && project.my_role === 'owner' ? 'registry.project_custodian' : `roles.${project.my_role}`)}</p><p className="mt-2 text-sm font-semibold text-ink">{project.progress.percent === null ? t('no_milestones') : t('progress', { completed: project.progress.completed, total: project.progress.total, percent: project.progress.percent.toLocaleString(i18n.language) })}</p><button className={NETWORK_BUTTON+' mt-4'} onClick={() => onOpen(project.id)}>{t('open_project')}</button></article>)}</div>{!data.items.length ? <p className="rounded-xl bg-paper p-5 text-sm text-dim">{t('projects_empty')}</p> : null}<NetworkPagination page={page} total={data.total} busy={busy} onChange={setPage} /></> : null}
   </div>
 }
 
-export function ProjectCreate({ options, onCreated, canUseListings = true, initialPropertyId }: { options: Catalog; onCreated: (id: string) => void; canUseListings?: boolean; initialPropertyId?: string }) {
+type ProjectCreateProps = { options: Catalog; onCreated: (id: string) => void; canUseListings?: boolean; initialPropertyId?: string; actorContext: string }
+export function ProjectCreate(props: ProjectCreateProps) {
+  // Retire the old component and its asynchronous results on actor/source-scope changes.
+  return <ProjectCreateForm key={`${props.actorContext}:${props.canUseListings !== false}:${props.initialPropertyId ?? ''}`} {...props} />
+}
+function ProjectCreateForm({ options, onCreated, canUseListings = true, initialPropertyId, actorContext }: ProjectCreateProps) {
   const { t, i18n } = useTranslation('property_network')
-  const [source, setSource] = useState<'listing' | 'private'>(initialPropertyId || !canUseListings ? 'private' : 'listing'), [page, setPage] = useState(1)
-  const [listingId, setListingId] = useState(''), [propertyId, setPropertyId] = useState(initialPropertyId ?? ''), [title, setTitle] = useState(''), [summary, setSummary] = useState(''), [propertyClass, setPropertyClass] = useState(''), [categories, setCategories] = useState<string[]>([])
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [pending, setPending] = useState<CreateProjectInput | null>(null), [savedId, setSavedId] = useState(''), [checkedAbsent, setCheckedAbsent] = useState(false)
-  const key = useRef(crypto.randomUUID()), alive = useRef(true), request = useRef<AbortController | null>(null)
-  useEffect(() => { alive.current = true; return () => { alive.current = false; request.current?.abort() } }, [])
-  const listings = useNetworkRead(`project-listings:${page}`, signal => getNetworkProperties({ page }, signal), source === 'listing' && canUseListings)
-  const registry = useNetworkRead(`project-registry:${page}`, signal => getPrivateProperties({ page, status: 'active' }, signal), source === 'private')
-  const initial = useNetworkRead(`project-initial-registry:${initialPropertyId ?? ''}`, signal => getPrivateProperty(initialPropertyId!, signal), source === 'private' && !!initialPropertyId)
+  const [actor, role] = actorContext.split(':')
+  const context = `${role}:${canUseListings}:${initialPropertyId ?? 'all'}`
+  const continuity = useRef(projectCreationContinuity(() => window.sessionStorage))
+  const [bootstrap, setBootstrap] = useState(() => {
+    try { return { reference: continuity.current.read(actor, context), unavailable: false } }
+    catch { return { reference: null, unavailable: true } }
+  })
+  const [reference, setReference] = useState<ProjectCreationReference | null>(bootstrap.reference)
+  const [storageError, setStorageError] = useState(bootstrap.unavailable)
+  const restored = bootstrap.reference?.body
+  const [source, setSource] = useState<'listing' | 'private'>(bootstrap.reference?.source_kind ?? (initialPropertyId || !canUseListings ? 'private' : 'listing')), [page, setPage] = useState(1)
+  const [listingId, setListingId] = useState(restored?.listing_id ?? ''), [propertyId, setPropertyId] = useState(restored?.property_id ?? initialPropertyId ?? '')
+  const [title, setTitle] = useState(restored?.title ?? ''), [summary, setSummary] = useState(restored?.summary ?? ''), [propertyClass, setPropertyClass] = useState(restored?.property_class ?? '')
+  const [categories, setCategories] = useState<string[]>(restored?.service_category_ids ?? [])
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [savedId, setSavedId] = useState(''), [checkedAbsent, setCheckedAbsent] = useState(false)
+  const alive = useRef(true), request = useRef<AbortController | null>(null), locked = useRef(false), generation = useRef(0)
+  const retained = useRef<CreateProjectInput | null>(restored ?? null), currentReference = useRef(reference)
+  useEffect(() => {
+    alive.current = true
+    const retired = () => retireBody()
+    window.addEventListener(PROJECT_CREATION_RETIRED_EVENT, retired)
+    return () => { alive.current = false; generation.current++; request.current?.abort(); window.removeEventListener(PROJECT_CREATION_RETIRED_EVENT, retired) }
+  }, [])
+  const canReadSource = !reference || !!reference.body
+  const listings = useNetworkRead(`project-listings:${page}`, signal => getNetworkProperties({ page }, signal), source === 'listing' && canUseListings && canReadSource && !storageError)
+  const registry = useNetworkRead(`project-registry:${page}`, signal => getPrivateProperties({ page, status: 'active' }, signal), source === 'private' && canReadSource && !storageError)
+  const initial = useNetworkRead(`project-initial-registry:${initialPropertyId ?? ''}`, signal => getPrivateProperty(initialPropertyId!, signal), source === 'private' && !!initialPropertyId && canReadSource && !storageError)
   const selected = registry.data?.items.find(item => item.id === propertyId) ?? (initial.data?.id === propertyId ? initial.data : undefined)
-  useEffect(() => { if (selected && !propertyClass && !pending) setPropertyClass(selected.property_class) }, [selected, propertyClass, pending])
-  useNetworkDraftGuard(!!title || !!summary || !!listingId || !!propertyId || categories.length > 0 || pending !== null, busy)
+  useEffect(() => { if (selected && !propertyClass && !reference) setPropertyClass(selected.property_class) }, [selected, propertyClass, reference])
+  useNetworkDraftGuard(!!title || !!summary || !!listingId || !!propertyId || categories.length > 0 || reference !== null, busy)
   useEffect(() => { if (savedId && !busy) onCreated(savedId) }, [savedId, busy, onCreated])
   const sourceRead = source === 'listing' ? listings : registry
   const sourceError = sourceRead.error ? networkError(sourceRead.error) : initial.error ? networkError(initial.error) : ''
   const access = useRef(true)
   access.current = sourceError !== 'error_access' && error !== 'error_access'
-  useEffect(() => { if (!access.current) request.current?.abort() }, [sourceError, error])
-  const allowedSource = source === 'listing' ? canUseListings && listings.data?.items.some(item => item.id === listingId) : !!selected?.can_create_project && selected.status === 'active' && selected.property_class === propertyClass
-  const blocked = busy || pending !== null
-  function completed(id: string) { setPending(null); setTitle(''); setSummary(''); setCategories([]); setListingId(''); setPropertyId(''); setSavedId(id) }
-  async function save() {
-    if (busy || error === 'error_access' || error === 'error_conflict' || !pending && (!allowedSource || !title.trim() || !propertyClass || !categories.length || sourceRead.stale || sourceRead.error)) return
-    if (pending && !pending.property_id) return
-    const input = pending ?? { ...(source === 'private' ? { property_id: propertyId, submission_id: key.current } : { listing_id: listingId }), title: title.trim(), summary: summary.trim(), property_class: propertyClass, service_category_ids: categories }
-    setPending(input)
-    setBusy(true); setError('')
-    const controller = new AbortController(); request.current = controller
-    try { const project = await createProject(input, controller.signal); if (alive.current && access.current && !controller.signal.aborted) completed(project.id) }
-    catch (cause) { if (alive.current && !controller.signal.aborted) setError(networkError(cause)) }
-    finally { if (alive.current) setBusy(false) }
+  function retireBody() {
+    generation.current++; request.current?.abort(); request.current = null; locked.current = false; setBusy(false)
+    retained.current = null
+    setBootstrap({ reference: null, unavailable: false })
+    setTitle(''); setSummary(''); setListingId(''); setPropertyId(''); setPropertyClass(''); setCategories([]); setSavedId('')
+    if (currentReference.current) { currentReference.current = { ...currentReference.current, body: null }; setReference(currentReference.current) }
+    try { continuity.current.retireBodies() } catch { setStorageError(true) }
   }
-  async function checkResult() {
-    if (!pending?.submission_id || busy) return
+  useEffect(() => { if (!access.current) { request.current?.abort(); setError('error_access'); retireBody() } }, [sourceError, error])
+  useEffect(() => {
+    if (!reference?.body) return
+    const timer = window.setTimeout(retireBody, Math.max(0, reference.created_at + PROJECT_BODY_LIFETIME_MS - Date.now()))
+    return () => window.clearTimeout(timer)
+    // The original attempt's deadline never extends after a retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reference?.submission_id, !!reference?.body])
+  const allowedSource = source === 'listing' ? canUseListings && listings.data?.items.some(item => item.id === listingId) : !!selected?.can_create_project && selected.status === 'active' && selected.property_class === propertyClass
+  const blocked = busy || reference !== null || storageError
+  async function sameActor(active: () => boolean) {
+    if (!active()) return false
+    const user = await getMe()
+    if (!active()) return false
+    if (user.id !== actor || user.role !== role) { retireBody(); setError('error_access'); return false }
+    return access.current
+  }
+  function reconcile(attempt: ProjectCreationReference, requireBody: boolean): CreateProjectInput | true | false {
+    try {
+      const saved = continuity.current.read(actor, context)
+      if (!saved || saved.submission_id !== attempt.submission_id || saved.source_kind !== attempt.source_kind || saved.source_id !== attempt.source_id) {
+        retireBody(); setStorageError(true); return false
+      }
+      if (!requireBody) {
+        if (!saved.body && retained.current) { retireBody(); return false }
+        return true
+      }
+      // Re-read after each awaited preflight, immediately before dispatch. A
+      // delayed identity response cannot revive an expired or retired closure.
+      if (!saved.body || saved.scope !== context || Date.now() >= saved.created_at + PROJECT_BODY_LIFETIME_MS
+        || !retained.current || JSON.stringify(saved.body) !== JSON.stringify(retained.current)) {
+        retireBody(); return false
+      }
+      return saved.body
+    } catch { retireBody(); setStorageError(true); return false }
+  }
+  function completed(id: string) {
+    const attempt = currentReference.current
+    if (!attempt) throw new Error('Missing project recovery reference')
+    try { continuity.current.clear(actor, attempt.submission_id) }
+    catch (cause) { setStorageError(true); throw cause }
+    currentReference.current = null; retained.current = null; setReference(null)
+    setBootstrap({ reference: null, unavailable: false })
+    setTitle(''); setSummary(''); setCategories([]); setListingId(''); setPropertyId(''); setSavedId(id)
+  }
+  function restoreStorage() {
+    if (locked.current) return
+    try {
+      const restoredReference = continuity.current.read(actor, context)
+      currentReference.current = restoredReference; retained.current = restoredReference?.body ?? null
+      setReference(restoredReference); setStorageError(false)
+      if (restoredReference) {
+        const input = restoredReference.body
+        setSource(restoredReference.source_kind); setListingId(input?.listing_id ?? ''); setPropertyId(input?.property_id ?? '')
+        setTitle(input?.title ?? ''); setSummary(input?.summary ?? ''); setPropertyClass(input?.property_class ?? ''); setCategories(input?.service_category_ids ?? [])
+      }
+    } catch { setStorageError(true) }
+  }
+  async function save() {
+    if (locked.current || !access.current || busy || storageError || error === 'error_conflict'
+      || currentReference.current && !retained.current
+      || !retained.current && (!allowedSource || !title.trim() || !propertyClass || !categories.length || sourceRead.stale || sourceRead.error)) return
+    const input = retained.current ?? { ...(source === 'private' ? { property_id: propertyId } : { listing_id: listingId }), submission_id: crypto.randomUUID(), title: title.trim(), summary: summary.trim(), property_class: propertyClass, service_category_ids: [...categories] }
+    locked.current = true
+    if (!currentReference.current) {
+      try { const claimed = continuity.current.claim(actor, context, input); currentReference.current = claimed; retained.current = claimed.body; setReference(claimed) }
+      catch { locked.current = false; setStorageError(true); return }
+    }
     setBusy(true); setError(''); setCheckedAbsent(false)
     const controller = new AbortController(); request.current = controller
-    try { const project = await getProjectSubmission(pending.submission_id, controller.signal); if (project.property_id?.toLowerCase() !== pending.property_id?.toLowerCase()) throw new Error('Unconfirmed project source'); if (alive.current && access.current && !controller.signal.aborted) completed(project.id) }
-    catch (cause) { if (alive.current && !controller.signal.aborted) { if (isAxiosError(cause) && cause.response?.status === 404) setCheckedAbsent(true); else setError(networkError(cause)) } }
-    finally { if (alive.current) setBusy(false) }
+    const epoch = generation.current, attempt = currentReference.current!
+    const active = () => alive.current && generation.current === epoch && !controller.signal.aborted
+    try {
+      if (!await sameActor(active)) return
+      const dispatchBody = reconcile(attempt, true)
+      if (!active() || !dispatchBody || dispatchBody === true) return
+      const project = await createProject(dispatchBody, controller.signal)
+      if (active() && await sameActor(active) && active()) completed(project.id)
+    } catch (cause) { if (active()) setError(networkError(cause)) }
+    finally { if (generation.current === epoch) { locked.current = false; if (alive.current) setBusy(false) } }
+  }
+  async function checkResult() {
+    const attempt = currentReference.current
+    if (!attempt || locked.current || !access.current || busy || storageError) return
+    locked.current = true; setBusy(true); setError(''); setCheckedAbsent(false)
+    const controller = new AbortController(); request.current = controller
+    const epoch = generation.current
+    const active = () => alive.current && generation.current === epoch && !controller.signal.aborted
+    try {
+      if (!await sameActor(active) || !reconcile(attempt, false) || !active()) return
+      const project = await getProjectSubmission(attempt.submission_id, controller.signal)
+      if (project.property_id?.toLowerCase() !== (attempt.source_kind === 'private' ? attempt.source_id : undefined)
+        || project.listing_id?.toLowerCase() !== (attempt.source_kind === 'listing' ? attempt.source_id : undefined)) throw new Error('Unconfirmed project source')
+      if (active() && await sameActor(active) && active()) completed(project.id)
+    } catch (cause) {
+      if (active()) {
+        if (isAxiosError(cause) && cause.response?.status === 404) setCheckedAbsent(true)
+        else setError(networkError(cause))
+      }
+    } finally { if (generation.current === epoch) { locked.current = false; if (alive.current) setBusy(false) } }
   }
   if (error === 'error_access' || sourceError === 'error_access') return <p role="alert" className="text-sm text-red-800">{t('error_access')}</p>
-  return <NetworkPanel title={t('create_project')}><form onSubmit={event => { event.preventDefault(); void save() }} className="space-y-4"><fieldset disabled={blocked} className="space-y-4">
-    <p className="text-xs text-dim">{t('project_private')}</p><label className="block text-sm font-semibold">{t('registry.project_source')}<select className={NETWORK_FIELD} value={source} onChange={event => { if (allowNetworkNavigation()) { setSource(event.target.value as typeof source); setPage(1); setListingId(''); setPropertyId(''); setPropertyClass('') } }}><option value="private">{t('registry.private_source')}</option>{canUseListings ? <option value="listing">{t('registry.listing_source')}</option> : null}</select></label>
-    <NetworkFreshness read={sourceRead} />{sourceError ? <p role="alert">{t(sourceError)}</p> : null}
-    {source === 'listing' ? <label className="block text-sm font-semibold text-ink">{t('property')}<select className={NETWORK_FIELD} value={listingId} required onChange={event => setListingId(event.target.value)}><option value="">{t('choose_property')}</option>{listings.data?.items.map(property => <option key={property.id} value={property.id}>{property.title} · {property.location}</option>)}</select></label> : <><p className="text-xs text-dim">{t('registry.unverified')}</p><label className="block text-sm font-semibold">{t('registry.choose_private')}<select className={NETWORK_FIELD} value={propertyId} required onChange={event => { setPropertyId(event.target.value); setPropertyClass(registry.data?.items.find(item => item.id === event.target.value)?.property_class ?? '') }}><option value="">{t('registry.choose_private')}</option>{registry.data?.items.filter(item => item.can_create_project).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}{initial.data?.can_create_project && !registry.data?.items.some(item => item.id === initial.data!.id) ? <option value={initial.data.id}>{initial.data.title}</option> : null}</select></label>{selected && selected.property_class !== propertyClass ? <button className={NETWORK_BUTTON} type="button" onClick={() => setPropertyClass(selected.property_class)}>{t('registry.use_current_class')}</button> : null}</>}
-    {sourceRead.data ? <NetworkPagination page={page} total={sourceRead.data.total} busy={sourceRead.checking} onChange={value => { setPage(value); setListingId(''); setPropertyId(''); setPropertyClass('') }} /> : !sourceError ? <p role="status" className="text-sm">{t('loading_properties')}</p> : null}
-    {source === 'private' && registry.data && !registry.data.items.some(item => item.can_create_project) && !initial.data?.can_create_project ? <p role="status" className="text-sm text-dim">{t('registry.no_active_source')}</p> : null}
-    <label className="block text-sm font-semibold text-ink">{t('title')}<input className={NETWORK_FIELD} value={title} onChange={event => setTitle(event.target.value)} maxLength={180} required /></label>
-    <label className="block text-sm font-semibold text-ink">{t('summary')}<textarea className={NETWORK_FIELD} value={summary} onChange={event => setSummary(event.target.value)} maxLength={4000} rows={3} /></label>
-    <label className="block text-sm font-semibold text-ink">{t('property_class')}<select className={NETWORK_FIELD} value={propertyClass} required disabled={source === 'private'} onChange={event => setPropertyClass(event.target.value)}><option value="">{t('choose_class')}</option>{options.property_classes?.map(option => <option key={option.id} value={option.id}>{professionalLabel(option.label, i18n.language)}</option>)}</select></label>
-    <fieldset className="rounded-xl border border-line p-3"><legend className="text-sm font-semibold text-ink">{t('services')}</legend><div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{options.categories.map(option => <label key={option.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={categories.includes(option.id)} disabled={!categories.includes(option.id) && categories.length >= 8} onChange={event => setCategories(current => event.target.checked ? [...current, option.id] : current.filter(id => id !== option.id))} />{professionalLabel(option.label, i18n.language)}</label>)}</div></fieldset>
-    <button className={NETWORK_PRIMARY} disabled={!allowedSource || !title.trim() || !propertyClass || !categories.length || sourceRead.stale || !!sourceRead.error} type="submit">{t(busy ? 'saving' : 'create_project')}</button>
-  </fieldset>{error ? <p role="alert" className="text-sm text-red-800">{t(error)}</p> : null}{pending ? <><p role="status" className="text-sm text-amber-950">{t(pending.property_id ? 'registry.uncertain_project' : 'reload_before_new_project')}</p>{pending.property_id ? <div className="flex flex-wrap gap-3"><button type="button" className={NETWORK_BUTTON} disabled={busy} onClick={() => void checkResult()}>{t('registry.check_result')}</button><button type="button" className={NETWORK_BUTTON} disabled={busy || error === 'error_conflict'} onClick={() => void save()}>{t('registry.retry_same_project')}</button>{checkedAbsent ? <p role="status" className="text-sm text-dim">{t('registry.not_found_project')}</p> : null}</div> : null}</> : null}</form></NetworkPanel>
+  return <NetworkPanel title={t('create_project')}><form onSubmit={event => { event.preventDefault(); void save() }} className="space-y-4">
+    {storageError ? <div className="space-y-3"><p role="alert" className="text-sm text-red-800">{t('project_recovery.storage_unavailable')}</p><button type="button" className={NETWORK_BUTTON} disabled={busy} onClick={restoreStorage}>{t('project_recovery.reload_reference')}</button></div> : null}
+    {(!reference || reference.body) && !storageError ? <fieldset disabled={blocked} className="space-y-4">
+      <p className="text-xs text-dim">{t('project_private')}</p><label className="block text-sm font-semibold">{t('registry.project_source')}<select className={NETWORK_FIELD} value={source} onChange={event => { if (allowNetworkNavigation()) { setSource(event.target.value as typeof source); setPage(1); setListingId(''); setPropertyId(''); setPropertyClass('') } }}><option value="private">{t('registry.private_source')}</option>{canUseListings ? <option value="listing">{t('registry.listing_source')}</option> : null}</select></label>
+      <NetworkFreshness read={sourceRead} />{sourceError ? <p role="alert">{t(sourceError)}</p> : null}
+      {source === 'listing' ? <label className="block text-sm font-semibold text-ink">{t('property')}<select className={NETWORK_FIELD} value={listingId} required onChange={event => setListingId(event.target.value)}><option value="">{t('choose_property')}</option>{listings.data?.items.map(property => <option key={property.id} value={property.id}>{property.title} · {property.location}</option>)}</select></label> : <><p className="text-xs text-dim">{t('registry.unverified')}</p><label className="block text-sm font-semibold">{t('registry.choose_private')}<select className={NETWORK_FIELD} value={propertyId} required onChange={event => { setPropertyId(event.target.value); setPropertyClass(registry.data?.items.find(item => item.id === event.target.value)?.property_class ?? '') }}><option value="">{t('registry.choose_private')}</option>{registry.data?.items.filter(item => item.can_create_project).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}{initial.data?.can_create_project && !registry.data?.items.some(item => item.id === initial.data!.id) ? <option value={initial.data.id}>{initial.data.title}</option> : null}</select></label>{selected && selected.property_class !== propertyClass ? <button className={NETWORK_BUTTON} type="button" onClick={() => setPropertyClass(selected.property_class)}>{t('registry.use_current_class')}</button> : null}</>}
+      {sourceRead.data ? <NetworkPagination page={page} total={sourceRead.data.total} busy={sourceRead.checking} onChange={value => { setPage(value); setListingId(''); setPropertyId(''); setPropertyClass('') }} /> : !sourceError ? <p role="status" className="text-sm">{t('loading_properties')}</p> : null}
+      {source === 'private' && registry.data && !registry.data.items.some(item => item.can_create_project) && !initial.data?.can_create_project ? <p role="status" className="text-sm text-dim">{t('registry.no_active_source')}</p> : null}
+      <label className="block text-sm font-semibold text-ink">{t('title')}<input className={NETWORK_FIELD} value={title} onChange={event => setTitle(event.target.value)} maxLength={180} required /></label>
+      <label className="block text-sm font-semibold text-ink">{t('summary')}<textarea className={NETWORK_FIELD} value={summary} onChange={event => setSummary(event.target.value)} maxLength={4000} rows={3} /></label>
+      <label className="block text-sm font-semibold text-ink">{t('property_class')}<select className={NETWORK_FIELD} value={propertyClass} required disabled={source === 'private'} onChange={event => setPropertyClass(event.target.value)}><option value="">{t('choose_class')}</option>{options.property_classes?.map(option => <option key={option.id} value={option.id}>{professionalLabel(option.label, i18n.language)}</option>)}</select></label>
+      <fieldset className="rounded-xl border border-line p-3"><legend className="text-sm font-semibold text-ink">{t('services')}</legend><div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{options.categories.map(option => <label key={option.id} className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={categories.includes(option.id)} disabled={!categories.includes(option.id) && categories.length >= 8} onChange={event => setCategories(current => event.target.checked ? [...current, option.id] : current.filter(id => id !== option.id))} />{professionalLabel(option.label, i18n.language)}</label>)}</div></fieldset>
+      <p className="text-xs text-dim">{t('project_recovery.tab_retention')}</p>
+      <button className={NETWORK_PRIMARY} disabled={!allowedSource || !title.trim() || !propertyClass || !categories.length || sourceRead.stale || !!sourceRead.error} type="submit">{t(busy ? 'saving' : 'create_project')}</button>
+    </fieldset> : null}
+    {error ? <p role="alert" className="text-sm text-red-800">{t(error)}</p> : null}
+    {reference && !storageError ? <div className="space-y-3"><p role="status" className="text-sm text-amber-950">{t(reference.body ? 'registry.uncertain_project' : 'project_recovery.reference_only')}</p><div className="flex flex-wrap gap-3"><button type="button" className={NETWORK_BUTTON} disabled={busy} onClick={() => void checkResult()}>{t('registry.check_result')}</button>{reference.body ? <button type="button" className={NETWORK_BUTTON} disabled={busy || error === 'error_conflict'} onClick={() => void save()}>{t('registry.retry_same_project')}</button> : null}</div>{checkedAbsent ? <p role="status" className="text-sm text-dim">{t(reference.body ? 'registry.not_found_project' : 'project_recovery.reference_not_found')}</p> : null}</div> : null}
+  </form></NetworkPanel>
 }
 
 export function ProjectDetail({ id, onBack, onHistorySent, historyCategories = [] }: {

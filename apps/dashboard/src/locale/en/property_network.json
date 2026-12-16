@@ -913,5 +913,12 @@
       "photos": "Photos",
       "about": "About"
     }
+  },
+  "project_recovery": {
+    "storage_unavailable": "This tab cannot safely retain or read the project save reference. No new save will be sent. Restore browser session storage and reload the reference; do not create another copy.",
+    "reload_reference": "Reload save reference",
+    "tab_retention": "After you choose Create, this tab retains only the exact project request for up to one hour so a reload can recover the same save. Signing out or changing account or source context removes the text. An unresolved save reference remains until its result is confirmed.",
+    "reference_only": "A previous project save is still unconfirmed. Its private text is no longer retained. Check the original save reference; a new project or automatic retry will not be sent.",
+    "reference_not_found": "The original reference did not return an accessible project. It remains unresolved, and this tab cannot safely resend its discarded text. Check again after the connection or access is restored; do not create another copy."
   }
 }

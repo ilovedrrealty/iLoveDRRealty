@@ -1,5 +1,6 @@
 import client from './axios'
 import type { UserInfo } from '../lib/auth'
+import { retireProjectCreationBodies } from '../lib/projectCreationContinuity'
 
 export async function getMe(): Promise<UserInfo> {
   const res = await client.get<UserInfo>('/auth/me')
@@ -7,6 +8,7 @@ export async function getMe(): Promise<UserInfo> {
 }
 
 export async function logout(): Promise<void> {
+  retireProjectCreationBodies()
   await client.post('/auth/logout')
 }
 

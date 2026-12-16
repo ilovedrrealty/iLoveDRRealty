@@ -913,5 +913,12 @@
       "photos": "Fotos",
       "about": "Información"
     }
+  },
+  "project_recovery": {
+    "storage_unavailable": "Esta pestaña no puede conservar o leer de forma segura la referencia del proyecto. No se enviará un nuevo guardado. Restablece el almacenamiento de sesión del navegador y vuelve a cargar la referencia; no crees otra copia.",
+    "reload_reference": "Volver a cargar la referencia",
+    "tab_retention": "Después de elegir Crear, esta pestaña conserva solo la solicitud exacta del proyecto durante una hora como máximo para recuperar el mismo guardado al recargar. Al cerrar sesión o cambiar de cuenta o contexto de origen, se elimina el texto. La referencia pendiente permanece hasta confirmar el resultado.",
+    "reference_only": "Un guardado anterior del proyecto sigue sin confirmarse. Su texto privado ya no se conserva. Comprueba la referencia original; no se enviará un proyecto nuevo ni un reintento automático.",
+    "reference_not_found": "La referencia original no devolvió un proyecto accesible. Sigue sin resolverse y esta pestaña no puede reenviar de forma segura el texto descartado. Comprueba de nuevo cuando se restablezcan la conexión o el acceso; no crees otra copia."
   }
 }

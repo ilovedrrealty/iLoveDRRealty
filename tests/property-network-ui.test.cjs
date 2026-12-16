@@ -24,7 +24,7 @@ const project = changes => ({ id: ID, listing_id: LISTING, listing_title: 'Synth
  * event handlers are the actual component handlers. It is not DOM/browser proof.
  * No production client, fetch, provider, storage URL or customer fixture is loaded.
  */
-function ui(relative, exported, props, responses = {}, language = 'en', observeTree = () => {}) {
+function ui(relative, exported, props, responses = {}, language = 'en', observeTree = () => {}, environment = {}) {
   const frames = new Map(), moduleCache = new Map(), componentTypes = new WeakMap(), effects = [], calls = [], revoked = [], listeners = new Map()
   const translations = Object.fromEntries(['property_network', 'contact_share'].map(namespace => [namespace,
     JSON.parse(fs.readFileSync(path.join(root, sourceRoot, `locale/${language}/${namespace}.json`), 'utf8'))]))
@@ -135,8 +135,12 @@ function ui(relative, exported, props, responses = {}, language = 'en', observeT
     }
   } })
   const fakeLocation = { pathname: '/property-network', search: '', hash: '', origin: 'https://example.invalid' }
+  const sessionItems = new Map()
+  const sessionStorage = environment.sessionStorage ?? { getItem: key => sessionItems.get(key) ?? null,
+    setItem: (key, value) => sessionItems.set(key, String(value)), removeItem: key => sessionItems.delete(key) }
   const fakeWindow = {
     location: fakeLocation,
+    sessionStorage,
     addEventListener(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback) },
     removeEventListener(name, callback) { listeners.get(name)?.delete(callback) },
     dispatchEvent(event) { for (const callback of listeners.get(event.type) ?? []) callback(event); return !event.defaultPrevented },
@@ -187,6 +191,7 @@ function ui(relative, exported, props, responses = {}, language = 'en', observeT
         if (name.endsWith('/api/registryCustody')) return custodyApi
         if (name.endsWith('/api/socialGroups')) return groupApi
         if (name.endsWith('/api/professionals')) return { getProfessionalOptions: api.getProfessionalOptions }
+        if (name.endsWith('/api/auth')) return { getMe: api.getMe }
         if (name.endsWith('/api/propertyManagement')) return { todayInDR: () => '2026-01-02' }
         assert.ok(name.startsWith('.'), `Unapproved module dependency: ${name}`)
         const base = path.resolve(path.dirname(absolute), name)
@@ -228,7 +233,8 @@ function ui(relative, exported, props, responses = {}, language = 'en', observeT
   const text = value => Array.isArray(value) ? value.map(text).join('') : React.isValidElement(value)
     ? text(value.props.children)
     : value == null || value === false ? '' : String(value)
-  return { calls, revoked, t: lookup, render, settle, nodes, find, text, get html() { return html },
+  return { calls, revoked, sessionStorage, t: lookup, render, settle, nodes, find, text, get html() { return html },
+    retireProjectCreationBodies() { load(sourceRoot + 'lib/projectCreationContinuity.ts').retireProjectCreationBodies() },
     serviceContractError() { return new (load(sourceRoot + 'api/serviceWorkflow.ts').ServiceContractError)() },
     get visibleText() { return text(latestRoot) },
     get confirmations() { return confirmations }, allowLeave(value) { allowLeave = value },
@@ -1220,7 +1226,8 @@ test('actual buyer navigation opens only its capability-authorized private prope
 
 test('actual buyer project form selects private property without managed-listing reads and resolves uncertainty explicitly', async () => {
   const opened = []
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:buyer`, options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+    getMe: async () => ({ id: ID, role: 'buyer' }),
     getPrivateProperties: async () => registryPage([privateRecord()]),
     createProject: async () => { throw new Error('Synthetic uncertain response') },
     getProjectSubmission: async () => project({ listing_id: null, property_id: LISTING, property_title: 'Private synthetic property' }),
@@ -1240,6 +1247,7 @@ test('actual buyer project form selects private property without managed-listing
     assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
     await h.fire(h.find('button', node => h.text(node) === h.t('registry.check_result')), 'onClick')
     assert.equal(h.calls.find(call => call.name === 'getProjectSubmission').args[0], write.submission_id)
+    await h.settle()
     assert.deepEqual(opened, [ID])
     assert.ok(!h.calls.some(call => call.name === 'getNetworkProperties' || call.name === 'getPrivateProperty'))
   } finally { h.dispose() }
@@ -1247,7 +1255,8 @@ test('actual buyer project form selects private property without managed-listing
 
 test('actual project source switching drops the listing reference and submits only the selected private source', async () => {
   let created
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: true, onCreated() {} }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:owner`, options: registryCatalog, canUseListings: true, onCreated() {} }, {
+    getMe: async () => ({ id: ID, role: 'owner' }),
     getNetworkProperties: async () => page([{ id: PHOTO1, title: 'Managed synthetic listing', location: 'Synthetic area', type: 'villa' }]),
     getPrivateProperties: async () => registryPage([privateRecord()]),
     createProject: async input => { created = input; return project({ listing_id: null, property_id: LISTING, property_title: 'Private synthetic property' }) },
@@ -1312,7 +1321,8 @@ test('actual property list refresh preserves an open draft, pauses hidden reads 
 test('actual late project-create result cannot navigate after registry permission was revoked', async () => {
   let denied = false, resolveCreate
   const opened = []
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:buyer`, options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+    getMe: async () => ({ id: ID, role: 'buyer' }),
     getPrivateProperties: async () => { if (denied) throw { isAxiosError: true, response: { status: 403 } }; return registryPage([privateRecord()]) },
     createProject: async () => new Promise(resolve => { resolveCreate = resolve }),
   })
@@ -1768,4 +1778,247 @@ test('profile photo comments: transient read failure keeps the photo draft but b
     assert.equal(h.find('textarea').props.disabled, false)
     await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(writes, 1)
   } finally { h.dispose() }
+})
+
+
+const PROJECT_RECOVERY_KEY = 'ildr:project-create:v1'
+const listingProjectProps = onCreated => ({ actorContext: `${ID}:owner`, options: registryCatalog, canUseListings: true, onCreated })
+const listingProjectReads = () => ({ getMe: async () => ({ id: ID, role: 'owner' }),
+  getNetworkProperties: async () => page([{ id: LISTING, title: 'Synthetic managed listing', location: 'Synthetic area', type: 'villa' }]) })
+async function fillListingProject(h) {
+  await h.fire(registryField(h, 'property', 'select'), 'onChange', { target: { value: LISTING } })
+  await h.fire(registryField(h, 'title', 'input'), 'onChange', { target: { value: 'Synthetic listing repair' } })
+  await h.fire(registryField(h, 'summary', 'textarea'), 'onChange', { target: { value: 'Synthetic private project summary' } })
+  await h.fire(registryField(h, 'property_class', 'select'), 'onChange', { target: { value: 'house_villa' } })
+  await h.fire(h.find('input', node => node.props.type === 'checkbox'), 'onChange', { target: { checked: true } })
+}
+const clickProjectRecovery = async (h, key) => { await h.fire(h.find('button', node => h.text(node) === h.t(key)), 'onClick'); await h.settle() }
+
+test('project recovery: EN/ES double taps and reload after a committed lost response resolve the original listing save with GET only', async () => {
+  for (const language of ['en', 'es']) {
+    const opened = [], writes = []
+    const props = listingProjectProps(id => opened.push(id))
+    const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), createProject: async input => { writes.push(input); throw Error('Synthetic response lost after commit') },
+    }, language)
+    let storage, attempt
+    try {
+      await first.settle(); await fillListingProject(first)
+      const form = first.find('form'), event = { preventDefault() {} }
+      form.props.onSubmit(event); form.props.onSubmit(event); await first.settle(); await first.settle()
+      assert.equal(writes.length, 1); attempt = JSON.parse(JSON.stringify(writes[0])); assert.ok(attempt.submission_id)
+      storage = first.sessionStorage
+      assert.deepEqual(JSON.parse(storage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, attempt)
+    } finally { first.dispose() }
+    const reloaded = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), getProjectSubmission: async id => { assert.equal(id, attempt.submission_id); return project({ property_id: null }) },
+      createProject: async () => assert.fail('Reload/status must not create another project'),
+    }, language, () => {}, { sessionStorage: storage })
+    try {
+      await reloaded.settle(); assert.equal(registryField(reloaded, 'title', 'input').props.value, attempt.title)
+      await reloaded.advance(30000); assert.ok(reloaded.calls.every(call => call.name.startsWith('get')))
+      await clickProjectRecovery(reloaded, 'registry.check_result')
+      assert.deepEqual(opened, [ID]); assert.equal(writes.length, 1)
+      assert.equal(JSON.parse(storage.getItem(PROJECT_RECOVERY_KEY)).records.length, 0)
+      assert.ok(!storage.getItem(PROJECT_RECOVERY_KEY).includes(attempt.summary))
+    } finally { reloaded.dispose() }
+  }
+})
+
+test('project recovery: EN/ES reloaded absent request keeps its exact body/key and retries only after the explicit same-save click', async () => {
+  for (const language of ['en', 'es']) {
+    const opened = [], writes = []
+    const props = listingProjectProps(id => opened.push(id))
+    const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), createProject: async input => { writes.push(JSON.parse(JSON.stringify(input))); throw Error('Synthetic request outcome unknown') },
+    }, language)
+    let storage
+    try { await first.settle(); await fillListingProject(first); await first.fire(first.find('form'), 'onSubmit', { preventDefault() {} }); await first.settle(); storage = first.sessionStorage }
+    finally { first.dispose() }
+    const reloaded = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+      createProject: async input => { writes.push(JSON.parse(JSON.stringify(input))); return project({ property_id: null }) },
+    }, language, () => {}, { sessionStorage: storage })
+    try {
+      await reloaded.settle(); await clickProjectRecovery(reloaded, 'registry.check_result')
+      assert.ok(reloaded.visibleText.includes(reloaded.t('registry.not_found_project'))); assert.equal(writes.length, 1)
+      await reloaded.advance(30000); assert.equal(writes.length, 1)
+      await clickProjectRecovery(reloaded, 'registry.retry_same_project')
+      assert.equal(writes.length, 2); assert.deepEqual(writes[1], writes[0]); assert.deepEqual(opened, [ID])
+    } finally { reloaded.dispose() }
+  }
+})
+
+test('project recovery: foreign-source result, backend actor replacement and blocked/corrupt storage cannot navigate or send a fresh request', async () => {
+  const opened = []
+  let backendActor = ID
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(id => opened.push(id)), {
+    ...listingProjectReads(), getMe: async () => ({ id: backendActor, role: 'owner' }),
+    createProject: async () => { throw Error('Synthetic unknown outcome') },
+    getProjectSubmission: async () => project({ listing_id: PHOTO2, property_id: null }),
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id
+    await clickProjectRecovery(h, 'registry.check_result'); assert.deepEqual(opened, [])
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, original)
+    backendActor = PHOTO2; await clickProjectRecovery(h, 'registry.retry_same_project')
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+    assert.ok(h.visibleText.includes(h.t('error_access')))
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, null)
+  } finally { h.dispose() }
+  for (const storage of [{ getItem() { return '{corrupt' }, setItem() { assert.fail('Must not overwrite corrupt continuity') } }, { getItem() { throw Error('blocked') }, setItem() { throw Error('blocked') } }]) {
+    const blocked = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation')), {}, 'en', () => {}, { sessionStorage: storage })
+    try {
+      await blocked.settle(); assert.ok(blocked.visibleText.includes(blocked.t('project_recovery.storage_unavailable')))
+      await blocked.fire(blocked.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(blocked.calls.length, 0)
+    } finally { blocked.dispose() }
+  }
+})
+
+test('project recovery: actor/source-scope change retires private text and aborts late results while preserving an opaque old-actor reference', async () => {
+  const opened = [], props = listingProjectProps(id => opened.push(id)); let resolveCreate
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+    ...listingProjectReads(), getMe: async () => ({ id: props.actorContext.split(':')[0], role: 'owner' }),
+    getPrivateProperties: async () => registryPage([]),
+    createProject: async () => new Promise(resolve => { resolveCreate = resolve }),
+    getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const old = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    props.actorContext = `${PHOTO2}:owner`; await h.settle()
+    assert.ok(!h.html.includes(old.body.title)); assert.ok(!h.html.includes(old.body.summary))
+    assert.equal(h.calls.find(call => call.name === 'createProject').args[1].aborted, true)
+    resolveCreate(project({ property_id: null })); await h.settle(); assert.deepEqual(opened, [])
+    props.actorContext = `${ID}:owner`; props.canUseListings = false; await h.settle()
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    assert.ok(!h.nodes().some(node => node.type === 'input' || node.type === 'textarea'))
+    assert.ok(!h.nodes().some(node => node.type === 'button' && h.text(node) === h.t('registry.retry_same_project')))
+    await clickProjectRecovery(h, 'registry.check_result')
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_not_found')))
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, old.submission_id)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+  } finally { h.dispose() }
+})
+
+test('project recovery: one-hour expiry retires displayed and stored private text, retaining only status recovery with no new UUID or save', async () => {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation')), {
+    ...listingProjectReads(), createProject: async () => { throw Error('Synthetic unknown outcome') },
+    getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    await h.presence(false, true); await h.advance(60 * 60 * 1000)
+    assert.ok(!h.html.includes(original.body.title)); assert.ok(!h.sessionStorage.getItem(PROJECT_RECOVERY_KEY).includes(original.body.summary))
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    await clickProjectRecovery(h, 'registry.check_result')
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, original.submission_id)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+  } finally { h.dispose() }
+})
+
+
+test('project recovery: actual project list reopens the same pending form on reload instead of offering a fresh create', async () => {
+  let storage
+  const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Uncertain outcome cannot navigate')), {
+    ...listingProjectReads(), createProject: async () => { throw Error('Synthetic lost response') },
+  })
+  try { await first.settle(); await fillListingProject(first); await first.fire(first.find('form'), 'onSubmit', { preventDefault() {} }); await first.settle(); storage = first.sessionStorage }
+  finally { first.dispose() }
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectList', { actorContext: `${ID}:owner`, options: registryCatalog, canCreate: true, onOpen() {} }, {
+    ...listingProjectReads(), getProjects: async () => page([]),
+  }, 'en', () => {}, { sessionStorage: storage })
+  try {
+    await h.settle()
+    assert.ok(h.visibleText.includes(h.t('registry.uncertain_project')))
+    assert.equal(registryField(h, 'title', 'input').props.value, 'Synthetic listing repair')
+    assert.equal(h.find('fieldset', node => node.props.className === 'space-y-4').props.disabled, true)
+    assert.ok(h.calls.every(call => call.name.startsWith('get')))
+  } finally { h.dispose() }
+})
+
+
+test('project retirement race: expiry during a held identity preflight aborts the old generation and never POSTs retired private text', async () => {
+  let resolveIdentity, identityCalls = 0, resolveStatus
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Retired attempt cannot navigate')), {
+    ...listingProjectReads(), getMe: async () => ++identityCalls === 1 ? new Promise(resolve => { resolveIdentity = resolve }) : { id: ID, role: 'owner' },
+    createProject: async () => assert.fail('Expired preflight must never POST its captured body'),
+    getProjectSubmission: async () => new Promise(resolve => { resolveStatus = resolve }),
+  })
+  try {
+    await h.settle(); await fillListingProject(h)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+    await h.presence(false, true); await h.advance(60 * 60 * 1000)
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, null)
+    assert.ok(!h.html.includes(original.body.summary)); assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    // A newer explicit status read may start while the expired identity promise is still held.
+    await h.fire(h.find('button', node => h.text(node) === h.t('registry.check_result')), 'onClick'); await h.settle()
+    assert.equal(typeof resolveStatus, 'function')
+    resolveIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle()
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+    assert.equal(h.find('button', node => h.text(node) === h.t('registry.check_result')).props.disabled, true, 'Old finally cannot unlock a newer status action')
+    resolveStatus(project({ property_id: null, listing_id: PHOTO2 })); await h.settle(); await h.settle()
+    const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    assert.equal(retained.submission_id, original.submission_id); assert.equal(retained.body, null)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+  } finally { h.dispose() }
+})
+
+test('project retirement race: actual logout retirement clears mounted text, cancels held retries and rejects stale retry handlers before logout completes', async () => {
+  for (const phase of ['held-preflight', 'stale-handler']) {
+    let resolveRetryIdentity, identityCalls = 0
+    const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Logout retirement cannot navigate')), {
+      ...listingProjectReads(), getMe: async () => {
+        identityCalls++
+        if (phase === 'held-preflight' && identityCalls === 2) return new Promise(resolve => { resolveRetryIdentity = resolve })
+        return { id: ID, role: 'owner' }
+      }, createProject: async () => { throw Error('Synthetic uncertain first save') },
+    })
+    try {
+      await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+      const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+      const staleRetry = h.find('button', node => h.text(node) === h.t('registry.retry_same_project')).props.onClick
+      if (phase === 'held-preflight') { staleRetry(); await h.settle(); assert.equal(typeof resolveRetryIdentity, 'function') }
+      // This is the real helper called synchronously by auth.logout before its API settles.
+      h.retireProjectCreationBodies()
+      staleRetry() // Even an already captured handler cannot resurrect the retired in-memory body.
+      await h.settle()
+      assert.ok(!h.html.includes(original.body.title)); assert.ok(!h.html.includes(original.body.summary))
+      assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+      assert.ok(!h.nodes().some(node => node.type === 'button' && h.text(node) === h.t('registry.retry_same_project')))
+      if (resolveRetryIdentity) { resolveRetryIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle() }
+      const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(retained.submission_id, original.submission_id); assert.equal(retained.body, null)
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1, 'Pending or failed logout cannot send another save')
+    } finally { h.dispose() }
+  }
+})
+
+
+test('project retirement race: dispatch-time reconciliation rejects a retired or expired ledger body even without a document event', async () => {
+  for (const change of ['body-removed', 'deadline-expired']) {
+    let resolveIdentity
+    const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation from a retired body')), {
+      ...listingProjectReads(), getMe: async () => new Promise(resolve => { resolveIdentity = resolve }),
+      createProject: async () => assert.fail('Ledger reconciliation must block this POST'),
+    })
+    try {
+      await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+      const ledger = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)), original = ledger.records[0].submission_id
+      if (change === 'body-removed') ledger.records[0].body = null
+      else ledger.records[0].created_at -= 60 * 60 * 1000
+      h.sessionStorage.setItem(PROJECT_RECOVERY_KEY, JSON.stringify(ledger))
+      resolveIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle()
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+      assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+      assert.ok(!h.html.includes('Synthetic private project summary'))
+      const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(retained.submission_id, original); assert.equal(retained.body, null)
+    } finally { h.dispose() }
+  }
 })
