@@ -6,6 +6,8 @@ export interface Listing {
   bd: number
   ba: number
   m2: number
+  areaSqft?: number | null
+  bathrooms?: number | null
   roi: number
   tags: [string, string][]
   type: string

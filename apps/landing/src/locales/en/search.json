@@ -135,7 +135,7 @@
     "bedroom_min": "{{count}}+",
     "amenities_help": "Properties must include all selected amenities.",
     "close": "Close filters",
-    "updates_automatically": "Results update as you choose filters.",
+    "updates_automatically": "Other filters update automatically. Apply bathroom and area changes above.",
     "rental_period": "Rental pricing",
     "rental_month": "Monthly",
     "rental_day": "Nightly",
@@ -182,5 +182,23 @@
   "remove_filter": "Remove {{label}} filter",
   "request_price": "Request price",
   "per_day": " / night",
-  "selected_locations": "{{count}} selected locations"
+  "selected_locations": "{{count}} selected locations",
+  "dimensions": {
+    "heading": "Bathrooms & living area",
+    "baths": "Minimum bathrooms",
+    "unit": "Living-area unit",
+    "metric": "Square metres (m²)",
+    "imperial": "Square feet (ft²)",
+    "minArea": "Minimum area",
+    "maxArea": "Maximum area",
+    "help": "Use half-bath steps, such as 2.5. Area filters use recorded interior living area; lot size is separate and unknown areas do not match a size range.",
+    "unit_changed": "The area entries were cleared when you changed units. Enter a new range and apply it.",
+    "invalid": "Check bathrooms (0–99.5 in half steps) and area (0–2 billion, up to 8 decimal places). The minimum cannot exceed the maximum.",
+    "invalid_url": "This link has invalid bathroom or living-area filters. Correct them in Filters or clear them below.",
+    "apply": "Apply size filters",
+    "clear": "Clear size filters",
+    "chip_baths": "{{value}}+ baths",
+    "chip_area": "Living area: {{min}}–{{max}} {{unit}}",
+    "unknown_area": "Living area unknown"
+  }
 }
