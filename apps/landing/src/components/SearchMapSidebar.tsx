@@ -13,6 +13,7 @@ import type { SpatialSearch } from '../data/spatialSearch'
 const titleCase = (s: string) =>
   s === s.toUpperCase() ? s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : s
 const ignoreViewport = () => {}
+type MapProviderStatus = { providerFailed: boolean; onProviderUnavailable: () => void }
 
 function fmtPill(l: { price: number; purpose: string }, currency: 'USD' | 'DOP', dopRate: number, unit: string): string {
   if (currency === 'DOP') {
@@ -36,7 +37,7 @@ function Insight({ label, value, tone }: { label: string; value: string | number
   )
 }
 
-function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChange, locations, inventory, spatial, onSpatialChange, expanded = false, onExpand }: {
+function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChange, locations, inventory, spatial, onSpatialChange, expanded = false, onExpand, providerFailed, onProviderUnavailable }: {
   hovered: Listing | null
   listings: Listing[]
   onSelect: (l: Pick<Listing, 'id'>) => void
@@ -49,12 +50,10 @@ function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChang
   onSpatialChange?: (value: SpatialSearch | null) => void
   expanded?: boolean
   onExpand?: () => void
-}) {
+} & MapProviderStatus) {
   const { t } = useTranslation('search')
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? ''
   const hasKey = Boolean(apiKey && apiKey !== 'YOUR_KEY_HERE')
-  const [providerFailed, setProviderFailed] = useState(false)
-  const providerUnavailable = useCallback(() => setProviderFailed(true), [])
   const useOverview = !hasKey || providerFailed
   const { data, loading, error, scope, retry, onAreaSelect, onViewportChange } = inventory
   const unplaced = data.ungrouped_total + data.areas.reduce((sum, area) => sum + (areaSummaryPoints([area]).length ? 0 : area.count), 0)
@@ -82,7 +81,7 @@ function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChang
       <div className={`${expanded ? 'min-h-[23rem] flex-1' : 'h-[420px]'}${useOverview ? ' overflow-hidden' : ''}`}>
         {!useOverview ? (
           <SearchInventoryMap apiKey={apiKey} data={data} scope={scope} hoveredId={hovered?.id} locations={locations} expanded={expanded}
-            spatial={spatial} onSpatialChange={onSpatialChange} onUnavailable={providerUnavailable}
+            spatial={spatial} onSpatialChange={onSpatialChange} onUnavailable={onProviderUnavailable}
             onSelect={id => onSelect({ id })} onAreaSelect={onAreaSelect} onViewportChange={onViewportChange} />
         ) : (
           <SearchAreaOverviewMap areas={spatial ? [] : data.areas} available={!loading && !error}
@@ -132,8 +131,8 @@ export interface MapSidebarProps {
   go: (path: string) => void
 }
 
-function ExpandedSearchMap({ hovered, results, inventory, currency, dopRate, locations, locationLabel, spatial, onSpatialChange, onCurrencyChange, onSelect, onClose }: Pick<MapSidebarProps,
-  'hovered' | 'results' | 'inventory' | 'currency' | 'dopRate' | 'locations' | 'locationLabel' | 'spatial' | 'onSpatialChange' | 'onCurrencyChange' | 'onSelect' | 'onClose'>) {
+function ExpandedSearchMap({ hovered, results, inventory, currency, dopRate, locations, locationLabel, spatial, onSpatialChange, onCurrencyChange, onSelect, onClose, providerFailed, onProviderUnavailable }: Pick<MapSidebarProps,
+  'hovered' | 'results' | 'inventory' | 'currency' | 'dopRate' | 'locations' | 'locationLabel' | 'spatial' | 'onSpatialChange' | 'onCurrencyChange' | 'onSelect' | 'onClose'> & MapProviderStatus) {
   const { t } = useTranslation('search')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -166,7 +165,8 @@ function ExpandedSearchMap({ hovered, results, inventory, currency, dopRate, loc
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[minmax(0,1fr)_300px] md:overflow-hidden">
           <section aria-label={t('map.title')} className="h-[78dvh] min-h-[560px] min-w-0 md:h-full md:min-h-0">
-            <DRMap inventory={inventory} hovered={hovered} listings={results} onSelect={onSelect} currency={currency} dopRate={dopRate}
+          <DRMap inventory={inventory} hovered={hovered} listings={results} onSelect={onSelect} currency={currency} dopRate={dopRate}
+            providerFailed={providerFailed} onProviderUnavailable={onProviderUnavailable}
               onCurrencyChange={onCurrencyChange} locations={locations} spatial={spatial} onSpatialChange={onSpatialChange} expanded />
           </section>
           <section aria-label={t('map.page_results')} className="min-w-0 border-t md:border-t-0 md:border-l border-line p-4 md:overflow-y-auto">
@@ -191,6 +191,8 @@ export function SearchMapSidebar({
   expanded, onExpand, onClose, onCurrencyChange, onSelect, go,
 }: MapSidebarProps) {
   const { t } = useTranslation('search')
+  const [providerFailed, setProviderFailed] = useState(false)
+  const providerUnavailable = useCallback(() => setProviderFailed(true), [])
   const rentalPeriod = results[0]?.pricePeriod
   const rentalUnit = rentalPeriod && results.every(listing => listing.purpose === 'rent' && listing.pricePeriod === rentalPeriod)
     ? t(rentalPeriod === 'day' ? 'per_day' : 'per_month') : ''
@@ -210,6 +212,7 @@ export function SearchMapSidebar({
     <aside className="hidden lg:block self-start sticky top-22.5 max-h-[calc(100vh-110px)] overflow-y-auto space-y-3.5">
 
       <DRMap
+        providerFailed={providerFailed} onProviderUnavailable={providerUnavailable}
         inventory={expanded ? { ...inventory, onViewportChange: ignoreViewport } : inventory}
         hovered={hovered}
         listings={results}
@@ -280,6 +283,7 @@ export function SearchMapSidebar({
 
     </aside>
     {expanded && <ExpandedSearchMap inventory={inventory} hovered={hovered} results={results} currency={currency}
+      providerFailed={providerFailed} onProviderUnavailable={providerUnavailable}
       dopRate={dopRate} locations={locations} locationLabel={locationLabel} spatial={spatial} onSpatialChange={onSpatialChange}
       onCurrencyChange={onCurrencyChange} onSelect={onSelect} onClose={onClose} />}
     </>

@@ -51,8 +51,8 @@ const byId=(tree,id)=>nodes(tree).find(node=>node.props['data-testid']===id)
 function hooks(){
  const state=[];let index=0,effects=[]
  const api={useId:()=>{const id=index++;return'id-'+id},useState:initial=>{const key=index++;if(!(key in state))state[key]=typeof initial==='function'?initial():initial;return[state[key],value=>{state[key]=typeof value==='function'?value(state[key]):value}]},
-  useRef:initial=>{const key=index++;if(!(key in state))state[key]={current:initial};return state[key]},useMemo:callback=>{index++;return callback()},useCallback:callback=>{index++;return callback},useEffect:callback=>{index++;effects.push(callback)}}
- return{api,begin(){index=0;effects=[]},effects(){for(const effect of effects)effect()}}
+  useRef:initial=>{const key=index++;if(!(key in state))state[key]={current:initial};return state[key]},useMemo:callback=>{index++;return callback()},useCallback:(callback,deps)=>{const key=index++,previous=state[key];if(!previous||!deps||!previous.deps||deps.length!==previous.deps.length||deps.some((value,i)=>!Object.is(value,previous.deps[i])))state[key]={callback,deps};return state[key].callback},useEffect:callback=>{index++;effects.push(callback)}}
+ return{api,begin(){index=0;effects=[]},reset(){state.length=0;index=0;effects=[]},effects(){for(const effect of effects)effect()}}
 }
 function overview(lang='en',changes={}){
  const h=hooks(),actions=[],clears=[]
@@ -174,13 +174,20 @@ function sidebar(keyValue,changes={}){
  const mod=source('components/SearchMapSidebar.tsx',{react:h.api,'react-dom':{createPortal:value=>value},'lucide-react':{ArrowLeft:()=>null,Maximize2:()=>null},
   'react-i18next':{useTranslation:()=>({t:tFor('en')})},'../data/listings':{fmt:String,fmtDOP:String},'../data/searchMap':maps,
   './SearchInventoryMap':{SearchInventoryMap:Google},'./SearchAreaOverviewMap':{__esModule:true,default:Fallback},'../api/imgUrl':{supabaseImgUrl:String}},
-  {process:{env:{NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:keyValue}}})
+  {process:{env:{NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:keyValue}},document:{body:{}}})
  const map={total:10,mapped_total:4,unmapped_total:6,areas:[{location:'Cabarete',count:5}],ungrouped_total:1,limit:1,returned:1,spatial_excluded_unlocated:6,...changes.data}
  Object.defineProperty(map,'items',{get(){throw Error('Exact items must not be read by fallback')}});Object.defineProperty(map,'bounds',{get(){throw Error('Exact bounds must not be read by fallback')}})
  const props={hovered:null,results:[],alsoLike:[],insights:null,currency:'USD',dopRate:60,locations:[],locationLabel:null,spatial:null,onSpatialChange:value=>calls.spatial.push(value),expanded:false,onExpand(){},onClose(){},onCurrencyChange(){},onSelect(){},go(){},
   inventory:{data:map,loading:false,error:false,scope:'owned',retry(){},onAreaSelect:value=>calls.area.push(value),onViewportChange:value=>calls.view.push(value)},...changes}
- const initial=mod.SearchMapSidebar(props),element=nodes(initial).find(node=>typeof node.type==='function'&&node.type.name==='DRMap');assert.ok(element)
- return{calls,Fallback,Google,render(){h.begin();return element.type(element.props)}}
+ function renderMaps(expanded=props.expanded){
+  props.expanded=expanded;h.begin();const owner=mod.SearchMapSidebar(props)
+  const collapsed=nodes(owner).find(node=>typeof node.type==='function'&&node.type.name==='DRMap');assert.ok(collapsed)
+  const modal=nodes(owner).find(node=>typeof node.type==='function'&&node.type.name==='ExpandedSearchMap')
+  const expandedMap=modal&&nodes(modal.type(modal.props)).find(node=>typeof node.type==='function'&&node.type.name==='DRMap')
+  assert.equal(Boolean(expandedMap),expanded)
+  return{collapsed:collapsed.type(collapsed.props),expanded:expandedMap?expandedMap.type(expandedMap.props):null}
+ }
+ return{calls,Fallback,Google,render(){return renderMaps().collapsed},renderMaps,remount(){h.reset();return renderMaps(false)}}
 }
 test('actual missing/placeholder-key sidebar passes only aggregate fields and truthful fallback captions',()=>{
  for(const key of ['', 'YOUR_KEY_HERE']){
@@ -197,6 +204,28 @@ test('actual Google pending/success branch remains selected until its explicit S
  assert.ok(google);assert.equal(nodes(first).some(node=>node.type===h.Fallback),false)
  google.props.onUnavailable();const fallback=nodes(h.render()).find(node=>node.type===h.Fallback)
  assert.equal(fallback.props.reason,'provider-error');assert.deepEqual(h.calls.view,[]);assert.deepEqual(h.calls.spatial,[])
+})
+
+test('actual Sidebar shares one stable loader-error handoff across collapsed and reopened expanded maps only for its mounted lifetime',()=>{
+ for(const sourceMap of ['collapsed','expanded']){
+  const h=sidebar('synthetic-no-provider-key'),initial=h.renderMaps(sourceMap==='expanded')
+  const google=nodes(initial[sourceMap]).find(node=>node.type===h.Google);assert.ok(google)
+  const callback=google.props.onUnavailable
+  const opened=h.renderMaps(true)
+  for(const tree of Object.values(opened))assert.equal(nodes(tree).find(node=>node.type===h.Google).props.onUnavailable,callback)
+  google.props.onUnavailable()
+  for(const expanded of [true,false,true,false,true]){
+   const maps=h.renderMaps(expanded)
+   for(const tree of Object.values(maps).filter(Boolean)){
+    assert.equal(nodes(tree).some(node=>node.type===h.Google),false)
+    assert.equal(nodes(tree).find(node=>node.type===h.Fallback).props.reason,'provider-error')
+   }
+  }
+  assert.deepEqual(h.calls,{area:[],view:[],spatial:[]})
+  const remounted=h.remount()
+  assert.ok(nodes(remounted.collapsed).find(node=>node.type===h.Google))
+  assert.equal(nodes(remounted.collapsed).some(node=>node.type===h.Fallback),false)
+ }
 })
 test('actual collapsed sidebar keeps spatial query and excluded count, with explicit Clear available in fallback',()=>{
  const spatial={kind:'radius',center:{lat:19.75,lng:-70.4},km:5},h=sidebar('',{spatial}),tree=h.render(),fallback=nodes(tree).find(node=>node.type===h.Fallback)

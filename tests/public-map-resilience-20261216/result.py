@@ -19,7 +19,7 @@ def validate():
  assert not any(token in text for token in ('PUBLIC_MAP_BROWSER_FAILURE','PUBLIC_MAP_FIXTURE_FAILURE'))
  if phase=='focused':
   tests=re.findall(r'^# tests ([0-9]+)$',text,re.M);passed=re.findall(r'^# pass ([0-9]+)$',text,re.M)
-  assert tests==passed==['30'] and '# fail 0' in text and '# skipped 0' in text and '# cancelled 0' in text
+  assert tests==passed==['31'] and '# fail 0' in text and '# skipped 0' in text and '# cancelled 0' in text
   assert len(raw)<=128*1024
   print(text,end='',flush=True)
  elif phase=='browser':
@@ -34,6 +34,7 @@ def validate():
     assert len(mode['checks'])==15 and set(mode['checks'])==checks and mode['local_view_did_not_dispatch'] is True
     assert mode['saved_map_items_limited_to']==1 and mode['aggregate_known_unmapped']==3 and mode['unknown_area_unmapped']==1
     assert mode['real_provider_runtime_proven'] is False
+    assert mode['aborted_detail_reads']==1 and mode['result_navigation']=={'pathname':'/detail','listing_id':'18e0b859-d0d9-4e38-bbe0-448d332735b2','query_keys':1,'detail_read':{'pathname':'/listings/18e0b859-d0d9-4e38-bbe0-448d332735b2','method':'GET','main_frame':True,'query_empty':True,'aborted':True},'detail_render_tested':False}
     assert mode['mock_sdk_attempts_blocked']==0 if mode['reason']=='missing-key' else 1<=mode['mock_sdk_attempts_blocked']<=8
   assert result['contexts']==result['closed_contexts']==4 and result['pages']==result['closed_pages']==8
   assert len(result['geometries'])==16
@@ -48,9 +49,10 @@ def validate():
   assert all(x['action'] in ('measurement-denied','lead-close') for x in clicks)
   assert len({(x['locale'],x['width'],x['reason']) for x in clicks if x['action']=='lead-close'})==sum(x['action']=='lead-close' for x in clicks)
   assert all(result[k]==0 for k in ('unexpected_requests','external_writes','owned_writes','page_errors','external_navigations','real_provider_calls'))
+  assert result['aborted_detail_reads']==8
   assert result['fixture_map_errors']==8 and result['synthetic_load_failure_only'] is True and 4<=result['mock_sdk_attempts_blocked']<=32
   boundaries=[json.loads(x.removeprefix('PUBLIC_MAP_BROWSER_BOUNDARY ')) for x in text.splitlines() if x.startswith('PUBLIC_MAP_BROWSER_BOUNDARY ')];assert boundaries==[result['boundary']]
-  boundary=result['boundary'];assert all(boundary[k]==result[k] for k in ('unexpected_requests','external_writes','owned_writes','page_errors','external_navigations','blocked_external_reads','mock_sdk_attempts_blocked'))
+  boundary=result['boundary'];assert all(boundary[k]==result[k] for k in ('unexpected_requests','external_writes','owned_writes','page_errors','external_navigations','blocked_external_reads','mock_sdk_attempts_blocked','aborted_detail_reads'))
   assert boundary['contexts_opened']==boundary['contexts_closed']==4 and len(boundary['unknown_request_samples'])<=8 and len(boundary['page_error_samples'])<=4
   assert result['native_backend_connected'] is False and result['visual_review_pending'] is True
   assert len(raw)<=128*1024;print(text,end='',flush=True)

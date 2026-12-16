@@ -136,4 +136,4 @@ fixture_native=$(bounded 10s docker inspect --format '{{.State.ExitCode}}' "$fix
 bounded 25s python3 -I -S -B "$recipe/result.py" fixture "$state/fixture.log" "$state/fixture-state.json" "$fixture_native" "$uid" none || die FIXTURE_PROOF_REQUIRED
 bounded 25s python3 -I -S -B "$recipe/artifact-guard.py" "$evidence" || die SYNTHETIC_ARTIFACT_ALLOWLIST_REQUIRED
 verify_copy && verify_host || die FINAL_EXACT_SOURCE_REQUIRED
-printf 'PUBLIC_MAP_FRONTEND_HOSTED_RESULT operations=%s frontend=%s focused_node_cases=30 tsc=1 next_build=2 locales=2 journeys=4 viewport_widths=390,1280 screenshots=4 visual_review_pending=true native_backend_connected=false provider_calls=0 run=%s attempt=1\n' "$GITHUB_SHA" "$frontend_commit" "$GITHUB_RUN_ID"
+printf 'PUBLIC_MAP_FRONTEND_HOSTED_RESULT operations=%s frontend=%s focused_node_cases=31 tsc=1 next_build=2 locales=2 journeys=4 viewport_widths=390,1280 screenshots=4 visual_review_pending=true native_backend_connected=false provider_calls=0 run=%s attempt=1\n' "$GITHUB_SHA" "$frontend_commit" "$GITHUB_RUN_ID"
