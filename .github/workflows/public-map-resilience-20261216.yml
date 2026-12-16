@@ -1,0 +1,48 @@
+name: Public approximate map resilience20261216
+on:
+  push:
+    branches: [codex/public-map-resilience-20261216]
+permissions:
+  contents: read
+concurrency:
+  group: public-map-resilience-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  landing:
+    if: >-
+      github.repository == 'ilovedrrealty/iLoveDRRealty' &&
+      github.ref == 'refs/heads/codex/public-map-resilience-20261216' &&
+      github.event_name == 'push' && github.event.deleted == false && github.event.forced == false &&
+      github.event.after == github.sha && github.run_attempt == 1 &&
+      github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Read exact reviewed public source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check Landing types, focused cases, static build and approximate fallback map interactions and public map/list queries
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="$GITHUB_WORKSPACE/source/tests/public-map-resilience-20261216/run-frontend.sh"
+          bash --noprofile --norc -n "$runner"
+          exec bash --noprofile --norc "$runner" "$GITHUB_WORKSPACE/source"
+      - name: Check finite synthetic search screenshot allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -S -B "$GITHUB_WORKSPACE/source/tests/public-map-resilience-20261216/artifact-guard.py" "$RUNNER_TEMP/ildr-public-map-resilience-evidence-$GITHUB_RUN_ID"
+      - name: Retain four synthetic approximate map previews for visual review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-public-map-resilience-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/ildr-public-map-resilience-evidence-${{ github.run_id }}/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 6
+          include-hidden-files: false

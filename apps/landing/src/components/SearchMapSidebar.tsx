@@ -1,11 +1,12 @@
 'use client'
-import { useRef, useEffect, useId } from 'react'
+import { useRef, useEffect, useId, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmt, fmtDOP, type Listing } from '../data/listings'
 import { areaSummaryPoints, type ListingMapData, type MapBounds } from '../data/searchMap'
 import { SearchInventoryMap } from './SearchInventoryMap'
+import SearchAreaOverviewMap from './SearchAreaOverviewMap'
 import { supabaseImgUrl } from '../api/imgUrl'
 import type { SpatialSearch } from '../data/spatialSearch'
 
@@ -52,6 +53,9 @@ function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChang
   const { t } = useTranslation('search')
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? ''
   const hasKey = Boolean(apiKey && apiKey !== 'YOUR_KEY_HERE')
+  const [providerFailed, setProviderFailed] = useState(false)
+  const providerUnavailable = useCallback(() => setProviderFailed(true), [])
+  const useOverview = !hasKey || providerFailed
   const { data, loading, error, scope, retry, onAreaSelect, onViewportChange } = inventory
   const unplaced = data.ungrouped_total + data.areas.reduce((sum, area) => sum + (areaSummaryPoints([area]).length ? 0 : area.count), 0)
   const excluded = data.spatial_excluded_unlocated ?? 0
@@ -75,28 +79,27 @@ function DRMap({ hovered, listings, onSelect, currency, dopRate, onCurrencyChang
           ))}
         </div>
       </div>
-      <div className={expanded ? 'min-h-[23rem] flex-1' : 'h-[420px]'}>
-        {hasKey ? (
+      <div className={`${expanded ? 'min-h-[23rem] flex-1' : 'h-[420px]'}${useOverview ? ' overflow-hidden' : ''}`}>
+        {!useOverview ? (
           <SearchInventoryMap apiKey={apiKey} data={data} scope={scope} hoveredId={hovered?.id} locations={locations} expanded={expanded}
-            spatial={spatial} onSpatialChange={onSpatialChange}
+            spatial={spatial} onSpatialChange={onSpatialChange} onUnavailable={providerUnavailable}
             onSelect={id => onSelect({ id })} onAreaSelect={onAreaSelect} onViewportChange={onViewportChange} />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 bg-ink p-6 text-center text-sm text-white/80">
-            <p role="status">{t('map.unavailable')}</p>
-            {spatial && onSpatialChange && <button type="button" className="min-h-11 rounded-lg border border-white px-4 text-white"
-              onClick={() => onSpatialChange(null)}>{t('spatial.clear')}</button>}
-          </div>
+          <SearchAreaOverviewMap areas={spatial ? [] : data.areas} available={!loading && !error}
+            savedCount={data.mapped_total} ungroupedCount={data.ungrouped_total} selectedLocations={locations}
+            spatialActive={!!spatial} reason={hasKey ? 'provider-error' : 'missing-key'} onAreaSelect={onAreaSelect}
+            onClearSpatial={spatial && onSpatialChange ? () => onSpatialChange(null) : undefined} />
         )}
       </div>
       <div className="p-4 border-t border-line-soft shrink-0">
         {loading ? <p className="text-xs text-dim m-0" role="status">{t('map.inventory_loading')}</p> : null}
         {error ? <div role="alert" className="text-xs text-red-800"><p>{t('map.inventory_error')}</p><button type="button" onClick={retry} className="underline font-semibold">{t('retry')}</button></div> : <>
-          {spatial ? (!loading && excluded > 0 && <p className="m-0 text-xs leading-relaxed text-dim">{t('spatial.excluded', { count: excluded })}</p>) : <>
+          {spatial ? (!loading && excluded > 0 && <p className="m-0 text-xs leading-relaxed text-dim">{t('spatial.excluded', { count: excluded })}</p>) : !useOverview ? <>
             <p className="text-xs text-dim leading-relaxed m-0">{t('map.coverage', { total: data.total, exact: data.mapped_total, approximate: data.unmapped_total })}</p>
             <p className="text-xs leading-relaxed text-[#5b21b6] mt-2 mb-0">{t('map.area_legend')}</p>
             {unplaced > 0 && <p className="text-xs text-dim leading-relaxed mt-1 mb-0">{t('map.unplaced', { count: unplaced })}</p>}
-          </>}
-          {data.mapped_total > data.limit && <p className="text-xs text-dim leading-relaxed mt-2 mb-0">{t('map.point_limit', { count: data.returned, total: data.mapped_total })}</p>}
+          </> : null}
+          {!useOverview && data.mapped_total > data.limit && <p className="text-xs text-dim leading-relaxed mt-2 mb-0">{t('map.point_limit', { count: data.returned, total: data.mapped_total })}</p>}
         </>}
         {onExpand && <button type="button" onClick={onExpand} aria-haspopup="dialog" className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink text-paper px-4 py-2.5 text-sm font-semibold focus-visible:outline-coral cursor-pointer"><Maximize2 size={16} aria-hidden="true" />{t('map.expand')}</button>}
       </div>
@@ -215,7 +218,7 @@ export function SearchMapSidebar({
         dopRate={dopRate}
         onCurrencyChange={onCurrencyChange}
         locations={locations}
-        spatial={spatial}
+        spatial={spatial} onSpatialChange={onSpatialChange}
         onExpand={onExpand}
       />
 
