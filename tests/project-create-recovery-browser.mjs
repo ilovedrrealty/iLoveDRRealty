@@ -72,7 +72,7 @@ let browser,activePage,contexts=0,closed=0,unexpected=0,pageErrors=0,externalBlo
 const cases=[],screenshots=[]
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const visible=l=>l.waitFor({state:'visible',timeout:15000})
-async function waitFor(fn,label){const end=Date.now()+15000;while(Date.now()<end){if(fn())return;await new Promise(resolve=>setTimeout(resolve,25))}throw Error(label)}
+async function waitFor(fn,label){const end=Date.now()+15000;while(Date.now()<end){if(await fn())return;await new Promise(resolve=>setTimeout(resolve,25))}throw Error(label)}
 async function stored(p){return p.evaluate(key=>JSON.parse(sessionStorage.getItem(key)),KEY)}
 async function capture(p,language,width,view){
  await p.evaluate(()=>document.fonts.ready)
@@ -90,6 +90,9 @@ async function submit(p,c){
  await p.locator('form').getByRole('combobox',{name:c.property_class,exact:true}).selectOption('house_villa')
  await p.getByRole('checkbox',{name:c===copies.en?'Air conditioning':'Aire acondicionado',exact:true}).check()
  await button(p,c.create_project).click();await visible(p.getByText(c.registry.uncertain_project,{exact:true}))
+ // Claiming the recovery reference renders its notice before the identity
+ // preflight/POST settles. Exercise an actual lost outcome before reload.
+ await waitFor(async()=>attempts.length===1&&await button(p,c.registry.check_result).isEnabled(),'first_unknown_request_did_not_settle')
  assert.equal(attempts.length,1)
 }
 try{
