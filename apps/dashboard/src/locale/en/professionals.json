@@ -1,5 +1,14 @@
 {
   "directory_language_any": "Any service language",
+  "contact_channel": {
+    "label": "Published contact method",
+    "any": "Any contact method",
+    "phone": "Phone available",
+    "email": "Email available",
+    "whatsapp": "WhatsApp published",
+    "website": "Website listed",
+    "no_contact": "No listed contact method"
+  },
   "custom_services": "Other services / specialties",
   "custom_services_help": "With Other property services selected, add up to 8 specialties, 2–80 characters each. At least one is needed before submission. Your regular service choices stay selected.",
   "custom_service_number": "Specialty {{number}}",

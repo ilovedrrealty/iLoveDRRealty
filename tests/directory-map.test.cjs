@@ -29,7 +29,7 @@ const summary = () => ({ total: 3, mapped_total: 2, unmapped_total: 1, complete:
 function api(data = summary()) {
   const calls = []
   const client = { get: async (...args) => { calls.push(args); return { data } } }
-  return { ...load('apps/dashboard/src/api/directoryMaps.ts', { './axios': { __esModule: true, default: client } }), calls }
+  return { ...load('apps/dashboard/src/api/directoryMaps.ts', { './axios': { __esModule: true, default: client }, './professionalContactFilters': load('apps/dashboard/src/api/professionalContactFilters.ts') }), calls }
 }
 
 test('area summaries retain distinct totals when professionals serve multiple areas', () => {

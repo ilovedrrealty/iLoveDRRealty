@@ -1,7 +1,8 @@
 import type { ProfessionalFacetFilters } from '../../../../packages/professionals/src'
+import { professionalContactParams, type ProfessionalContactFilters } from './professionalContactFilters'
 export type DirectoryLocationStatus = 'all' | 'mapped' | 'unmapped'
 export type DirectoryLocationFilters = { map_area?: string; location_status?: DirectoryLocationStatus }
-export type ProfessionalDirectoryFilters = DirectoryLocationFilters & ProfessionalFacetFilters & {
+export type ProfessionalDirectoryFilters = DirectoryLocationFilters & ProfessionalFacetFilters & ProfessionalContactFilters & {
   category: string[]; area: string[]; language?: string; q: string
 }
 export type DirectoryMapArea = {
@@ -74,7 +75,7 @@ export async function getProfessionalMap(filters: ProfessionalDirectoryFilters, 
   const { data } = await client.get<unknown>('/professionals/map', {
     params: { q: filters.q || undefined, category: filters.category, area: filters.area,
       provider_kind: filters.provider_kind, property_class: filters.property_class, work_scope: filters.work_scope,
-      language: filters.language || undefined, ...directoryLocationParams(filters) }, paramsSerializer: { indexes: null }, signal,
+      language: filters.language || undefined, ...directoryLocationParams(filters), ...professionalContactParams(filters.contact_channel) }, paramsSerializer: { indexes: null }, signal,
   })
   return readDirectoryMap(data)
 }

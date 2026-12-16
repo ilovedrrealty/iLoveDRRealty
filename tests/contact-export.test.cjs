@@ -62,7 +62,7 @@ test('export projections exclude owner/private/source-note canaries and preserve
     '../api/professionals': { getProfessionals: async (filters, signal) => { calls.push({ filters, signal }); return { items: [publicProfile], total: 1 } }, getProfessional: async () => publicProfile },
     '../api/tradeContacts': { TRADE_CONTACT_PAGE_SIZE: 50, listTradeContacts: async () => ({ items: [], total: 0 }), getTradeContact: async () => assert.fail() },
   })
-  const filters = { category: ['plumber'], area: ['sosua'], language: 'es', q: 'Public', map_area: 'north', location_status: 'mapped', offset: 72, limit: 24 }
+  const filters = { category: ['plumber'], area: ['sosua'], language: 'es', q: 'Public', contact_channel: 'email', map_area: 'north', location_status: 'mapped', offset: 72, limit: 24 }
   const result = await definitions.exportProfessionals(request(), filters, options, 'es')
   assert.deepEqual(clone(calls[0].filters), { ...filters, offset: 0 })
   assert.equal(result[0].values.description, 'Datos públicos'); assert.equal(result[0].values.categories, 'Plomería')

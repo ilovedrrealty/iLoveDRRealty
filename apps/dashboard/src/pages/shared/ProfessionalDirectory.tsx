@@ -19,6 +19,7 @@ import { ProfessionalFacetSummary } from '../../components/shared/ProfessionalFa
 import { landingBaseUrl } from '../../lib/siteUrls'
 import { dashboardLoginHint } from '../../../../../packages/dashboard-links'
 import { getMe } from '../../api/auth'
+import { professionalContactChannels, professionalContactQuery, type ProfessionalContactChannel } from '../../api/professionalContactFilters'
 
 const LIMIT = 24
 const LANDING_URL = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
@@ -34,8 +35,10 @@ export default function ProfessionalDirectory() {
     const parsed = new URLSearchParams(paramsString)
     const rawOffset = Number(parsed.get('offset') ?? 0)
     const location = parsed.get('location_status')
+    const contact = professionalContactQuery(parsed.getAll('contact_channel'))
     return { q: (parsed.get('q') ?? '').slice(0, 100), language: (parsed.get('language') ?? '').slice(0, 40), category: [...new Set(parsed.getAll('category'))], area: [...new Set(parsed.getAll('area'))],
       provider_kind: [...new Set(parsed.getAll('provider_kind'))], property_class: [...new Set(parsed.getAll('property_class'))], work_scope: [...new Set(parsed.getAll('work_scope'))],
+      contact_channel: contact.value, invalid_contact_channel: contact.invalid,
       map_area: (parsed.get('map_area') ?? '').slice(0, 100), location_status: (location === 'mapped' || location === 'unmapped' ? location : 'all') as DirectoryLocationStatus,
       offset: Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.min(9984, Math.floor(rawOffset / LIMIT) * LIMIT) : 0 }
   }, [paramsString])
@@ -50,6 +53,7 @@ export default function ProfessionalDirectory() {
   const [providerKinds, setProviderKinds] = useState(filters.provider_kind)
   const [propertyClasses, setPropertyClasses] = useState(filters.property_class)
   const [workScopes, setWorkScopes] = useState(filters.work_scope)
+  const [contactChannel, setContactChannel] = useState<ProfessionalContactChannel>(filters.contact_channel)
   const [options, setOptions] = useState<ProfessionalOptions>(emptyProfessionalOptions)
   const [page, setPage] = useState(emptyPage)
   const [map, setMap] = useState<DirectoryMapSummary | null>(null)
@@ -68,7 +72,7 @@ export default function ProfessionalDirectory() {
   const [detailError, setDetailError] = useState(false)
   const mapRequestKey = JSON.stringify([filterKey, refresh, mapRetry])
   const hasFilters = !!(filters.q || filters.language || filters.category.length || filters.area.length || filters.provider_kind.length
-    || filters.property_class.length || filters.work_scope.length || filters.map_area || filters.location_status !== 'all')
+    || filters.property_class.length || filters.work_scope.length || filters.contact_channel || filters.invalid_contact_channel || filters.map_area || filters.location_status !== 'all')
   function clearAccess() {
     accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setDetail(null); setOptions(emptyProfessionalOptions)
     setCheckedIds([]); setIsAdmin(false); setLoading(false); setMapLoading(false); setOptionsLoading(false)
@@ -86,12 +90,14 @@ export default function ProfessionalDirectory() {
     const requested = JSON.parse(filterKey) as typeof filters
     setQuery(requested.q); setCategories(requested.category); setAreas(requested.area); setLanguage(requested.language)
     setProviderKinds(requested.provider_kind); setPropertyClasses(requested.property_class); setWorkScopes(requested.work_scope)
+    setContactChannel(requested.contact_channel)
   }, [filterKey])
   useEffect(() => {
     const controller = new AbortController()
     const epoch = accessEpoch.current
-    const requested = JSON.parse(filterKey) as typeof filters
+    const { invalid_contact_channel, ...requested } = JSON.parse(filterKey) as typeof filters
     setLoading(true); setError(false); setPage(emptyPage)
+    if (invalid_contact_channel) { setError(true); setDetail(null); setLoadedKey(filterKey); setLoading(false); return () => controller.abort() }
     getProfessionals({ ...requested,
       map_area: requested.map_area || undefined, location_status: requested.location_status === 'all' ? undefined : requested.location_status,
       language: requested.language || undefined, limit: LIMIT }, controller.signal)
@@ -110,8 +116,9 @@ export default function ProfessionalDirectory() {
   }, [filterKey, refresh])
   useEffect(() => {
     const controller = new AbortController(), epoch = accessEpoch.current
-    const requested = JSON.parse(filterKey) as typeof filters
+    const { invalid_contact_channel, ...requested } = JSON.parse(filterKey) as typeof filters
     setMap(null); setMapError(false); setMapLoading(true)
+    if (invalid_contact_channel) { setMapError(true); setMapLoadedKey(mapRequestKey); setMapLoading(false); return () => controller.abort() }
     getProfessionalMap(requested, controller.signal)
       .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setMap(next); setMapLoadedKey(mapRequestKey) } })
       .catch(cause => {
@@ -154,10 +161,11 @@ export default function ProfessionalDirectory() {
   }, [selectedId, authError, filterKey, refresh])
   function apply(clear = false) {
     const next = new URLSearchParams(paramsString)
-    for (const key of ['q', 'category', 'area', 'language', 'provider_kind', 'property_class', 'work_scope', 'offset', 'profile']) next.delete(key)
+    for (const key of ['q', 'category', 'area', 'language', 'provider_kind', 'property_class', 'work_scope', 'contact_channel', 'offset', 'profile']) next.delete(key)
     if (clear) { next.delete('map_area'); next.delete('location_status') }
     if (!clear) { if (query.trim()) next.set('q', query.trim()); if (language) next.set('language', language); categories.forEach(id => next.append('category', id)); areas.forEach(id => next.append('area', id)) }
     if (!clear) { providerKinds.forEach(id => next.append('provider_kind', id)); propertyClasses.forEach(id => next.append('property_class', id)); workScopes.forEach(id => next.append('work_scope', id)) }
+    if (!clear && contactChannel) next.set('contact_channel', contactChannel)
     setParams(next, { replace: true })
   }
   function select(id?: string) { const next = new URLSearchParams(paramsString); id ? next.set('profile', id) : next.delete('profile'); setParams(next, { replace: true }) }
@@ -186,9 +194,10 @@ export default function ProfessionalDirectory() {
       </div>
       <p className="text-xs text-dim">{t('facets.filter_help')}</p>
       <label className="block text-sm font-semibold text-ink"><span className="mb-2 block">{t('languages')}</span><select className={professionalInput} value={language} onChange={event => setLanguage(event.target.value)}><option value="">{t('directory_language_any')}</option>{options.languages.map(option => <option key={option.id} value={option.id}>{professionalLabel(option.label, i18n.language)}</option>)}</select></label>
+      <label className="block text-sm font-semibold text-ink"><span className="mb-2 block">{t('contact_channel.label')}</span><select className={professionalInput} value={contactChannel} onChange={event => setContactChannel(event.target.value as ProfessionalContactChannel)}><option value="">{t('contact_channel.any')}</option>{professionalContactChannels.map(channel => <option key={channel} value={channel}>{t(`contact_channel.${channel}`)}</option>)}</select></label>
       <p className="text-xs text-dim">{t('directory_search.filter_help')}</p>
       </div></details>
-      <div className="flex flex-wrap gap-3"><button type="submit" className={professionalPrimary}>{t('directory_search.apply')}</button><button type="button" className={professionalButton} onClick={() => { setQuery(''); setCategories([]); setAreas([]); setLanguage(''); setProviderKinds([]); setPropertyClasses([]); setWorkScopes([]); apply(true) }}>{t('directory_search.clear')}</button></div>
+      <div className="flex flex-wrap gap-3"><button type="submit" className={professionalPrimary}>{t('directory_search.apply')}</button><button type="button" className={professionalButton} onClick={() => { setQuery(''); setCategories([]); setAreas([]); setLanguage(''); setProviderKinds([]); setPropertyClasses([]); setWorkScopes([]); setContactChannel(''); apply(true) }}>{t('directory_search.clear')}</button></div>
     </form>
     {!authError && optionsLoading ? <p role="status" className="text-xs text-dim">{t('directory_search.options_loading')}</p> : !authError && optionsError ? <div data-testid="directory-options-error" role="status" className="rounded-xl border border-line bg-white p-4 space-y-3"><p>{t('directory_search.options_error')}</p><button className={professionalButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('directory_search.retry_options')}</button></div> : null}
     {authError ? <div role="alert" className="rounded-xl border border-line bg-white p-5 space-y-3"><p>{t('directory_search.auth_error')}</p><a className={professionalPrimary} href={`${LANDING_URL.replace(/\/$/, '')}/login/${dashboardLoginHint('professional-directory', params) ?? '?directory=professionals'}`}>{t('directory_search.login')}</a></div> : loading || loadedKey !== filterKey ? <p role="status" className="text-sm text-ink2">{t('directory_search.loading')}</p> : error ? <div data-testid="directory-list-error" role="alert" className="rounded-xl border border-line p-5 space-y-3"><p>{t('directory_search.error')}</p><button className={professionalButton} onClick={() => setRefresh(value => value + 1)}>{t('retry')}</button></div> : <>
@@ -198,7 +207,11 @@ export default function ProfessionalDirectory() {
       <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(profile => profile.id)} onSelection={setCheckedIds}
         total={page.total} columns={professionalExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))}
         contextKey={JSON.stringify([selectionKey, refresh, i18n.language])} filename="professionals"
-        load={request => exportProfessionals(request, { ...filters, language: filters.language || undefined, map_area: filters.map_area || undefined, location_status: filters.location_status === 'all' ? undefined : filters.location_status, limit: LIMIT }, options, i18n.language)}
+        load={request => {
+          if (filters.invalid_contact_channel) return Promise.reject(new Error('Unsupported professional contact filter'))
+          const { invalid_contact_channel: _invalid, ...applied } = filters
+          return exportProfessionals(request, { ...applied, language: filters.language || undefined, map_area: filters.map_area || undefined, location_status: filters.location_status === 'all' ? undefined : filters.location_status, limit: LIMIT }, options, i18n.language)
+        }}
         onAccessLost={clearAccess} />
       {!page.items.length && <div data-testid="directory-empty" className="rounded-2xl border border-line bg-white p-6 space-y-3"><h2 className="font-bold text-lg text-ink">{t(page.total > 0 ? 'directory_search.empty_page' : hasFilters ? 'directory_search.empty' : 'directory_search.empty_unfiltered')}</h2><p className="text-sm text-ink2">{t(hasFilters || page.total > 0 ? 'directory_search.empty_help' : 'directory_search.empty_unfiltered_help')}</p>
         {hasFilters || filters.offset > 0 ? <button type="button" className={professionalButton} onClick={() => apply(true)}>{t('directory_search.clear')}</button> : null}

@@ -1,5 +1,14 @@
 {
   "directory_language_any": "Cualquier idioma de servicio",
+  "contact_channel": {
+    "label": "Método de contacto publicado",
+    "any": "Cualquier método de contacto",
+    "phone": "Teléfono disponible",
+    "email": "Correo disponible",
+    "whatsapp": "WhatsApp publicado",
+    "website": "Sitio web publicado",
+    "no_contact": "Sin método de contacto publicado"
+  },
   "custom_services": "Otros servicios / especialidades",
   "custom_services_help": "Al seleccionar Otros servicios inmobiliarios, agrega hasta 8 especialidades de 2 a 80 caracteres. Se necesita al menos una para enviar el perfil. Los servicios habituales siguen seleccionados.",
   "custom_service_number": "Especialidad {{number}}",
