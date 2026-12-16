@@ -5,7 +5,7 @@ const API='http://127.0.0.1:8918',SITE='http://127.0.0.1:4176'
 const check=(value,reason)=>{if(!value)throw Error(reason)}
 const emit=(kind,value)=>writeSync(1,'CONTACT_ACTIONS_UI_BROWSER_'+kind+' '+JSON.stringify(value)+'\n')
 const contexts=[],closed=new Set(),journeys=[],geometries=[],screenshots=[]
-let facts,browser,page,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0,externalNavigations=0
+let facts,browser,page,draftDiagnostic=null,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0,externalNavigations=0
 async function ledger(){const response=await fetch(API+'/__ci/ledger',{headers:{'X-Owned-Fixture':facts.nonce},signal:AbortSignal.timeout(3000)});check(response.status===200,'LEDGER_FAILED');return response.json()}
 async function create(locale,width){
  const context=await browser.newContext({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390,timezoneId:'UTC',serviceWorkers:'block'})
@@ -31,6 +31,18 @@ async function create(locale,width){
  return context
 }
 async function focusIs(locator){check(await locator.evaluate(element=>element===document.activeElement),'KEYBOARD_LINK_FOCUS')}
+async function enterPhone(field, number) {
+  check(/^\+[0-9]{1,15}$/.test(number), 'FINITE_SYNTHETIC_PHONE_INPUT')
+  await field.focus()
+  await field.press('ControlOrMeta+A')
+  await field.pressSequentially(number, { delay: 5 })
+  let retained = false
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if ((await field.inputValue()).replace(/\D/g, '') === number.slice(1)) { retained = true; break }
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  check(retained, 'COMPLETE_TYPED_PHONE_RETAINED')
+}
 async function draftState(container){return container.evaluate(element=>({
  name:element.querySelector('input:not([type])')?.value,
  email:element.querySelector('input[type="email"]')?.value,
@@ -40,7 +52,7 @@ async function draftState(container){return container.evaluate(element=>({
  consent:element.querySelector('input[type="checkbox"]')?.checked,
 }))}
 async function journey(locale,width,copies){
- stage=locale+'_'+width;step='compiled_contact_and_ordinary_consent'
+ stage=locale+'_'+width;step='compiled_contact_and_ordinary_consent';draftDiagnostic=null
  const context=await create(locale,width);page=await context.newPage();const start=await ledger(),copy=copies.contact
  await page.goto(SITE+'/contact/?lang='+locale,{waitUntil:'domcontentloaded'})
  const region=page.getByRole('region',{name:copies.tracking.heading,exact:true});await region.waitFor({state:'visible'})
@@ -50,10 +62,13 @@ async function journey(locale,width,copies){
  const name=page.getByPlaceholder(copy.form.name_placeholder,{exact:true});await name.fill('Synthetic Contact Visitor')
  const form=page.getByRole('heading',{name:copy.form.heading,exact:true}).locator('..')
  await form.locator('input[type="email"]').fill('contact-draft@example.invalid')
- await form.locator('input[type="tel"]').fill('+18095550123')
+ step='type_complete_synthetic_phone';await enterPhone(form.locator('input[type="tel"]'), '+18095550123')
+ step='remaining_draft_and_full_retention'
  await form.locator('select').selectOption('Renting a property')
  await form.locator('textarea').fill('PRIVATE_SYNTHETIC_CONTACT_NOTE')
- const before=await draftState(form);check(before.name==='Synthetic Contact Visitor'&&before.email==='contact-draft@example.invalid'&&before.message==='PRIVATE_SYNTHETIC_CONTACT_NOTE'&&before.interest==='Renting a property'&&before.phone.replace(/\D/g,'')==='18095550123'&&before.consent===false,'DRAFT_FIELDS_RETAINED')
+ const before=await draftState(form)
+ draftDiagnostic={checks:{name:before.name==='Synthetic Contact Visitor',email:before.email==='contact-draft@example.invalid',message:before.message==='PRIVATE_SYNTHETIC_CONTACT_NOTE',interest:before.interest==='Renting a property',phone:typeof before.phone==='string'&&before.phone.replace(/\D/g,'')==='18095550123',consent:before.consent===false},phone_present:typeof before.phone==='string',phone_digit_count:typeof before.phone==='string'?before.phone.replace(/\D/g,'').length:0,selectors:await form.evaluate(element=>({untyped_name_inputs:element.querySelectorAll('input:not([type])').length,email_inputs:element.querySelectorAll('input[type="email"]').length,tel_inputs:element.querySelectorAll('input[type="tel"]').length,selects:element.querySelectorAll('select').length,textareas:element.querySelectorAll('textarea').length,checkboxes:element.querySelectorAll('input[type="checkbox"]').length}))}
+ check(before.name==='Synthetic Contact Visitor'&&before.email==='contact-draft@example.invalid'&&before.message==='PRIVATE_SYNTHETIC_CONTACT_NOTE'&&before.interest==='Renting a property'&&before.phone.replace(/\D/g,'')==='18095550123'&&before.consent===false,'DRAFT_FIELDS_RETAINED')
  step='legacy_copy_and_actual_business_destinations'
  const links=[
   page.getByRole('link',{name:copy.actions.whatsapp.action+' · +1 (809) 610-8094',exact:true}),
@@ -103,6 +118,6 @@ try{
  await writeFile('/synthetic-evidence/review.json',JSON.stringify(result));emit('RESULT',result)
 }catch(error){
  let ui=null,counts=null
- try{if(page&&!page.isClosed())ui=await page.evaluate(()=>({path:location.pathname,dialogs:document.querySelectorAll('[role="dialog"]').length,width:innerWidth,scroll:document.documentElement.scrollWidth,active:document.activeElement?.tagName}));counts=await ledger()}catch{}
- emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',action_message:String(error?.message??'').slice(0,2000),ui,counts});process.exitCode=1
+ try{if(page&&!page.isClosed())ui=await page.evaluate(()=>{const phone=document.querySelector('input[type="tel"]'),digits=(phone?.value??'').replace(/\D/g,'');return{path:location.pathname,dialogs:document.querySelectorAll('[role="dialog"]').length,width:innerWidth,scroll:document.documentElement.scrollWidth,active:document.activeElement?.tagName,tel_inputs:document.querySelectorAll('input[type="tel"]').length,phone_present:Boolean(phone),phone_digit_count:digits.length,phone_expected_digits:digits==='18095550123'}});counts=await ledger()}catch{}
+ emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',action_message:String(error?.message??'').slice(0,2000),ui,counts,draft_diagnostic:draftDiagnostic});process.exitCode=1
 }finally{for(const context of contexts)if(!closed.has(context)){await context.close().catch(()=>{});closed.add(context)}if(browser)await browser.close()}
