@@ -75,6 +75,96 @@ run_node() {
   bounded "${seconds}s" docker start --attach "$id" >"$state/$phase.log" 2>&1 || native=$?
   if [[ $(bounded 10s docker inspect --format '{{.State.Running}}' "$id") == true ]]; then [[ "$native" != 0 ]] || native=124; bounded 20s docker stop --time 10 "$id" >/dev/null || die NODE_STOP_REQUIRED; fi
   inspect_state "$id" >"$state/$phase-state.json" || die NODE_STATE_REQUIRED
+  if [[ "$phase" == landing-build-off ]]; then
+    bounded 25s python3 -I -S -B - "$state/$phase.log" "$native" <<'PY_MANIFEST_TRACE' || printf '%s\n' 'NEWSLETTER_MANIFEST_RETAINED_SUMMARY {"status":"READ_FAILED_UNPROVEN","reason":"projection_process_failed"}'
+import json,re,sys
+from pathlib import Path
+
+prefix=b'NEWSLETTER_MANIFEST_TRACE '
+routes={'/buying/','/blog/','/newsletter/','/contact/'}
+plugin='0ba3db12307085b9eb3f942b2f5eadad9dca46fb98516d28cbfe2d561cf9240b'
+limit_rows,limit_bytes,limit_scan=96,65536,2097152
+rows=emitted_bytes=scanned=matched=0
+reasons=set()
+
+def integer(v,maximum): return type(v) is int and 0<=v<=maximum
+def module_id(v):
+    if not isinstance(v,dict): return False
+    kind=v.get('type')
+    if kind=='null': return v=={'type':'null','value':None}
+    if kind in ('undefined','other'): return v=={'type':kind}
+    if kind=='number': return set(v)=={'type','value'} and type(v['value']) is int and abs(v['value'])<=9007199254740991
+    if kind=='string':
+        return ((set(v)=={'type','value'} and isinstance(v['value'],str) and re.fullmatch(r'[A-Za-z0-9_-]{1,48}',v['value']) is not None)
+            or (set(v)=={'type','sha256'} and isinstance(v['sha256'],str) and re.fullmatch(r'[0-9a-f]{64}',v['sha256']) is not None))
+    return False
+
+def selected(v):
+    if not isinstance(v,dict) or not integer(v.get('pid'),2147483647): return False
+    event=v.get('event')
+    common={'event','pid'}
+    if event in ('observer_ready','plugin_loaded'):
+        extra={'version','plugin_sha256','max_rows','max_bytes','routes'} if event=='observer_ready' else {'version','plugin_sha256','guard_unchanged'}
+        return set(v)==common|extra and v['version']=='15.5.18' and v['plugin_sha256']==plugin and (
+            (v['max_rows']==32 and v['max_bytes']==16384 and v['routes']==4) if event=='observer_ready' else v['guard_unchanged'] is True)
+    if event=='shell_module':
+        return (set(v)==common|{'entry','direct_id','connection_class','parent_id','concatenate_modules','old_fallback_would_skip_zero'}
+            and isinstance(v['entry'],str) and re.fullmatch(r'[A-Za-z0-9_/().\[\]-]{1,96}',v['entry']) is not None
+            and module_id(v['direct_id']) and module_id(v['parent_id'])
+            and v['connection_class'] in ('ConcatenatedModule','NormalModule','ContextModule','CssModule','other')
+            and (type(v['concatenate_modules']) is bool or v['concatenate_modules']=='unset-or-other')
+            and type(v['old_fallback_would_skip_zero']) is bool)
+    if event=='route_manifest':
+        return (set(v)==common|{'route','shell_exact_present','shell_id','shell_derived_keys','shell_derived_ids','shell_ssr_mapping_present'}
+            and v['route'] in routes and type(v['shell_exact_present']) is bool and module_id(v['shell_id'])
+            and integer(v['shell_derived_keys'],1000000) and isinstance(v['shell_derived_ids'],list)
+            and len(v['shell_derived_ids'])<=4 and all(module_id(item) for item in v['shell_derived_ids'])
+            and type(v['shell_ssr_mapping_present']) is bool)
+    if event=='observation_error': return set(v)==common|{'code'} and v['code']=='BOUNDED_OBSERVATION_FAILED'
+    if event=='observer_summary':
+        return (set(v)==common|{'exit_code','plugin_loads','shell_observations','manifest_routes','observation_errors','truncated'}
+            and integer(v['exit_code'],255) and integer(v['plugin_loads'],1) and integer(v['shell_observations'],20)
+            and isinstance(v['manifest_routes'],list) and len(v['manifest_routes'])<=4
+            and all(item in routes for item in v['manifest_routes']) and len(set(v['manifest_routes']))==len(v['manifest_routes'])
+            and integer(v['observation_errors'],1000000) and type(v['truncated']) is bool)
+    return False
+
+try:
+    with Path(sys.argv[1]).open('rb') as stream:
+        while scanned<limit_scan:
+            line=stream.readline(min(4097,limit_scan-scanned))
+            if not line: break
+            scanned+=len(line)
+            if len(line)>4096 or not line.endswith(b'\n'):
+                reasons.add('scan_line_incomplete')
+                continue
+            if not line.startswith(prefix): continue
+            matched+=1
+            try:
+                value=json.loads(line[len(prefix):])
+                if not selected(value): raise ValueError()
+            except (ValueError,UnicodeError,KeyError,TypeError):
+                reasons.add('invalid_trace_row')
+                continue
+            if value['event']=='observation_error' or value.get('observation_errors',0): reasons.add('observer_error')
+            if value.get('truncated') is True: reasons.add('observer_truncated')
+            output=prefix+json.dumps(value,sort_keys=True,separators=(',',':')).encode('utf-8')+b'\n'
+            if rows>=limit_rows-1 or emitted_bytes+len(output)>limit_bytes-1024:
+                reasons.add('aggregate_output_cap')
+                continue
+            sys.stdout.buffer.write(output)
+            rows+=1;emitted_bytes+=len(output)
+        if stream.read(1): reasons.add('aggregate_scan_cap')
+except Exception:
+    reasons.add('projection_read_failed')
+status='INCOMPLETE_UNPROVEN' if reasons else ('CAPTURED_METADATA_ONLY_UNPROVEN' if rows else 'NO_TRACE_UNPROVEN')
+summary='NEWSLETTER_MANIFEST_RETAINED_SUMMARY '+json.dumps({'status':status,'build_native_exit':int(sys.argv[2]),
+    'retained_rows':rows,'retained_bytes':emitted_bytes,'matched_rows':matched,'reasons':sorted(reasons),
+    'aggregate_max_rows_including_summary':limit_rows,'aggregate_max_bytes_including_summary':limit_bytes},sort_keys=True,separators=(',',':'))+'\n'
+assert rows+1<=limit_rows and emitted_bytes+len(summary.encode('utf-8'))<=limit_bytes
+sys.stdout.buffer.write(summary.encode('utf-8'));sys.stdout.buffer.flush()
+PY_MANIFEST_TRACE
+  fi
   bounded 25s python3 -I -S -B "$recipe/result.py" "$phase" "$state/$phase.log" "$state/$phase-state.json" "$native" "$uid" "$network" || die NODE_PHASE_REQUIRED
   bounded 15s docker rm -v "$id" >/dev/null || die NODE_REMOVE_REQUIRED
   verify_copy || die PHASE_ALTERED_SOURCE
@@ -103,7 +193,9 @@ for _attempt in $(seq 1 30); do
   sleep 1
 done
 [[ "$ready" == 1 ]] || die OWNED_LOOPBACK_READY_REQUIRED
-run_node landing-build-off 360 "container:$fixture" env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp CI=true NODE_OPTIONS=--max-old-space-size=1536 NEXT_TELEMETRY_DISABLED=1 \
+run_node landing-build-off 360 "container:$fixture" env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp CI=true \
+  NODE_OPTIONS='--max-old-space-size=1536 --require=/work/tests/newsletter-lifecycle-port-20261215/trace-client-manifest.cjs' \
+  NEWSLETTER_CLIENT_MANIFEST_DIAGNOSTIC=synthetic-owned-off-build-v1 NEXT_TELEMETRY_DISABLED=1 \
   NEXT_PUBLIC_API_URL=http://127.0.0.1:8918 NEXT_PUBLIC_DASHBOARD_URL=https://app.example.invalid NEXT_PUBLIC_GOOGLE_CLIENT_ID=synthetic-ci.apps.googleusercontent.com \
   NEXT_PUBLIC_PUBLIC_ASSISTANT_ENABLED=false NEXT_PUBLIC_NEWSLETTER_ENABLED=false NEXT_PUBLIC_REALTIME_ENABLED=false node /usr/local/lib/node_modules/npm/bin/npm-cli.js run build --workspace=landing
 [[ -f "$state/frontend-work/apps/landing/out/blog/index.html" && -f "$state/frontend-work/apps/landing/out/newsletter/index.html" && -f "$state/frontend-work/apps/landing/out/contact/index.html" ]] || die FRESH_NEXT_PAGES_REQUIRED
