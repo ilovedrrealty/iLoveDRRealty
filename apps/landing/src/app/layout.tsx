@@ -38,6 +38,7 @@ export const metadata: Metadata = {
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const assistantEnabled = process.env.NEXT_PUBLIC_PUBLIC_ASSISTANT_ENABLED === 'true'
   return (
     <html lang="en">
       <body>
@@ -46,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MeasurementPreferences />
         <WebsiteSettingsProvider>
         <GoogleAuthProvider>
-          <LeadCaptureProvider>
+          <LeadCaptureProvider assistantEnabled={assistantEnabled}>
           <Navbar />
           {children}
           <Footer />
@@ -61,7 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </GoogleAuthProvider>
         </WebsiteSettingsProvider>
         </I18nProvider>
-        <Script src="//code.tidio.co/31bscsjpyxzsm0q0fxc65bs1aba5dsf1.js" strategy="lazyOnload" />
+        {!assistantEnabled ? <Script src="//code.tidio.co/31bscsjpyxzsm0q0fxc65bs1aba5dsf1.js" strategy="lazyOnload" /> : null}
       </body>
     </html>
   )
