@@ -4,28 +4,43 @@ import {chromium} from 'playwright-core'
 const API='http://127.0.0.1:8918',SITE='http://127.0.0.1:4176'
 const check=(value,reason)=>{if(!value)throw Error(reason)}
 const emit=(kind,value)=>writeSync(1,'CONTACT_ACTIONS_UI_BROWSER_'+kind+' '+JSON.stringify(value)+'\n')
-const contexts=[],closed=new Set(),journeys=[],geometries=[],screenshots=[]
-let facts,browser,page,draftDiagnostic=null,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0,externalNavigations=0
+const contexts=[],closed=new Set(),journeys=[],geometries=[],screenshots=[],unknownRequests=[],pageErrorSamples=[]
+let facts,browser,page,draftDiagnostic=null,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0,externalNavigations=0,tidioReads=0
+function requestSample(request,url,method){
+ if(unknownRequests.length>=8)return
+ const http=['http:','https:'].includes(url.protocol)
+ unknownRequests.push({origin:http?url.origin.slice(0,160):'[non-http]',pathname:http?url.pathname.slice(0,240):'[non-http]',method:method.slice(0,12),resource:request.resourceType().slice(0,24),navigation:request.isNavigationRequest()})
+}
+function pageErrorSample(error){
+ pageErrors++;if(pageErrorSamples.length>=4)return
+ const name=/^[A-Za-z_][A-Za-z_0-9]{0,59}$/.test(error?.name??'')?error.name:'Error'
+ const message=String(error?.message??'').split('\n')[0].replace(/https?:\/\/[^\s"'<>]+/g,value=>{try{const url=new URL(value);return url.origin+url.pathname}catch{return '[url]'}}).replace(/[\x00-\x1f\x7f-\x9f]/g,' ').replace(/[^\s@]+@[^\s@]+/g,'[email]').slice(0,400)
+ pageErrorSamples.push({name,message})
+}
+function boundary(){return{unexpected_requests:unexpected,external_writes:externalWrites,unexpected_owned_writes:ownedWrites,page_errors:pageErrors,external_navigations:externalNavigations,blocked_external_reads:blocked,blocked_exact_tidio_reads:tidioReads,contexts_opened:contexts.length,contexts_closed:closed.size,unknown_request_samples:unknownRequests,page_error_samples:pageErrorSamples}}
 async function ledger(){const response=await fetch(API+'/__ci/ledger',{headers:{'X-Owned-Fixture':facts.nonce},signal:AbortSignal.timeout(3000)});check(response.status===200,'LEDGER_FAILED');return response.json()}
 async function create(locale,width){
  const context=await browser.newContext({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390,timezoneId:'UTC',serviceWorkers:'block'})
  contexts.push(context);context.setDefaultTimeout(12000);context.setDefaultNavigationTimeout(20000)
- context.on('page',p=>p.on('pageerror',()=>pageErrors++))
+ context.on('page',p=>p.on('pageerror',pageErrorSample))
  await context.addInitScript(locale=>{if(location.origin==='http://127.0.0.1:4176'){localStorage.setItem('ildr_lang',locale);Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true})}},locale)
  await context.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url()),method=request.method()
   if([API,SITE].includes(url.origin)){
-   if(!['GET','HEAD','OPTIONS'].includes(method)){ownedWrites++;unexpected++;await route.abort('blockedbyclient');return}
+   if(!['GET','HEAD','OPTIONS'].includes(method)){ownedWrites++;unexpected++;requestSample(request,url,method);await route.abort('blockedbyclient');return}
    await route.continue();return
   }
   if(request.isNavigationRequest()){externalNavigations++;unexpected++}
   if(method!=='GET'){externalWrites++;unexpected++}
-  const known=url.origin==='https://code.tidio.co'&&url.pathname==='/31bscsjpyxzsm0q0fxc65bs1aba5dsf1.js'&&!url.search&&!url.hash
+  const tidio=method==='GET'&&['https://code.tidio.co','http://code.tidio.co'].includes(url.origin)&&url.pathname==='/31bscsjpyxzsm0q0fxc65bs1aba5dsf1.js'&&!url.search&&!url.hash
+  if(tidio)tidioReads++
+  const known=tidio
    ||url.origin==='https://fonts.googleapis.com'&&url.pathname==='/css2'
    ||url.origin==='https://accounts.google.com'&&url.pathname==='/gsi/client'
    ||url.origin==='https://cdnjs.cloudflare.com'&&['/ajax/libs/twemoji/14.0.2/svg/1f1e9-1f1f4.svg','/ajax/libs/twemoji/14.0.2/svg/1f1e6-1f1f7.svg','/ajax/libs/twemoji/14.0.2/svg/1f1fa-1f1f8.svg'].includes(url.pathname)&&!url.search&&!url.hash
    ||url.origin==='https://images.unsplash.com'&&['/photo-1683336474667-420dabe065b5','/photo-1613977257363-707ba9348227','/photo-1560518883-ce09059eeffa'].includes(url.pathname)
   if(!known)unexpected++
+  if(!known||request.isNavigationRequest()||method!=='GET')requestSample(request,url,method)
   blocked++;await route.abort('blockedbyclient')
  })
  return context
@@ -113,11 +128,12 @@ try{
  const final=await ledger()
  check(final.refused===0&&final.malformed===0&&final.unexpected_writes===0,'CLEAN_FIXTURE_BOUNDARY')
  check(contexts.length===closed.size&&closed.size===4&&journeys.length===4&&geometries.length===12&&screenshots.length===4,'FINITE_COMPLETE_SCOPE')
+ emit('BOUNDARY',boundary())
  check(unexpected===0&&externalWrites===0&&ownedWrites===0&&pageErrors===0&&externalNavigations===0,'CLEAN_BROWSER_BOUNDARY')
- const result={status:'PASS',frontend:facts.frontend,locales:2,journeys,geometries,screenshots,contexts:contexts.length,closed_contexts:closed.size,unexpected_requests:unexpected,external_writes:externalWrites,unexpected_owned_writes:ownedWrites,page_errors:pageErrors,blocked_external_reads:blocked,external_navigations:externalNavigations,form_submissions:0,fixture_writes:final.unexpected_writes,real_provider_calls:0,native_backend_connected:false,visual_review_pending:true}
+ const result={status:'PASS',frontend:facts.frontend,locales:2,journeys,geometries,screenshots,contexts:contexts.length,closed_contexts:closed.size,unexpected_requests:unexpected,external_writes:externalWrites,unexpected_owned_writes:ownedWrites,page_errors:pageErrors,blocked_external_reads:blocked,external_navigations:externalNavigations,form_submissions:0,fixture_writes:final.unexpected_writes,real_provider_calls:0,native_backend_connected:false,visual_review_pending:true,boundary:boundary()}
  await writeFile('/synthetic-evidence/review.json',JSON.stringify(result));emit('RESULT',result)
 }catch(error){
  let ui=null,counts=null
  try{if(page&&!page.isClosed())ui=await page.evaluate(()=>{const phone=document.querySelector('input[type="tel"]'),digits=(phone?.value??'').replace(/\D/g,'');return{path:location.pathname,dialogs:document.querySelectorAll('[role="dialog"]').length,width:innerWidth,scroll:document.documentElement.scrollWidth,active:document.activeElement?.tagName,tel_inputs:document.querySelectorAll('input[type="tel"]').length,phone_present:Boolean(phone),phone_digit_count:digits.length,phone_expected_digits:digits==='18095550123'}});counts=await ledger()}catch{}
- emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',action_message:String(error?.message??'').slice(0,2000),ui,counts,draft_diagnostic:draftDiagnostic});process.exitCode=1
+ emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',action_message:String(error?.message??'').slice(0,2000),ui,counts,draft_diagnostic:draftDiagnostic,boundary:boundary()});process.exitCode=1
 }finally{for(const context of contexts)if(!closed.has(context)){await context.close().catch(()=>{});closed.add(context)}if(browser)await browser.close()}
