@@ -19,7 +19,7 @@ const project={id:PROJECT,listing_id:LISTING,listing_title:'Synthetic managed li
  status:'open',version:1,my_role:'owner',can_manage:true,can_assign:true,can_update:true,progress:{total:0,completed:0,percent:null},
  created_at:'2026-12-15T12:00:00Z',updated_at:'2026-12-15T12:00:00Z'}
 const page=items=>({items,total:items.length,page:1,page_size:30})
-let actor,mode,attempts,committed,original,reads,lookups,refused=0,malformed=0
+let actor,mode,attempts,committed,original,reads,lookups,refused=0,malformed=0,unavailableResponses=0
 function reset(next='committed'){actor=ACTOR;mode=next;attempts=[];committed=null;original=null;reads=[];lookups=[]}
 function json(res,status,data){if(res.destroyed)return;res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(data))}
 async function body(req){let data='',size=0;for await(const chunk of req){size+=chunk.length;assert(size<16000);data+=chunk}return JSON.parse(data)}
@@ -50,7 +50,12 @@ async function api(req,res){
   assert.match(value.submission_id,/^[a-f0-9-]{36}$/);assert.equal(value.title,project.title);assert.equal(value.summary,project.summary)
   if(original)assert.deepEqual(value,original);else original=value
   attempts.push(value)
-  if(attempts.length===1){if(mode!=='absent')committed=value;res.destroy();return}
+  if(attempts.length===1){
+   if(mode!=='absent')committed=value
+   // A complete503 leaves the project result unknown to the client without a
+   // preheaders socket reset that Chromium may transparently replay on the wire.
+   unavailableResponses++;res.writeHead(503,{'cache-control':'no-store','content-length':'0'});return res.end()
+  }
   assert.equal(mode,'absent');assert.equal(attempts.length,2);assert.equal(committed,null);committed=value;return json(res,201,project)
  }
  refused++;return json(res,404,{detail:'unexpected_synthetic_route'})
@@ -111,7 +116,7 @@ try{
   })
   const p=await context.newPage(),c=copies[language];activePage=p
   p.on('dialog',d=>d.accept());p.on('pageerror',e=>{pageErrors++;console.error('RECOVERY_PAGE_ERROR',String(e.message).slice(0,160))})
-  stage=`${language}-${width}-committed-lost-response`;await submit(p,c)
+  stage=`${language}-${width}-committed-result-unavailable`;await submit(p,c)
   const committedBody=JSON.parse(JSON.stringify(original));assert.deepEqual((await stored(p)).records[0].body,committedBody)
   stage=`${language}-${width}-reload-found`;await p.reload({waitUntil:'domcontentloaded'})
   await visible(button(p,c.registry.check_result));assert.equal(await p.getByLabel(c.title,{exact:true}).inputValue(),project.title);assert.equal(attempts.length,1)
@@ -140,8 +145,10 @@ try{
   cases.push({language,width,committed_reload_GET_only:true,absent_reload_explicit_identical_retry:true,actor_change_retires_private_text:true,opaque_reference_resolves_without_resend:true,corrupt_storage_blocks_new_save:true,no_horizontal_overflow:true})
   await context.close();closed++
  }
- const proof={status:'PASS',source:process.env.GITHUB_SHA,contexts,closed,cases,screenshots,unexpected_requests:unexpected,page_errors:pageErrors,fixture_refused:refused,fixture_malformed:malformed,external_blocked:externalBlocked,compiled_dashboard:true,production_backend_connected:false,real_credentials:false,external_provider_dispatches:0}
+ const proof={status:'PASS',source:process.env.GITHUB_SHA,contexts,closed,cases,screenshots,unexpected_requests:unexpected,page_errors:pageErrors,fixture_refused:refused,fixture_malformed:malformed,external_blocked:externalBlocked,compiled_dashboard:true,production_backend_connected:false,real_credentials:false,external_provider_dispatches:0,
+  unknown_result_fault:'CompleteHTTP503 with empty body: committed mode writes before response; absent mode does not commit. This is not literal dropped-socket proof.',unknown_result_responses:unavailableResponses}
  assert.equal(contexts,4);assert.equal(closed,4);assert.equal(screenshots.length,8);assert.equal(unexpected+pageErrors+refused+malformed,0)
+ assert.equal(unavailableResponses,12)
  await writeFile('/evidence/project-create-recovery-proof.json',JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o600})
  console.log('PROJECT_CREATE_RECOVERY_BROWSER_PASS contexts=4 compiled=true reload=found,absent actor_retirement=true synthetic_png=8 providers=0')
 }catch(error){
