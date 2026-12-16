@@ -4,8 +4,9 @@ import { chromium } from 'playwright-core'
 const API='http://127.0.0.1:8918', WEB='http://127.0.0.1:4176'
 const check=(value,reason)=>{if(!value)throw Error(reason)}
 const emit=(kind,value)=>writeSync(1,'DIMENSIONS_BROWSER_'+kind+' '+JSON.stringify(value)+'\n')
-let browser,facts,page,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0
+let browser,facts,page,resetTarget=null,stage='source',step='initial',unexpected=0,externalWrites=0,ownedWrites=0,pageErrors=0,blocked=0
 const contexts=[],closed=new Set(),journeys=[],geometries=[],screenshots=[]
+const overlapEvidence=[],overlayClicks=[]
 async function ledger(){const r=await fetch(API+'/__ci/ledger',{headers:{'X-Owned-Fixture':facts.nonce},signal:AbortSignal.timeout(3000)});check(r.status===200,'LEDGER_FAILED');return r.json()}
 async function observe(predicate){for(let i=0;i<100;i++){const row=await ledger();if(predicate(row))return row;await new Promise(resolve=>setTimeout(resolve,50))}throw Error('BOUNDED_LEDGER_WAIT')}
 function queryMatches(query,expected){return Object.entries(expected).every(([k,v])=>v===null?!(k in query):JSON.stringify(query[k])===JSON.stringify(Array.isArray(v)?v:[v]))}
@@ -35,21 +36,49 @@ async function create(locale,width){
 }
 async function openFilters(copy,width){if(width===390)await page.getByRole('button',{name:new RegExp('^'+copy.filters+'(?: \\d+)?$')}).click();return visible(page.locator('form[aria-label]:visible').filter({has:page.getByRole('button',{name:copy.dimensions.apply,exact:true})}))}
 async function closeFilters(copy,width){if(width===390)await page.getByRole('button',{name:copy.sidebar.close,exact:true}).click()}
+function filterPanel(copy,width){return width===390?page.getByRole('dialog',{name:copy.filters,exact:true}):page.getByRole('complementary',{name:copy.filters,exact:true})}
+async function pointEvidence(target,trackingHeading){return target.evaluate((e,heading)=>{
+ const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y)
+ const kind=e.contains(hit)?'target':hit?.closest('section[aria-label]')?.getAttribute('aria-label')===heading?'measurement-preferences':hit?.closest('[aria-labelledby="lead-capture-title"]')?'lead-inquiry':hit?'other':'outside-viewport'
+ return{target:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},point:{x,y},receiver_kind:kind,receiver_tag:hit?.tagName??null,receiver_id:(hit?.id??'').slice(0,80)}
+ },trackingHeading)}
 async function geometry(form,locale,width){const row=await form.evaluate(e=>{const r=e.getBoundingClientRect();return{width:innerWidth,left:r.left,right:r.right,scroll:document.documentElement.scrollWidth,controls:[...e.querySelectorAll('input,select,button')].every(x=>{const b=x.getBoundingClientRect();return b.width>0&&b.left>=-1&&b.right<=innerWidth+1})}});check(row.width===width&&row.left>=-1&&row.right<=width+1&&row.scroll<=width+1&&row.controls,'RESPONSIVE_SIZE_CONTROL_GEOMETRY');geometries.push({locale,width,...row})}
 async function shot(locator,name){check(/^(en|es)-(390|1280)-(controls|map)\.png$/.test(name),'SCREENSHOT_NAME');await locator.screenshot({path:'/synthetic-evidence/'+name,animations:'disabled'});screenshots.push(name)}
 async function negativeWindow(before,reason){await new Promise(resolve=>setTimeout(resolve,500));check((await ledger()).requests.length===before,reason)}
 const dimensionsAbsent={baths:null,min_area:null,max_area:null,area_unit:null}
 const SPATIAL='radius,19.75,-70.4,5'
 const legacy={purpose:'rent',rental_period:'day',min_price:'10',max_price:'100',types:['villa'],locations:['Cabarete'],spatial:SPATIAL}
-async function journey(locale,width,copy){
+async function journey(locale,width,copy,tracking,lead){
  stage=locale+'_'+width;step='initial_compound_url'
  const context=await create(locale,width);page=await context.newPage()
+  // Use the normal dismissal control if the existing timed inquiry overlays a
+  // search action. Do not suppress timers, seed dismissal storage or force clicks.
+  await page.addLocatorHandler(page.getByRole('dialog',{name:lead.heading,exact:true}),async dialog=>{
+   check(overlayClicks.filter(row=>row.locale===locale&&row.width===width&&row.action==='lead-dialog-close').length===0,'ONE_TIMED_INQUIRY_DISMISSAL_PER_CONTEXT')
+   overlayClicks.push({locale,width,action:'lead-dialog-close',path:'dialog(lead heading) > button(localized close)'})
+   emit('OVERLAY_CLICK',overlayClicks.at(-1));await dialog.getByRole('button',{name:lead.close,exact:true}).click()
+  },{times:1})
  const initial=new URLSearchParams({purpose:'rent',rentalPeriod:'day',minPrice:'10',budget:'100',type:'Villa',location:'Cabarete',spatial:SPATIAL,campaign:'owned',baths:'0',min_area:'0',area_unit:'m2'})
  const begin=(await ledger()).requests.length
  await page.goto(WEB+'/search/?'+initial,{waitUntil:'domcontentloaded'})
  await text(page,'Synthetic Zero Bath')
  const initialPair=await pair({...legacy,baths:'0',min_area:'0',max_area:null,area_unit:'m2',page:'1'},begin)
  check(initialPair.list.total===25,'EXPLICIT_ZERO_KNOWN_AREA_MEMBERSHIP')
+  step='ordinary_first_visit_measurement_choice'
+  const measurement=page.getByRole('region',{name:tracking.heading,exact:true});await visible(measurement)
+  if(width===390){
+   await openFilters(copy,width)
+   resetTarget=filterPanel(copy,width).getByRole('button',{name:copy.sidebar.clear_all_filters,exact:true})
+   const row={locale,width,phase:'before_measurement_choice',...await pointEvidence(resetTarget,tracking.heading)}
+   overlapEvidence.push(row);emit('OVERLAP_PROBE',row)
+  }
+  await measurement.getByRole('button',{name:tracking.decline,exact:true}).click();await measurement.waitFor({state:'hidden'})
+  overlayClicks.push({locale,width,action:'measurement-denied',path:'region(measurement heading) > button(localized decline)'})
+  emit('OVERLAY_CLICK',overlayClicks.at(-1))
+  if(width===390){
+   const row={locale,width,phase:'after_measurement_choice',...await pointEvidence(resetTarget,tracking.heading)}
+   overlapEvidence.push(row);emit('OVERLAP_PROBE',row);await closeFilters(copy,width)
+  }
  step='pagination_keeps_dimensions'
  const next=page.getByRole('button',{name:copy.pagination.next,exact:true}).first();await next.click()
  await observe(value=>value.requests.slice(begin).some(r=>r.path==='/listings'&&queryMatches(r.query,{...legacy,baths:'0',min_area:'0',area_unit:'m2',page:'2'})))
@@ -85,7 +114,9 @@ async function journey(locale,width,copy){
  step='global_reset_clears_applied_and_draft'
  await baths().fill('3');await low().fill('123')
  const beforeReset=(await ledger()).requests.length
- await page.getByRole('button',{name:copy.sidebar.clear_all_filters,exact:true}).filter({visible:true}).click()
+  resetTarget=filterPanel(copy,width).getByRole('button',{name:copy.sidebar.clear_all_filters,exact:true})
+  emit('RESET_TARGET',{locale,width,...await pointEvidence(resetTarget,tracking.heading)})
+  await resetTarget.click()
  check(await baths().inputValue()===''&&await low().inputValue()===''&&await high().inputValue()===''&&await unit().inputValue()==='m2','GLOBAL_RESET_DRAFTS')
  const resetPair=await pair({...dimensionsAbsent,purpose:'sale',rental_period:'month',page:'1',types:null,locations:null,spatial:null,min_price:null,max_price:null},beforeReset)
  check(resetPair.list.total===26,'RESET_RESTORES_UNKNOWN_RECORD');const resetUrl=new URL(page.url());check(resetUrl.searchParams.get('campaign')==='owned'&&resetUrl.searchParams.size===1,'RESET_PRESERVES_UNRELATED_QUERY')
@@ -116,10 +147,11 @@ try{
  check(process.platform==='linux'&&process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY==='ilovedrrealty/iLoveDRRealty','EXACT_HOSTED_REQUIRED')
  facts=JSON.parse(await readFile('/browser-run/owned.json','utf8'));check(facts.scope==='owned-public-search-dimensions-20261215'&&/^[a-f0-9]{40}$/.test(facts.frontend),'EXACT_SOURCE_REQUIRED')
  browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']})
- for(const locale of ['en','es']){const copy=JSON.parse(await readFile('/browser-run/'+locale+'.json','utf8')).landing.search;for(const width of [390,1280])await journey(locale,width,copy)}
+  for(const locale of ['en','es']){const copies=JSON.parse(await readFile('/browser-run/'+locale+'.json','utf8')).landing;for(const width of [390,1280])await journey(locale,width,copies.search,copies.tracking,copies.lead_capture)}
  stage='final';step='final_read_only_ledger';const final=await ledger();check(final.refused===0&&final.malformed===0&&final.non_get===0,'READ_ONLY_FIXTURE_BOUNDARY')
  check(contexts.length===4&&closed.size===4&&journeys.length===4&&geometries.length===4&&screenshots.length===8,'FINITE_COMPLETE_SCOPE');check(unexpected===0&&externalWrites===0&&ownedWrites===0&&pageErrors===0,'CLEAN_BROWSER_BOUNDARY')
- const result={status:'PASS',frontend:facts.frontend,locales:2,journeys,geometries,screenshots,contexts:contexts.length,closed_contexts:closed.size,unexpected_requests:unexpected,external_writes:externalWrites,owned_writes:ownedWrites,page_errors:pageErrors,blocked_external_reads:blocked,real_provider_calls:0,native_backend_connected:false,visual_review_pending:true}
+  check(overlapEvidence.length===4&&overlayClicks.filter(row=>row.action==='measurement-denied').length===4&&overlayClicks.length<=8,'FINITE_ORDINARY_OVERLAY_CHOICES')
+  const result={status:'PASS',frontend:facts.frontend,locales:2,journeys,geometries,screenshots,overlap_evidence:overlapEvidence,overlay_clicks:overlayClicks,contexts:contexts.length,closed_contexts:closed.size,unexpected_requests:unexpected,external_writes:externalWrites,owned_writes:ownedWrites,page_errors:pageErrors,blocked_external_reads:blocked,real_provider_calls:0,native_backend_connected:false,visual_review_pending:true}
  await writeFile('/synthetic-evidence/review.json',JSON.stringify(result));emit('RESULT',result)
-}catch(error){let ui=null;try{if(page&&!page.isClosed())ui=await page.evaluate(()=>({path:location.pathname,dialogs:document.querySelectorAll('[role="dialog"],dialog[open]').length,forms:document.querySelectorAll('form[aria-label]').length,alerts:document.querySelectorAll('[role="alert"]').length,controls:[...document.querySelectorAll('input[type="number"]')].map(e=>({type:e.type,value:e.value.slice(0,32)})).slice(0,6),scroll:document.documentElement.scrollWidth,width:innerWidth}))}catch{}emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',ui});process.exitCode=1}
+}catch(error){let ui=null,target=null;try{if(page&&!page.isClosed())ui=await page.evaluate(()=>({path:location.pathname,dialogs:[...document.querySelectorAll('[role="dialog"],dialog[open]')].slice(0,4).map(e=>({label:e.getAttribute('aria-label'),labelledby:e.getAttribute('aria-labelledby')})),forms:document.querySelectorAll('form[aria-label]').length,alerts:document.querySelectorAll('[role="alert"]').length,controls:[...document.querySelectorAll('input[type="number"]')].map(e=>({type:e.type,value:e.value.slice(0,32)})).slice(0,6),scroll:document.documentElement.scrollWidth,width:innerWidth}));if(resetTarget&&await resetTarget.count()===1)target=await pointEvidence(resetTarget,'')}catch{}emit('FAILURE',{stage,step,reason:/^[A-Z_0-9]{1,100}$/.test(error?.message??'')?error.message:error?.name==='TimeoutError'?'BOUNDED_BROWSER_TIMEOUT':'BROWSER_ASSERTION',error_type:error?.name??'Error',action_message:String(error?.message??'').slice(0,4000),ui,target});process.exitCode=1}
 finally{for(const context of contexts)if(!closed.has(context)){await context.close().catch(()=>{});closed.add(context)}if(browser)await browser.close()}

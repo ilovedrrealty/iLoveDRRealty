@@ -30,6 +30,14 @@ def validate():
   for row in result['geometries']:
    assert row['left']>=-1 and row['right']<=row['width']+1 and row['scroll']<=row['width']+1 and row['controls'] is True
   assert len(result['screenshots'])==8 and result['contexts']==result['closed_contexts']==4
+  overlap=result['overlap_evidence'];clicks=result['overlay_clicks']
+  assert len(overlap)==4 and {(row['locale'],row['width'],row['phase']) for row in overlap}=={(locale,390,phase) for locale in ('en','es') for phase in ('before_measurement_choice','after_measurement_choice')}
+  assert all(row['receiver_kind'] in ('target','measurement-preferences','lead-inquiry','other','outside-viewport') for row in overlap)
+  assert 4<=len(clicks)<=8 and all((row['locale'],row['width']) in pairs for row in clicks)
+  assert {(row['locale'],row['width']) for row in clicks if row['action']=='measurement-denied'}==pairs
+  assert sum(row['action']=='measurement-denied' for row in clicks)==4
+  assert all(row['action'] in ('measurement-denied','lead-dialog-close') and row['path']==('region(measurement heading) > button(localized decline)' if row['action']=='measurement-denied' else 'dialog(lead heading) > button(localized close)') for row in clicks)
+  assert len({(row['locale'],row['width']) for row in clicks if row['action']=='lead-dialog-close'})==sum(row['action']=='lead-dialog-close' for row in clicks)
   assert all(result[k]==0 for k in ('unexpected_requests','external_writes','owned_writes','page_errors','real_provider_calls'))
   assert result['native_backend_connected'] is False and result['visual_review_pending'] is True
  elif phase=='fixture':
