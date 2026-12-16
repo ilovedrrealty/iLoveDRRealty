@@ -200,5 +200,22 @@
     "chip_baths": "{{value}}+ baths",
     "chip_area": "Living area: {{min}}–{{max}} {{unit}}",
     "unknown_area": "Living area unknown"
+  },
+  "facts": {
+    "heading": "Listed property facts",
+    "sellerFinancing": "Seller financing listed",
+    "gatedCommunity": "Gated community listed",
+    "taxBenefit": "Listed tax benefit",
+    "constructionStatus": "Listed construction stage",
+    "any": "Any / not specified",
+    "listed": "Listed",
+    "pre_construction": "Pre-construction",
+    "under_construction": "Under construction",
+    "completed": "Completed",
+    "help": "These filters use details stated in the listing. Ask your agent to confirm financing terms, construction progress and any tax benefits.",
+    "invalid": "Choose one of the listed property-fact options.",
+    "invalid_url": "This link has an invalid or repeated property-fact filter. Correct it in Filters or clear it below.",
+    "apply": "Apply property facts",
+    "clear": "Clear property facts"
   }
 }

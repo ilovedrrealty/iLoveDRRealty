@@ -1,5 +1,7 @@
 'use client'
 import { SearchDimensionControls } from './SearchDimensionControls'
+import { SearchFactControls } from './SearchFactControls'
+import type { SearchFacts } from '../data/searchFacts'
 import type { SearchDimensions } from '../data/searchDimensions'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -65,6 +67,8 @@ export interface FilterSidebarProps {
   dimensions: SearchDimensions
   dimensionResetKey: number
   setDimensions: (value: SearchDimensions) => void
+  facts: SearchFacts
+  setFacts: (value: SearchFacts) => void
   locations: string[]
   locationOptions: SearchLocationOption[]
   minROI: number
@@ -90,7 +94,7 @@ export function SearchFilterSidebar(props: FilterSidebarProps) {
   const { t, i18n } = useTranslation('search')
   const { searchAreas } = useWebsiteSettings()
   const {
-    types, purpose, minPrice, maxPrice, beds, dimensions, dimensionResetKey, setDimensions, locations, locationOptions, minROI, amenities, rentalPeriod,
+    types, purpose, minPrice, maxPrice, beds, dimensions, dimensionResetKey, setDimensions, facts, setFacts, locations, locationOptions, minROI, amenities, rentalPeriod,
     setTypes, setPurpose, setMinPrice, setMaxPrice, setBeds, setLocations, setMinROI, setAmenities,
     allAmenities, chips, resultsCount, clearAll, setRentalPeriod, mobile = false, onClose,
   } = props
@@ -226,6 +230,7 @@ export function SearchFilterSidebar(props: FilterSidebarProps) {
       </FilterGroup>
 
       <SearchDimensionControls value={dimensions} resetKey={dimensionResetKey} onApply={setDimensions} />
+      <SearchFactControls value={facts} resetKey={dimensionResetKey} onApply={setFacts} />
 
       <FilterGroup label={t('locations.heading')}>
         <p id={`${id}-location-help`} className="text-xs text-dim mt-0 mb-2 leading-relaxed">{t('locations.help')}</p>

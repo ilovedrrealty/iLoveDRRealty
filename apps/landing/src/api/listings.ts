@@ -1,4 +1,5 @@
 import { dimensionApiParams, type AreaUnit } from '../data/searchDimensions'
+import { factApiParams, type SearchFacts } from '../data/searchFacts'
 import client from './axios'
 import type { Listing } from '../data/listings'
 import type { ListingMapData, MapBounds } from '../data/searchMap'
@@ -161,7 +162,7 @@ function mapApiListing(l: ApiListing): Listing {
   }
 }
 
-export interface ListingsQuery {
+export interface ListingsQuery extends Partial<SearchFacts> {
   page?: number
   pageSize?: number
   purpose?: 'sale' | 'rent' | 'investment'
@@ -238,6 +239,7 @@ export async function fetchListings(q: ListingsQuery = {}): Promise<ListingsPage
       min_price: q.minPrice,
       max_price: q.maxPrice,
       ...dimensionApiParams({ baths: q.baths ?? '', minArea: q.minArea ?? '', maxArea: q.maxArea ?? '', areaUnit: q.areaUnit ?? 'm2' }),
+      ...factApiParams(q),
       beds: q.beds,
       min_roi: q.minRoi,
       features: q.features,
@@ -269,6 +271,7 @@ export async function fetchListingMap(q: ListingsQuery, bounds?: MapBounds | nul
       purpose: q.purpose, type: q.type, types: q.types?.map(type => type.toLowerCase()),
       region: q.region, locations: q.locations, min_price: q.minPrice, max_price: q.maxPrice,
       ...dimensionApiParams({ baths: q.baths ?? '', minArea: q.minArea ?? '', maxArea: q.maxArea ?? '', areaUnit: q.areaUnit ?? 'm2' }),
+      ...factApiParams(q),
       beds: q.beds, min_roi: q.minRoi, features: q.features, exclude_ids: q.excludeIds,
       price_currency: q.priceCurrency, usd_to_dop: q.usdToDop, rental_period: q.rentalPeriod, spatial: q.spatial,
       ...bounds,

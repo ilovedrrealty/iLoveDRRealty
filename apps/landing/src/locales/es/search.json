@@ -200,5 +200,22 @@
     "chip_baths": "{{value}}+ baños",
     "chip_area": "Área interior: {{min}}–{{max}} {{unit}}",
     "unknown_area": "Área interior desconocida"
+  },
+  "facts": {
+    "heading": "Datos indicados del inmueble",
+    "sellerFinancing": "Financiamiento del vendedor indicado",
+    "gatedCommunity": "Comunidad cerrada indicada",
+    "taxBenefit": "Beneficio fiscal indicado",
+    "constructionStatus": "Etapa de construcción indicada",
+    "any": "Cualquiera / sin especificar",
+    "listed": "Indicado",
+    "pre_construction": "Preconstrucción",
+    "under_construction": "En construcción",
+    "completed": "Terminada",
+    "help": "Estos filtros usan datos del anuncio. Confirma con tu agente las condiciones del financiamiento, el estado de la construcción y cualquier beneficio fiscal antes de decidir.",
+    "invalid": "Elige una de las opciones de datos del inmueble.",
+    "invalid_url": "Este enlace contiene un filtro del inmueble no válido o repetido. Corrígelo en Filtros o bórralo abajo.",
+    "apply": "Aplicar datos del inmueble",
+    "clear": "Borrar datos del inmueble"
   }
 }

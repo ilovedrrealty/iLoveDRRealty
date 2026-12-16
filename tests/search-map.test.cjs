@@ -24,7 +24,7 @@ function loadListingsApi(get) {
   const moduleState = { exports: {} }
   const source = fs.readFileSync(path.resolve(__dirname, '../apps/landing/src/api/listings.ts'), 'utf8')
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText,
-    { exports: moduleState.exports, module: moduleState, require: id => { if (id === '../data/searchDimensions') return loadFile(path.resolve(__dirname, '../apps/landing/src/data/searchDimensions.ts')); assert.equal(id, './axios'); return client } })
+    { exports: moduleState.exports, module: moduleState, require: id => { if (id === '../data/searchDimensions') return loadFile(path.resolve(__dirname, '../apps/landing/src/data/searchDimensions.ts')); if (id === '../data/searchFacts') return loadFile(path.resolve(__dirname, '../apps/landing/src/data/searchFacts.ts')); assert.equal(id, './axios'); return client } })
   return moduleState.exports
 }
 

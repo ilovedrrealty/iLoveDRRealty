@@ -11,6 +11,7 @@ import { getMySavedIds, saveHome, unsaveHome } from '../api/savedHomes'
 import { SearchFilterSidebar } from '../components/SearchFilterSidebar'
 import { SearchMapSidebar } from '../components/SearchMapSidebar'
 import { emptySearchDimensions, validSearchDimensions, type AreaUnit, type SearchDimensions } from '../data/searchDimensions'
+import { emptySearchFacts, validSearchFacts, type SearchFacts } from '../data/searchFacts'
 import { FEATURES } from '../data/searchData'
 import { defaultSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from '../data/searchFilters'
 import { parseSpatialSearch, serializeSpatialSearch, type SpatialSearch } from '../data/spatialSearch'
@@ -185,7 +186,7 @@ export default function Search() {
   const queryString = searchParams.toString()
   const [filters, setFilters] = useState(() => readSearchFilters(new URLSearchParams(queryString)))
   const filtersRef = useRef(filters)
-  const { page, purpose, types, locations, minPrice, maxPrice, beds, dimensions, dimensionsInvalid, minROI, rentalPeriod, sort, spatial, spatialInvalid } = filters
+  const { page, purpose, types, locations, minPrice, maxPrice, beds, dimensions, dimensionsInvalid, facts, factsInvalid, minROI, rentalPeriod, sort, spatial, spatialInvalid } = filters
   const amenities = useMemo(() => new Set(filters.amenities), [filters.amenities])
   const [listingResult, setListingResult] = useState<{ scope: string; page: ListingsPage | null } | null>(null)
   const [alsoLike, setAlsoLike] = useState<Listing[]>([])
@@ -229,6 +230,7 @@ export default function Search() {
   const setMaxPrice = (value: number) => changeFilters({ maxPrice: value })
   const setBeds = (value: string) => changeFilters({ beds: value })
   const setDimensions = (value: SearchDimensions) => changeFilters({ dimensions: value, dimensionsInvalid: !validSearchDimensions(value) })
+  const setFacts = (value: SearchFacts) => changeFilters({ facts: value, factsInvalid: !validSearchFacts(value) })
   const setMinROI = (value: number) => changeFilters({ minROI: value })
   const setAmenities = (value: Set<string>) => changeFilters({ amenities: [...value] })
   const setSort = (value: SearchFilters['sort']) => changeFilters({ sort: value })
@@ -285,7 +287,7 @@ export default function Search() {
     return () => { document.body.style.overflow = previous }
   }, [filtersOpen])
 
-  const requestQuery = spatialInvalid || dimensionsInvalid ? null : JSON.stringify({
+  const requestQuery = spatialInvalid || dimensionsInvalid || factsInvalid ? null : JSON.stringify({
     page, pageSize: PAGE_SIZE, purpose,
     types: types.length ? types : undefined,
     locations: locations.length ? locations : undefined,
@@ -298,13 +300,14 @@ export default function Search() {
     ...(dimensions.minArea !== '' || dimensions.maxArea !== '' || dimensions.areaUnit !== 'm2' ? { areaUnit: dimensions.areaUnit } : {}),
     minRoi: priceFilters.minROI > 0 ? priceFilters.minROI : undefined,
     features: filters.amenities.length ? filters.amenities : undefined,
+    ...facts,
     sort, priceCurrency: 'USD', usdToDop: dopRate, rentalPeriod,
     spatial: spatial ? serializeSpatialSearch(spatial) : undefined,
   })
   const activeResult = requestQuery && listingResult?.scope === requestQuery ? listingResult : null
   const listings = activeResult?.page?.items ?? EMPTY_LISTINGS
   const total = activeResult?.page?.total ?? 0
-  const loading = !spatialInvalid && !dimensionsInvalid && !activeResult
+  const loading = !spatialInvalid && !dimensionsInvalid && !factsInvalid && !activeResult
   const error = activeResult?.page === null
   const mapScope = requestQuery ? JSON.stringify({ ...JSON.parse(requestQuery), page: undefined, pageSize: undefined, sort: undefined }) : ''
   const currentMap = mapScope && mapResult.scope === mapScope
@@ -337,6 +340,7 @@ export default function Search() {
   }, [requestQuery, retry])
 
   const suggestionLocations = JSON.stringify(locations)
+  const suggestionFacts = JSON.stringify(facts)
   const hasSpatialSelection = Boolean(spatial || spatialInvalid)
   useEffect(() => {
     if (hasSpatialSelection || !listings.length) { setAlsoLike(EMPTY_LISTINGS); return }
@@ -346,6 +350,7 @@ export default function Search() {
     const selectedLocations: string[] = JSON.parse(suggestionLocations)
     const getSuggestions = (nearby: boolean) => fetchListings({
       locations: nearby && selectedLocations.length ? selectedLocations : undefined,
+      ...JSON.parse(suggestionFacts),
       excludeIds: ids, pageSize: 3, includeAggregates: false,
       priceCurrency: 'USD', usdToDop: dopRate, rentalPeriod,
       purpose, signal: controller.signal,
@@ -355,7 +360,7 @@ export default function Search() {
       .then(result => { if (!cancelled) setAlsoLike(result.items) })
       .catch(() => { if (!cancelled) setAlsoLike([]) })
     return () => { cancelled = true; controller.abort() }
-  }, [hasSpatialSelection, listings, suggestionLocations, dopRate, rentalPeriod, purpose])
+  }, [hasSpatialSelection, listings, suggestionLocations, suggestionFacts, dopRate, rentalPeriod, purpose])
 
   const insights = activeResult?.page && total > 0
     ? { count: total, median: activeResult.page.medianPrice ?? 0, avgYield: activeResult.page.avgRoi ?? 0 } : null
@@ -365,6 +370,12 @@ export default function Search() {
   const spatialLabel = spatial?.kind === 'radius' ? t('spatial.active_radius', { km: spatial.km })
     : spatial?.kind === 'polygon' ? t('spatial.active_polygon') : null
   const chips: { label: string; clear: () => void }[] = []
+  if (!factsInvalid) {
+    for (const key of ['sellerFinancing', 'gatedCommunity', 'taxBenefit'] as const) {
+      if (facts[key] === 'listed') chips.push({ label: t('facts.' + key), clear: () => setFacts({ ...facts, [key]: '' }) })
+    }
+    if (facts.constructionStatus) chips.push({ label: t('facts.constructionStatus') + ': ' + t('facts.' + facts.constructionStatus), clear: () => setFacts({ ...facts, constructionStatus: '' }) })
+  }
   if (spatialLabel) chips.push({ label: spatialLabel, clear: () => setSpatial(null) })
   if (purpose !== 'sale') chips.push({ label: purpose === 'rent' ? t('chips.rent') : t('chips.investment'), clear: () => setPurpose('sale') })
   types.forEach(type => chips.push({ label: t(`sidebar.type_${type.toLowerCase()}`), clear: () => setTypes(types.filter(value => value !== type)) }))
@@ -382,7 +393,7 @@ export default function Search() {
   })
   const clearAll = () => { setDimensionResetKey(value => value + 1); changeFilters(defaultSearchFilters()) }
   const filterProps = {
-    types, purpose, minPrice, maxPrice, beds, dimensions, dimensionResetKey, setDimensions, locations, minROI, amenities, rentalPeriod,
+    types, purpose, minPrice, maxPrice, beds, dimensions, dimensionResetKey, setDimensions, facts, setFacts, locations, minROI, amenities, rentalPeriod,
     setTypes, setPurpose, setMinPrice, setMaxPrice, setBeds, setLocations, setMinROI, setAmenities,
     setRentalPeriod: (value: 'month' | 'day') => changeFilters({ rentalPeriod: value }),
     locationOptions: options.locations, allAmenities: FEATURES,
@@ -455,7 +466,12 @@ export default function Search() {
         )}
 
         {excludedUnlocated > 0 && <p role="status" className="mb-4 text-sm text-dim">{t('spatial.excluded', { count: excludedUnlocated })}</p>}
-        {dimensionsInvalid ? (
+        {factsInvalid ? (
+          <div role="alert" className="p-8 text-center border border-line rounded-2xl">
+            <p>{t('facts.invalid_url')}</p>
+            <button type="button" onClick={() => setFacts(emptySearchFacts())} className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-semibold">{t('facts.clear')}</button>
+          </div>
+        ) : dimensionsInvalid ? (
           <div role="alert" className="p-8 text-center border border-line rounded-2xl">
             <p>{t('dimensions.invalid_url')}</p>
             <button type="button" onClick={() => setDimensions(emptySearchDimensions())} className="mt-3 rounded-full bg-coral text-white px-5 py-2">{t('dimensions.clear')}</button>
