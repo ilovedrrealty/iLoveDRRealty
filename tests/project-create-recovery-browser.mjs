@@ -68,7 +68,7 @@ async function staticFile(req,res){
 }
 reset();const servers=[]
 for(const [port,handler] of [[8918,api],[4175,staticFile]]){const server=http.createServer((req,res)=>Promise.resolve(handler(req,res)).catch(error=>{malformed++;console.error('RECOVERY_FIXTURE_ERROR',String(error.message).slice(0,160));if(!res.headersSent)json(res,400,{detail:'fixture_contract'});else res.destroy()}));await new Promise(resolve=>server.listen(port,'127.0.0.1',resolve));servers.push(server)}
-let browser,contexts=0,closed=0,unexpected=0,pageErrors=0,externalBlocked=0,stage='launch'
+let browser,activePage,contexts=0,closed=0,unexpected=0,pageErrors=0,externalBlocked=0,stage='launch'
 const cases=[],screenshots=[]
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const visible=l=>l.waitFor({state:'visible',timeout:15000})
@@ -85,9 +85,9 @@ async function capture(p,language,width,view){
 async function submit(p,c){
  await p.goto(WEB+'/property-network?tab=projects',{waitUntil:'domcontentloaded'})
  await visible(button(p,c.create_project));await button(p,c.create_project).click()
- await p.getByLabel(c.property,{exact:true}).selectOption(LISTING)
+ await p.locator('form').getByRole('combobox',{name:c.property,exact:true}).selectOption(LISTING)
  await p.getByLabel(c.title,{exact:true}).fill(project.title);await p.getByLabel(c.summary,{exact:true}).fill(project.summary)
- await p.getByLabel(c.property_class,{exact:true}).selectOption('house_villa')
+ await p.locator('form').getByRole('combobox',{name:c.property_class,exact:true}).selectOption('house_villa')
  await p.getByRole('checkbox',{name:c===copies.en?'Air conditioning':'Aire acondicionado',exact:true}).check()
  await button(p,c.create_project).click();await visible(p.getByText(c.registry.uncertain_project,{exact:true}))
  assert.equal(attempts.length,1)
@@ -106,7 +106,7 @@ try{
    if(m==='GET'&&((u.origin==='https://accounts.google.com'&&u.pathname==='/gsi/client')||u.origin==='https://fonts.googleapis.com')){externalBlocked++;return route.abort('blockedbyclient')}
    unexpected++;console.error('UNEXPECTED_RECOVERY_REQUEST',m,u.origin+u.pathname);return route.abort('blockedbyclient')
   })
-  const p=await context.newPage(),c=copies[language]
+  const p=await context.newPage(),c=copies[language];activePage=p
   p.on('dialog',d=>d.accept());p.on('pageerror',e=>{pageErrors++;console.error('RECOVERY_PAGE_ERROR',String(e.message).slice(0,160))})
   stage=`${language}-${width}-committed-lost-response`;await submit(p,c)
   const committedBody=JSON.parse(JSON.stringify(original));assert.deepEqual((await stored(p)).records[0].body,committedBody)
@@ -141,5 +141,16 @@ try{
  assert.equal(contexts,4);assert.equal(closed,4);assert.equal(screenshots.length,8);assert.equal(unexpected+pageErrors+refused+malformed,0)
  await writeFile('/evidence/project-create-recovery-proof.json',JSON.stringify(proof,null,2)+'\n',{flag:'wx',mode:0o600})
  console.log('PROJECT_CREATE_RECOVERY_BROWSER_PASS contexts=4 compiled=true reload=found,absent actor_retirement=true synthetic_png=8 providers=0')
-}catch(error){console.error('PROJECT_CREATE_RECOVERY_BROWSER_FAILED',stage,String(error.message).slice(0,300));throw error}
+}catch(error){
+ console.error('PROJECT_CREATE_RECOVERY_BROWSER_FAILED',stage,String(error.message).slice(0,300))
+ // This process serves only isolated synthetic fixtures. Keep failure evidence
+ // bounded and limited to the visible form shape; never inspect real accounts.
+ if(activePage&&!activePage.isClosed())try{
+  const diagnostic=await activePage.evaluate(()=>({path:location.pathname+location.search,forms:document.forms.length,
+   selects:[...document.querySelectorAll('form select')].slice(0,8).map(select=>({labels:[...select.labels].map(label=>label.textContent.slice(0,280)),value:select.value,disabled:select.disabled})),
+   alerts:[...document.querySelectorAll('[role="alert"]')].slice(0,4).map(node=>node.textContent.slice(0,280))}))
+  console.error('PROJECT_CREATE_RECOVERY_SYNTHETIC_FORM',JSON.stringify(diagnostic))
+ }catch{console.error('PROJECT_CREATE_RECOVERY_SYNTHETIC_FORM','unavailable')}
+ throw error
+}
 finally{await browser?.close();for(const server of servers)await new Promise(resolve=>server.close(resolve))}
