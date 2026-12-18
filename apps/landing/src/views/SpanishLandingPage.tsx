@@ -152,7 +152,7 @@ export default function SpanishLandingPage() {
                 Entiende · Compara · Decide
               </span>
               <h1 className="max-w-190 mt-5 text-[clamp(2.2rem,7vw,4.5rem)] font-extrabold leading-[1.08] tracking-[-.03em]">
-                Compra o vende con confianza en República Dominicana.
+                Compra o vende bienes raíces en República Dominicana con confianza.
               </h1>
               <p className="max-w-167 mt-6 text-white/82 text-[17px] sm:text-[18.5px] leading-[1.65]">
                 Te ayudamos a entender tus opciones, comparar oportunidades e identificar posibles riesgos antes de decidir. Desde Cabarete–Puerto Plata, atendemos clientes en toda la República Dominicana y en el exterior.
@@ -209,6 +209,29 @@ export default function SpanishLandingPage() {
                 <span aria-hidden="true">●</span> Conversación inicial sin presión
               </div>
             </aside>
+          </div>
+        </section>
+
+        <section className="bg-paper py-14">
+          <div className="max-w-290 mx-auto px-4 sm:px-6 space-y-8">
+            <div className="max-w-3xl space-y-3">
+              <h2 className="text-2xl font-bold text-ink">Casas, apartamentos y terrenos en venta en República Dominicana</h2>
+              <p className="leading-relaxed text-ink2">Busca casas, apartamentos y terrenos con un equipo bilingüe que empezó en Cabarete. Los precios pueden cambiar y cada anuncio se revisa antes de publicarse.</p>
+              <a href="/search/" className="font-semibold text-sea underline">Abrir la búsqueda</a>
+            </div>
+            <div className="space-y-3">
+              <h2 className="text-2xl font-bold text-ink">Zonas donde trabajamos</h2>
+              <ul className="flex flex-wrap gap-x-4 gap-y-2">
+                {[
+                  ['/es/bienes-raices/cabarete/', 'Cabarete'],
+                  ['/es/bienes-raices/sosua/', 'Sosúa'],
+                  ['/es/bienes-raices/puerto-plata/', 'Puerto Plata'],
+                  ['/es/bienes-raices/samana-las-terrenas/', 'Samaná y Las Terrenas'],
+                  ['/es/bienes-raices/santiago/', 'Santiago'],
+                  ['/es/bienes-raices/punta-cana/', 'Punta Cana'],
+                ].map(([href, label]) => <li key={href}><a href={href} className="font-semibold text-sea underline">{label}</a></li>)}
+              </ul>
+            </div>
           </div>
         </section>
 

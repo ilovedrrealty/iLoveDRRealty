@@ -4,6 +4,7 @@ export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'How I Love DR Realty collects, uses, and protects your information.',
   robots: { index: true, follow: true },
+  alternates: { canonical: '/privacy-policy/' },
 }
 
 export default function Page() {

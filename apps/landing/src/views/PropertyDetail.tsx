@@ -261,7 +261,7 @@ function youtubeEmbedUrl(url: string): string | null {
   }
 }
 
-function PropertyDetailInner({ id: idProp }: { id?: string }) {
+function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: string }) {
   const params = useSearchParams();
   const go = useNav();
   const { t, i18n } = useTranslation('property_detail')
@@ -643,9 +643,11 @@ function PropertyDetailInner({ id: idProp }: { id?: string }) {
             })()}
           </div>
         </div>
-        <h1 className="font-sans text-[clamp(26px,4vw,40px)] font-bold text-ink leading-[1.07] tracking-tight">
-          {listing.title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
-        </h1>
+        {heading ? null : (
+          <h1 className="font-sans text-[clamp(26px,4vw,40px)] font-bold text-ink leading-[1.07] tracking-tight">
+            {listing.title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+          </h1>
+        )}
         <div className="flex flex-wrap items-center gap-3.5 text-ink2 text-[14px] mt-2">
           <span className="flex items-center gap-1.5">
             <MapPin size={15} />
@@ -691,6 +693,7 @@ function PropertyDetailInner({ id: idProp }: { id?: string }) {
                 aria-label={t('open_gallery_photo', { number: index + 1, total: imgs.length })}
                 style={{ backgroundImage: `url(${src})` }}
                 onClick={() => setLightboxIdx(index)}>
+                <img src={src} alt={`${listing.type || 'Property'} in ${listing.location}, Dominican Republic, photo ${index + 1}`} className="sr-only" />
                 {remainingCount > 0 && (
                   <span className="absolute inset-0 grid place-items-center text-white text-[13px] font-semibold font-sans bg-ink/52">
                     {remainingCount !== 1 ? t('photo_more_plural', { count: remainingCount }) : t('photo_more', { count: remainingCount })}
@@ -1538,7 +1541,7 @@ function PropertyDetailInner({ id: idProp }: { id?: string }) {
   );
 }
 
-export default function PropertyDetail({ id }: { id?: string } = {}) {
+export default function PropertyDetail({ id, heading }: { id?: string; heading?: string } = {}) {
   const { t } = useTranslation('property_detail')
   return (
     <Suspense
@@ -1548,7 +1551,7 @@ export default function PropertyDetail({ id }: { id?: string } = {}) {
         </div>
       }
     >
-      <PropertyDetailInner id={id} />
+      <PropertyDetailInner id={id} heading={heading} />
     </Suspense>
   );
 }

@@ -4,6 +4,7 @@ export const metadata: Metadata = {
   title: 'Terms of Service',
   description: 'The terms that govern your use of the I Love DR Realty website.',
   robots: { index: true, follow: true },
+  alternates: { canonical: '/terms-of-service/' },
 }
 
 // Placeholder copy — replace with counsel-reviewed legal text before relying on it.

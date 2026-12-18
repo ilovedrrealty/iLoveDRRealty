@@ -1,5 +1,5 @@
 // Shared server-side build input; any incomplete scan must fail the export.
-export type StaticListing = { id: string; created_at: string | null }
+export type StaticListing = { id: string; created_at: string | null; updated_at?: string | null }
 
 const PAGE_SIZE = 60
 const MAX_LISTINGS = 50_000 // Explicit build safety limit; never truncate.
@@ -57,8 +57,13 @@ export async function listingsForStaticExport(
       if (seen.has(id)) fail(page, 'duplicate listing identifier')
       if (!(item.created_at === null || typeof item.created_at === 'string'
           && Number.isFinite(Date.parse(item.created_at)))) fail(page, 'invalid listing creation date')
+      const hasUpdated = Object.prototype.hasOwnProperty.call(item, 'updated_at')
+      if (hasUpdated && !(item.updated_at === null || typeof item.updated_at === 'string'
+          && Number.isFinite(Date.parse(item.updated_at)))) fail(page, 'invalid listing update date')
       seen.add(id)
-      rows.push({ id, created_at: item.created_at })
+      rows.push(hasUpdated
+        ? { id, created_at: item.created_at, updated_at: item.updated_at as string | null }
+        : { id, created_at: item.created_at })
     }
   }
   if (Date.now() >= deadline) fail(0, 'enumeration deadline reached')

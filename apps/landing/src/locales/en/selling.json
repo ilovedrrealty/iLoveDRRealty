@@ -2,6 +2,7 @@
   "hero": {
     "eyebrow": "For owners, sellers & realtors",
     "heading": "List once. Reach buyers across the world.",
+    "keyword_sub": "Sell property in the Dominican Republic with a bilingual team.",
     "sub": "The Dominican diaspora is global. Your buyer might be in Miami, Madrid, Toronto, or New York. I♥DR Realty is built so a single listing reaches all of them — translated, verified, and optimized for the way serious buyers actually search in 2026.",
     "list": "List your property",
     "talk": "Talk to our team"
@@ -39,7 +40,7 @@
   },
   "process": {
     "eyebrow": "The process",
-    "heading": "From valuation to closing",
+    "heading": "How to sell property in the Dominican Republic: valuation to closing",
     "sub": "Most listings close in 90–180 days. Here's exactly how we get you there.",
     "steps": [
       { "title": "Free home valuation", "desc": "Tell us about your property. An agent reviews comparable listings, neighborhood demand, and any verified sales before preparing a price range." },

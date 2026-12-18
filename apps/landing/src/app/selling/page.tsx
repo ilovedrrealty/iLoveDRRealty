@@ -1,14 +1,12 @@
 import type { Metadata } from 'next'
 import Selling from '../../views/Selling'
+import { publicMetadata } from '../../lib/seo'
 
-export const metadata: Metadata = {
-  title: 'Sell Your Dominican Republic Property',
-  description: 'List your DR property with a team that knows the market, handles the paperwork, and connects you with qualified buyers worldwide.',
-  openGraph: {
-    title: 'Sell Your Dominican Republic Property',
-    description: 'List your DR property with a team that knows the market, handles the paperwork, and connects you with qualified buyers worldwide.',
-  },
-}
+export const metadata: Metadata = publicMetadata({
+  title: 'Sell Your Property in the Dominican Republic | I Love DR',
+  description: 'List your Dominican Republic home, condo, villa or land with a bilingual team that handles paperwork and reaches buyers worldwide.',
+  path: '/selling/',
+})
 
 export default function Page() {
   return <Selling />

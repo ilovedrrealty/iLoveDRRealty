@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import PropertyDetail from '../../../views/PropertyDetail'
 import { listingsForStaticExport } from '../../../lib/listingExport'
+import { addressRegionFor, listingHeading, listingMetaDescription, listingMetaTitle, listingNoindex, listingSupportCopy } from '../../../lib/listingSeo'
+import { breadcrumbJsonLd } from '../../../lib/seo'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
@@ -56,20 +59,8 @@ export async function generateMetadata({
   const listing = await getListing(id)
   if (!listing) return { title: 'Property Listing | I Love DR Realty' }
 
-  const terms = marketingPrice(listing)
-  const priceStr = terms ? `${terms.currency === 'DOP' ? 'RD$' : '$'}${terms.price.toLocaleString('en-US')}${listing.transaction === 'rent' ? '/mo' : ''}` : null
-  const title = [listing.bedrooms ? `${listing.bedrooms}BR ${listing.title}` : listing.title, priceStr].filter(Boolean).join(' · ')
-
-  const highlightTag = listing.tags?.[0] ?? listing.tag ?? null
-  const description = [
-    listing.bedrooms ? `${listing.bedrooms} bed` : null,
-    listing.bathrooms ? `${listing.bathrooms} bath` : null,
-    listing.area_sqft ? `${listing.area_sqft.toLocaleString()} ft²` : null,
-    highlightTag,
-    listing.location,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const title = listingMetaTitle(listing)
+  const description = listingMetaDescription(listing)
 
   const rawImage =
     listing.share_image_url ?? listing.images?.[0] ?? 'https://ilovedrrealty.com/iLoveDRRealty_Dark.png'
@@ -81,15 +72,16 @@ export async function generateMetadata({
       : rawImage
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical: `https://ilovedrrealty.com/listing/${id}/`,
     },
+    ...(listingNoindex(listing) ? { robots: { index: false as const, follow: true as const } } : {}),
     openGraph: {
       title,
       description,
-      images: [{ url: image, width: 1200, height: 630, alt: listing.title }],
+      images: [{ url: image, width: 1200, height: 630, alt: `${listing.type || 'Property'} in ${listing.location}, Dominican Republic` }],
       type: 'website',
     },
     twitter: {
@@ -109,12 +101,22 @@ export default async function ListingPage({
   const { id } = await params
   const listing = await getListing(id)
   const terms = listing && marketingPrice(listing)
+  const heading = listing ? listingHeading(listing.title) : ''
+  const crumbs = listing
+    ? breadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: 'Search', path: '/search/' },
+        { name: listing.location || 'Dominican Republic', path: `/search/?location=${encodeURIComponent(listing.location || '')}` },
+        { name: heading || listing.title },
+      ])
+    : null
+  const support = listing ? listingSupportCopy(listing.description) : []
 
   const jsonLd = listing
     ? {
         '@context': 'https://schema.org',
         '@type': listing.transaction === 'rent' ? 'Accommodation' : 'Product',
-        name: listing.title,
+        name: heading || listing.title,
         description: (listing.description ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
         image: listing.images ?? [],
         url: `https://ilovedrrealty.com/listing/${id}/`,
@@ -127,6 +129,7 @@ export default async function ListingPage({
         address: {
           '@type': 'PostalAddress',
           addressLocality: listing.location,
+          ...(addressRegionFor(listing.location) ? { addressRegion: addressRegionFor(listing.location) } : {}),
           addressCountry: 'DO',
         },
       }
@@ -145,7 +148,29 @@ export default async function ListingPage({
           }}
         />
       )}
-      <PropertyDetail id={id} />
+      {crumbs && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs).replace(/</g, '\\u003c') }} />
+      )}
+      {listing && heading && (
+        <div className="mx-auto max-w-310 px-4 pt-6 sm:px-6">
+          <nav aria-label="Breadcrumb" className="mb-3 text-sm text-ink2">
+            <ol className="flex flex-wrap gap-x-2 gap-y-1">
+              <li><Link href="/" className="underline">Home</Link></li>
+              <li aria-hidden="true">/</li>
+              <li><Link href="/search/" className="underline">Search</Link></li>
+              <li aria-hidden="true">/</li>
+              <li><Link href={`/search/?location=${encodeURIComponent(listing.location)}`} className="underline">{listing.location}</Link></li>
+              <li aria-hidden="true">/</li>
+              <li>{heading}</li>
+            </ol>
+          </nav>
+          <h1 className="font-sans text-[clamp(26px,4vw,40px)] font-bold leading-[1.07] tracking-tight text-ink">{heading}</h1>
+          <div className="mt-4 max-w-3xl space-y-3 text-[15px] leading-relaxed text-ink2">
+            {support.map(paragraph => <p key={paragraph.slice(0, 40)}>{paragraph}</p>)}
+          </div>
+        </div>
+      )}
+      <PropertyDetail id={id} heading={heading || undefined} />
     </>
   )
 }

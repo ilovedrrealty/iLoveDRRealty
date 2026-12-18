@@ -1,7 +1,7 @@
 {
   "categories": {
     "eyebrow": "Encuentra tu lugar",
-    "heading": "Explora las posibilidades",
+    "heading": "Propiedades en República Dominicana por tipo y zona",
     "explore": "Explorar",
     "explore_label": "Explorar {{title}}",
     "image_note": "Las fotos de las categorías son ilustrativas y pueden incluir representaciones de proyectos o imágenes de la comunidad. Consulta cada anuncio original. Los anuncios y precios pueden cambiar.",
@@ -13,8 +13,12 @@
       "condo": "Condominios y casas adosadas",
       "land": "Terrenos",
       "commercial": "Comerciales",
-      "punta-cana": "Punta Cana",
-      "sosua": "Sosúa"
+      "cabarete": "Cabarete",
+      "sosua": "Sosúa",
+      "puerto-plata": "Puerto Plata",
+      "samana-las-terrenas": "Samaná y Las Terrenas",
+      "santiago": "Santiago",
+      "punta-cana": "Punta Cana"
     }
   },
   "gallery": {

@@ -261,9 +261,10 @@ export default function Calculator() {
           <div className="text-2.75 font-bold tracking-[.18em] uppercase text-[#F5A623] mb-3">
             {t('hero.eyebrow')}
           </div>
-          <h1 className="font-sans text-[clamp(28px,4vw,52px)] font-extrabold text-white leading-[1.05] tracking-[-.02em] mb-3.5 max-w-175">
+          <h1 className="font-sans text-[clamp(28px,4vw,52px)] font-extrabold text-white leading-[1.05] tracking-[-.02em] mb-2 max-w-175">
             {t('hero.h1_pre')} <em className="not-italic text-[#F5A623]">{t('hero.h1_em')}</em>
           </h1>
+          <p className="mb-3.5 text-lg font-semibold text-white/90">{t('hero.seo_sub')}</p>
           <p className="text-4 text-white/70 leading-[1.6] max-w-155">
             {t('hero.sub')}
           </p>

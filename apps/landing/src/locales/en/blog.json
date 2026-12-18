@@ -1,6 +1,8 @@
 {
   "editorial": {
     "directory": "Articles and local guides",
+    "h1": "Local guides to buying in the Dominican Republic",
+    "areas": "Area guides",
     "description": "Browse articles, area profiles, and guides for buying and living in the Dominican Republic.",
     "back_resources": "All resources",
     "language": "Language",
@@ -86,8 +88,8 @@
   "hero": {
     "tag": "📚 Education & Relocation Hub",
     "heading_pre": "Your guide to",
-    "heading_em": "living & investing",
-    "heading_post": "in the DR",
+    "heading_em": "living and investing",
+    "heading_post": "in the Dominican Republic",
     "sub": "Practical guides for researching property, planning a move and comparing costs in the Dominican Republic.",
     "search_placeholder": "Search guides, topics, or questions…",
     "search_cta": "Search"

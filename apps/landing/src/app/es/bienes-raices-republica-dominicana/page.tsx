@@ -3,14 +3,14 @@ import SpanishLandingPage from '../../../views/SpanishLandingPage'
 import EsLangSync from '../../../components/EsLangSync'
 
 export const metadata: Metadata = {
-  title: 'Bienes Raíces en República Dominicana | I Love DR Realty',
-  description: 'Compra, vende o invierte en bienes raíces en República Dominicana con orientación clara desde Cabarete–Puerto Plata. Habla con I Love DR Realty.',
+  title: { absolute: 'Bienes Raíces en República Dominicana | I Love DR Realty' },
+  description: 'Compra, vende o invierte en bienes raíces en República Dominicana con apoyo bilingüe desde Cabarete, Puerto Plata. Habla con nuestro equipo.',
   robots: { index: true, follow: true },
   alternates: {
     canonical: '/es/bienes-raices-republica-dominicana/',
     languages: {
-      'es-DO': '/es/bienes-raices-republica-dominicana/',
-      en: '/buying/',
+      en: '/',
+      es: '/es/bienes-raices-republica-dominicana/',
       'x-default': '/',
     },
   },

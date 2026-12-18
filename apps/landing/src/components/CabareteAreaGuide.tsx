@@ -56,7 +56,7 @@ export default function CabareteAreaGuide({ language }: { language: 'en' | 'es' 
       <p className="text-sm font-semibold text-sea">{t.area}</p>
       <h1 className="text-4xl font-bold leading-tight sm:text-5xl">{t.title}</h1>
       <p className="text-base leading-relaxed text-ink2">{t.intro}</p>
-      <Link href={language === 'en' ? '/es/bienes-raices-cabarete/' : '/cabarete-real-estate/'} hrefLang={language === 'en' ? 'es-DO' : 'en'} className="inline-flex min-h-11 items-center font-semibold text-sea underline">{t.otherLanguage}</Link>
+      <Link href={language === 'en' ? '/es/bienes-raices/cabarete/' : '/real-estate/cabarete/'} hrefLang={language === 'en' ? 'es' : 'en'} className="inline-flex min-h-11 items-center font-semibold text-sea underline">{t.otherLanguage}</Link>
     </header>
     <div className="grid gap-8 md:grid-cols-2">
       <section className="space-y-4 rounded-2xl border border-line p-5 sm:p-7"><h2 className="text-2xl font-semibold">{t.buy}</h2><p className="text-base leading-relaxed text-ink2">{t.buyText}</p><Link className={button} href="/search/?location=Cabarete">{t.buyLink}</Link></section>
@@ -71,8 +71,8 @@ export default function CabareteAreaGuide({ language }: { language: 'en' | 'es' 
 export function CabareteAreaLinks() {
   return <section className="mx-auto max-w-310 border-t border-line px-4 py-12 text-ink sm:px-6">
     <div className="grid gap-8 md:grid-cols-2">
-      <div lang="en" className="space-y-3"><h2 className="text-2xl font-semibold">Buy, sell or rent property in Cabarete</h2><p className="text-base leading-relaxed text-ink2">Explore Cabarete homes, villas, condos and land, with links to property searches and our local team.</p><Link href="/cabarete-real-estate/" className="inline-flex min-h-11 items-center font-semibold text-sea underline">Cabarete real estate guide</Link></div>
-      <div lang="es" className="space-y-3"><h2 className="text-2xl font-semibold">Compra, vende o alquila en Cabarete</h2><p className="text-base leading-relaxed text-ink2">Explora casas, villas, apartamentos y terrenos en Cabarete, con acceso a las búsquedas y a nuestro equipo local.</p><Link href="/es/bienes-raices-cabarete/" hrefLang="es-DO" className="inline-flex min-h-11 items-center font-semibold text-sea underline">Guía de bienes raíces en Cabarete</Link></div>
+      <div lang="en" className="space-y-3"><h2 className="text-2xl font-semibold">Buy, sell or rent property in Cabarete</h2><p className="text-base leading-relaxed text-ink2">Explore Cabarete homes, villas, condos and land, with links to property searches and our local team.</p><Link href="/real-estate/cabarete/" className="inline-flex min-h-11 items-center font-semibold text-sea underline">Cabarete real estate guide</Link></div>
+      <div lang="es" className="space-y-3"><h2 className="text-2xl font-semibold">Compra, vende o alquila en Cabarete</h2><p className="text-base leading-relaxed text-ink2">Explora casas, villas, apartamentos y terrenos en Cabarete, con acceso a las búsquedas y a nuestro equipo local.</p><Link href="/es/bienes-raices/cabarete/" hrefLang="es" className="inline-flex min-h-11 items-center font-semibold text-sea underline">Guía de bienes raíces en Cabarete</Link></div>
     </div>
   </section>
 }

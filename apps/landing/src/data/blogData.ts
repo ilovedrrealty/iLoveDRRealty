@@ -317,7 +317,7 @@ export const ARTICLES: Record<string, Article> = {
     "initials": "DR",
     "title": "Can Americans Buy Property in the Dominican Republic? (2026 Guide)",
     "lede": "Americans can generally buy Dominican property as nonresidents. Use this guide to organize title checks, a written closing budget and the questions to resolve before committing funds.",
-    "metaTitle": "Can Americans Buy Property in the Dominican Republic? (2026 Guide)",
+    "metaTitle": "Can Foreigners Buy Property in the DR? 2026 Guide",
     "metaDescription": "Americans can generally buy Dominican property without residence. Organize independent title checks, transaction documents, actual closing quotes and immigration questions.",
     "keywords": [
       "can americans buy property in dominican republic",
@@ -347,11 +347,19 @@ export const ARTICLES: Record<string, Article> = {
     "body": [
       [
         "p",
-        "American nationality does not generally prevent a Dominican real-estate purchase. The national-treatment principle for foreign investment does not remove parcel-specific title, coastal/public-domain, environmental or land-use restrictions. Have independent counsel confirm the ownership structure and rights that can actually be transferred."
+        "American nationality does not generally prevent a Dominican real-estate purchase. US citizens and other foreigners start from that same general rule. The national-treatment principle for foreign investment does not remove parcel-specific title, coastal/public-domain, environmental or land-use restrictions. Have independent counsel confirm the ownership structure and rights that can actually be transferred."
       ],
       [
         "p",
         "Start by separating the asking price, the registered property rights and the planned use. A listing or sales presentation does not establish legal ownership, buildability, rental permission or the condition of the building. This guide gives you a sequence for asking for evidence before signing or paying."
+      ],
+      [
+        "h",
+        "Can a US citizen or other foreigner own land in the DR?"
+      ],
+      [
+        "p",
+        "Law 16-95 establishes national treatment for foreign investment, subject to its exceptions and other applicable laws. A US citizen or other foreigner should ask independent counsel to check the particular title, registered rights, access, zoning and coastal restrictions rather than treating equal treatment as permission to buy or build anywhere."
       ],
       [
         "h",
@@ -568,7 +576,7 @@ export const ARTICLES: Record<string, Article> = {
     "initials": "DR",
     "title": "Closing Costs in the Dominican Republic, Fully Explained (2026)",
     "lede": "Build a written purchase budget covering transfer tax, legal services, notary and registration, with a clearly hypothetical example and separate recurring costs.",
-    "metaTitle": "Dominican Republic Closing Costs Explained (2026) — Full Breakdown",
+    "metaTitle": "Dominican Republic Closing Costs: 2026 Breakdown",
     "metaDescription": "A complete breakdown of closing costs when buying property in the Dominican Republic: the 3% transfer tax, attorney fees, notary costs, IPI property tax, plus a worked example.",
     "keywords": [
       "closing costs dominican republic",
@@ -784,7 +792,7 @@ export const ARTICLES: Record<string, Article> = {
     "initials": "DR",
     "title": "Punta Cana Rental Investment: A Practical ROI Model (2026)",
     "lede": "Build a property-specific rental model from documented income, available nights and itemized costs. Separate measured performance from assumptions and test what happens when bookings fall.",
-    "metaTitle": "Punta Cana Rental ROI: Costs, Cash Flow and Scenario Planning",
+    "metaTitle": "Punta Cana Airbnb ROI: Costs, Cash Flow, Scenarios",
     "metaDescription": "How to model a Punta Cana rental investment: verify occupancy and nightly rates, separate revenue from net cash flow, budget costs and compare downside scenarios.",
     "keywords": [
       "punta cana airbnb investment",

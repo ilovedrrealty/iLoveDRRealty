@@ -79,20 +79,25 @@ test('the listing route retains canonical URLs and ordinary currency while omitt
   function route(item) {
     return load('app/listing/[id]/page.tsx', {
       '../../../lib/listingExport': {},
+      '../../../lib/listingSeo': load('lib/listingSeo.ts'),
+      '../../../lib/seo': load('lib/seo.ts'),
+      'next/link': { __esModule: true, default: () => null },
       '../../../views/PropertyDetail': { __esModule: true, default: () => null },
     }, async () => ({ ok: true, json: async () => item }))
   }
   const context = { params: Promise.resolve({ id }) }
   const ordinary = route(listing)
   const metadata = await ordinary.generateMetadata(context)
-  assert.equal(metadata.title, '2BR Synthetic residence · RD$8,437,500')
+  assert.equal(metadata.title.absolute, 'Property for Sale in Synthetic, DR | 2 bd | RD$8,437,500')
+  assert.ok(metadata.description.length <= 155)
+  assert.ok(metadata.title.absolute.length <= 60)
   assert.equal(metadata.alternates.canonical, `https://ilovedrrealty.com/listing/${id}/`)
   const ordinaryHtml = renderToStaticMarkup(await ordinary.default(context))
   assert.match(ordinaryHtml, /"priceCurrency":"DOP"/)
   assert.doesNotMatch(ordinaryHtml, /InStock|availability/)
   for (const construction_status of ['pre_construction', 'Under-Construction']) {
     const development = route({ ...listing, construction_status })
-    assert.equal((await development.generateMetadata(context)).title, '2BR Synthetic residence')
+    assert.equal((await development.generateMetadata(context)).title.absolute, 'Property for Sale in Synthetic location, DR | 2 bd')
     const html = renderToStaticMarkup(await development.default(context))
     assert.doesNotMatch(html, /InStock|"offers"|8437500/)
   }

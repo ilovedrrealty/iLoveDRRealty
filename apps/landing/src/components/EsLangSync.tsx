@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 export default function EsLangSync({ lang = 'es' }: { lang?: 'en' | 'es' }) {
   const { i18n } = useTranslation()
   useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = lang
     if (!i18n.language.startsWith(lang)) i18n.changeLanguage(lang)
     try {
       localStorage.setItem('ildr_lang', lang)
