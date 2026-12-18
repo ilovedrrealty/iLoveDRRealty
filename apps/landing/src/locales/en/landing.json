@@ -1,8 +1,8 @@
 {
   "hero": {
     "eyebrow": "Discover · Invest · Live",
-    "heading": "Discover, Invest, and Live in Paradise.",
-    "sub": "The Dominican Republic's real estate ecosystem — luxury properties, investing tools, and AI-powered guidance — in one trusted platform.",
+    "heading": "Dominican Republic Real Estate for Sale: Discover, Invest, Live",
+    "sub": "Search verified homes, condos, villas and land for sale across the Dominican Republic, from Cabarete and Sosúa on the north coast to Punta Cana, Samaná and Santiago. Our bilingual team started in Cabarete and helps buyers, sellers and renters in English and Spanish. Use the ROI calculator before you make an offer.",
     "search": {
       "location_label": "Location",
       "location_any": "Anywhere",
@@ -105,7 +105,7 @@
   },
   "roles": {
     "eyebrow": "Built for everyone",
-    "heading": "One platform. Three powerful experiences.",
+    "heading": "One platform for buyers, investors and realtors",
     "sub": "Whether you're buying a dream home, growing a portfolio, or closing deals as a professional — every workflow runs through one admin-verified marketplace.",
     "buyer": {
       "label": "Buyers & Renters",

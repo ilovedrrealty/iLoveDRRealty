@@ -5,8 +5,8 @@ export const metadata: Metadata = {
   title: 'Cabarete Real Estate: Homes for Sale & Rent',
   description: 'Find homes, villas, condos, apartments and land in Cabarete, Puerto Plata. Explore buying, selling and rental options with I Love DR Realty.',
   alternates: {
-    canonical: '/cabarete-real-estate/',
-    languages: { en: '/cabarete-real-estate/', 'es-DO': '/es/bienes-raices-cabarete/' },
+    canonical: '/real-estate/cabarete/',
+    languages: { en: '/real-estate/cabarete/', es: '/es/bienes-raices/cabarete/', 'x-default': '/real-estate/cabarete/' },
   },
   openGraph: {
     title: 'Cabarete Real Estate: Homes for Sale & Rent',

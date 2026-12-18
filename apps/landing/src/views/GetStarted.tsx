@@ -87,7 +87,8 @@ export default function GetStarted() {
         <section className="order-1 overflow-hidden rounded-3xl border border-line bg-white shadow-sm lg:order-2" aria-label={t('form_label')}>
           <header className="bg-ink px-5 py-6 text-white sm:px-7">
             <p className="text-xs font-bold tracking-[.14em] text-coral">I LOVE DR REALTY</p>
-            <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{t(valuation ? 'valuation.heading' : `headlines.${intent}`)}</h1>
+            <p className="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{t('page_heading')}</p>
+            <p className="mt-2 text-sm text-white/80">{t(valuation ? 'valuation.heading' : `headlines.${intent}`)}</p>
             <p className="mt-3 text-sm leading-relaxed text-white/75">{t(valuation ? 'valuation.intro' : 'intro')}</p>
           </header>
           {sent ? <div className="px-6 py-10 text-center" role="status" aria-live="polite">

@@ -35,9 +35,10 @@ export default function Selling() {
         <div className="relative z-10 max-w-310 w-full mx-auto px-4 sm:px-7 py-16 sm:py-20 lg:py-0 lg:min-h-115 lg:flex lg:items-center">
           <div>
             <div className="font-sans text-2.75 font-bold tracking-[.22em] uppercase text-gold">{t('hero.eyebrow')}</div>
-            <h1 className="font-sans text-[clamp(28px,5.5vw,60px)] font-bold text-white leading-[1.04] tracking-[-.02em] mt-4 mb-4.5 max-w-190">
+            <h1 className="font-sans text-[clamp(28px,5.5vw,60px)] font-bold text-white leading-[1.04] tracking-[-.02em] mt-4 mb-3 max-w-190">
               {t('hero.heading')}
             </h1>
+            <p className="font-sans text-4 font-semibold text-white/90 mb-4.5 max-w-190">{t('hero.keyword_sub')}</p>
             <p className="font-sans text-4 sm:text-4.5 text-white/78 leading-[1.6] max-w-140 mb-7">
               {t('hero.sub')}
             </p>

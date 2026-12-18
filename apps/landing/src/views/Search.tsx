@@ -384,12 +384,12 @@ export default function Search() {
       {/* ===== CENTER: RESULTS ===== */}
       <main className="min-w-0">
         <div className="flex items-start justify-between flex-wrap gap-3 mb-3.5">
-          <h1 className="font-sans text-5 sm:text-6.5 font-semibold text-ink leading-[1.1] m-0">
+          <h2 className="font-sans text-5 sm:text-6.5 font-semibold text-ink leading-[1.1] m-0">
             {t('results_count', { count: total })}{' '}
             <span className="text-dim text-3.25 sm:text-3.75 font-sans font-normal">
               {spatialLabel || (locationLabel ? t('location_in', { region: locationLabel }) : t('location_across'))}
             </span>
-          </h1>
+          </h2>
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={() => showMap(true)} aria-haspopup="dialog"
               className="inline-flex items-center gap-1.5 font-sans text-3.25 font-semibold cursor-pointer py-2 px-3.5 rounded-full border border-line bg-paper text-ink focus-visible:outline-coral">

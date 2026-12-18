@@ -18,9 +18,9 @@ export const ARTICLES_ES: Record<string, Article> = {
     "author": "iLoveDRRealty Team",
     "role": "Guías de bienes raíces",
     "initials": "DR",
-    "title": "¿Pueden los estadounidenses comprar propiedades en la República Dominicana? (Guía 2026)",
-    "lede": "Los estadounidenses generalmente pueden comprar inmuebles dominicanos sin ser residentes. Usa esta guía para organizar la revisión del título, un presupuesto escrito de cierre y las preguntas que debes resolver antes de comprometer fondos.",
-    "metaTitle": "¿Pueden los estadounidenses comprar propiedades en la República Dominicana? (2026)",
+    "title": "¿Pueden los extranjeros y estadounidenses comprar propiedades en la República Dominicana? (Guía 2026)",
+    "lede": "Los extranjeros y estadounidenses generalmente pueden comprar inmuebles dominicanos sin ser residentes. Usa esta guía para organizar la revisión del título, un presupuesto escrito de cierre y las preguntas que debes resolver antes de comprometer fondos.",
+    "metaTitle": "¿Pueden los extranjeros comprar propiedades en la RD?",
     "metaDescription": "Los estadounidenses generalmente pueden comprar sin residencia. Organiza revisión independiente del título, documentos, cotizaciones de cierre y preguntas migratorias.",
     "keywords": [
       "pueden los estadounidenses comprar propiedad en república dominicana",
@@ -50,7 +50,7 @@ export const ARTICLES_ES: Record<string, Article> = {
     "body": [
       [
         "p",
-        "La nacionalidad estadounidense generalmente no impide comprar un inmueble dominicano. El principio de trato nacional a la inversión extranjera no elimina las restricciones de título, zona costera o dominio público, medioambiente y uso del suelo de cada parcela. Un abogado independiente debe confirmar la estructura de adquisición y los derechos que realmente pueden transferirse."
+        "La nacionalidad estadounidense u otra nacionalidad extranjera generalmente no impide comprar un inmueble dominicano. El principio de trato nacional a la inversión extranjera no elimina las restricciones de título, zona costera o dominio público, medioambiente y uso del suelo de cada parcela. Un abogado independiente debe confirmar la estructura de adquisición y los derechos que realmente pueden transferirse."
       ],
       [
         "p",
@@ -270,8 +270,8 @@ export const ARTICLES_ES: Record<string, Article> = {
     "role": "Guías de bienes raíces",
     "initials": "DR",
     "title": "Costos de cierre en la República Dominicana, explicados a fondo (2026)",
-    "lede": "Prepara un presupuesto escrito con impuesto de transferencia, servicios jurídicos, notaría e inscripción, un ejemplo claramente hipotético y gastos recurrentes separados.",
-    "metaTitle": "Costos de cierre en República Dominicana (2026) — Desglose completo",
+    "lede": "Prepara un presupuesto escrito con el impuesto de transferencia del 3%, servicios jurídicos, notaría e inscripción, un ejemplo claramente hipotético y gastos recurrentes separados.",
+    "metaTitle": "Costos de cierre al comprar en República Dominicana",
     "metaDescription": "Un desglose completo de los costos de cierre al comprar propiedad en la República Dominicana: el impuesto de transferencia del 3%, honorarios del abogado, notaría, impuesto IPI y un ejemplo práctico.",
     "keywords": [
       "costos de cierre república dominicana",
@@ -487,7 +487,7 @@ export const ARTICLES_ES: Record<string, Article> = {
     "initials": "DR",
     "title": "Inversión de alquiler en Punta Cana: modelo práctico de ROI (2026)",
     "lede": "Construye un modelo de alquiler por inmueble con ingresos documentados, noches disponibles y gastos desglosados. Separa resultados medidos y supuestos y evalúa qué pasa si bajan las reservas.",
-    "metaTitle": "ROI de alquiler en Punta Cana: costos, flujo y escenarios",
+    "metaTitle": "ROI de Airbnb en Punta Cana: costos y escenarios",
     "metaDescription": "Cómo modelar un alquiler en Punta Cana: verificar ocupación y tarifa, separar ingresos y flujo neto, presupuestar gastos y comparar escenarios adversos.",
     "keywords": [
       "inversión airbnb punta cana",
@@ -2350,15 +2350,15 @@ export const ARTICLES_ES: Record<string, Article> = {
 // ─────────────────────────────────────────────────────────────────
 export const CARDS_ES: Record<string, { title: string; desc: string; tag?: string; read?: string; role?: string }> = {
   "can-americans-buy": {
-    "title": "¿Pueden los estadounidenses comprar propiedades en la República Dominicana? (Guía 2026)",
-    "desc": "Los estadounidenses generalmente pueden comprar inmuebles dominicanos sin ser residentes. Usa esta guía para organizar la revisión del título, un presupuesto escrito de cierre y las preguntas que debes resolver antes de comprometer fondos.",
+    "title": "¿Pueden los extranjeros y estadounidenses comprar propiedades en la República Dominicana? (Guía 2026)",
+    "desc": "Los extranjeros y estadounidenses generalmente pueden comprar inmuebles dominicanos sin ser residentes. Usa esta guía para organizar la revisión del título, un presupuesto escrito de cierre y las preguntas que debes resolver antes de comprometer fondos.",
     "tag": "GUÍA DEL COMPRADOR · 2026",
     "read": "14 min de lectura",
     "role": "Guías de bienes raíces"
   },
   "closing-costs-dr": {
     "title": "Costos de cierre en la República Dominicana, explicados a fondo (2026)",
-    "desc": "Prepara un presupuesto escrito con impuesto de transferencia, servicios jurídicos, notaría e inscripción, un ejemplo claramente hipotético y gastos recurrentes separados."
+    "desc": "Prepara un presupuesto escrito con el impuesto de transferencia del 3%, servicios jurídicos, notaría e inscripción, un ejemplo claramente hipotético y gastos recurrentes separados."
   },
   "punta-cana-airbnb-roi": {
     "title": "Inversión de alquiler en Punta Cana: modelo práctico de ROI (2026)",

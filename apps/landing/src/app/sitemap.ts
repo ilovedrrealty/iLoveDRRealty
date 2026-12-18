@@ -1,25 +1,39 @@
 import type { MetadataRoute } from 'next'
 import { ARTICLES, FEATURED, EDITOR_PICKS, GUIDES } from '../data/blogData'
 import { ARTICLES_ES } from '../data/blogData.es'
+import { LOCATION_ROUTES } from '../data/locationPages'
 import { listingsForStaticExport } from '../lib/listingExport'
 
-export const dynamic = 'force-static'
+export const revalidate = 86400
 
 const BASE = 'https://ilovedrrealty.com'
 const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const locationPages: MetadataRoute.Sitemap = LOCATION_ROUTES.flatMap(route => {
+    const languages = { en: `${BASE}${route.en}`, es: `${BASE}${route.es}`, 'x-default': `${BASE}${route.en}` }
+    return [
+      { url: `${BASE}${route.en}`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.8, alternates: { languages } },
+      { url: `${BASE}${route.es}`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.8, alternates: { languages } },
+    ]
+  })
+
   const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: `${BASE}/cabarete-real-estate/`, changeFrequency: 'monthly', priority: 0.8,
-      alternates: { languages: { en: `${BASE}/cabarete-real-estate/`, 'es-DO': `${BASE}/es/bienes-raices-cabarete/` } },
-    },
-    {
-      url: `${BASE}/es/bienes-raices-cabarete/`, changeFrequency: 'monthly', priority: 0.8,
-      alternates: { languages: { en: `${BASE}/cabarete-real-estate/`, 'es-DO': `${BASE}/es/bienes-raices-cabarete/` } },
-    },
+    ...locationPages,
     { url: `${BASE}/rentals/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE}/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 1.0 },
+    {
+      url: `${BASE}/`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 1.0,
+      alternates: {
+        languages: {
+          en: `${BASE}/`,
+          es: `${BASE}/es/bienes-raices-republica-dominicana/`,
+          'x-default': `${BASE}/`,
+        },
+      },
+    },
     { url: `${BASE}/search/`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
     { url: `${BASE}/buying/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/selling/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
@@ -39,8 +53,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
       alternates: {
         languages: {
-          en: `${BASE}/buying/`,
+          en: `${BASE}/`,
           es: `${BASE}/es/bienes-raices-republica-dominicana/`,
+          'x-default': `${BASE}/`,
         },
       },
     },
@@ -62,7 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly' as const,
       priority: 0.7,
       ...(hasEs
-        ? { alternates: { languages: { en: `${BASE}/article/${slug}/`, es: `${BASE}/es/article/${slug}/` } } }
+        ? { alternates: { languages: { en: `${BASE}/article/${slug}/`, es: `${BASE}/es/article/${slug}/`, 'x-default': `${BASE}/article/${slug}/` } } }
         : {}),
     }
   })
@@ -77,16 +92,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: parsed && !isNaN(parsed.getTime()) ? parsed : new Date(),
         changeFrequency: 'monthly' as const,
         priority: 0.6,
-        alternates: { languages: { en: `${BASE}/article/${slug}/`, es: `${BASE}/es/article/${slug}/` } },
+        alternates: { languages: { en: `${BASE}/article/${slug}/`, es: `${BASE}/es/article/${slug}/`, 'x-default': `${BASE}/article/${slug}/` } },
       }
     })
 
-  const listingPages: MetadataRoute.Sitemap = (await listingsForStaticExport(API_URL)).map(l => ({
-    url: `${BASE}/listing/${l.id}/`,
-    lastModified: l.created_at ? new Date(l.created_at) : new Date(),
-    changeFrequency: 'weekly' as const,
-    priority: 0.8,
-  }))
+  const listingPages: MetadataRoute.Sitemap = (await listingsForStaticExport(API_URL)).map(l => {
+    const updated = 'updated_at' in l ? l.updated_at : undefined
+    const stamp = (typeof updated === 'string' && updated) || l.created_at
+    return {
+      url: `${BASE}/listing/${l.id}/`,
+      lastModified: stamp ? new Date(stamp) : new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.8,
+    }
+  })
 
   return [...staticPages, ...articlePages, ...esArticlePages, ...listingPages]
 }

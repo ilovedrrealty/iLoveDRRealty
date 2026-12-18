@@ -21,10 +21,12 @@ export default function HomepagePhotoCards() {
       <div className={styles.categoryGrid}>
         {HOMEPAGE_CATEGORIES.map(category => {
           const title = t(`categories.items.${category.key}`)
+          const href = 'href' in category && category.href ? category.href : `/search/${category.query}`
+          const alt = 'alt' in category && category.alt ? category.alt : `${title} in the Dominican Republic`
           return (
-            <Link key={category.key} href={`/search/${category.query}`} className={styles.categoryCard} aria-label={t('categories.explore_label', { title })}>
+            <Link key={category.key} href={href} className={styles.categoryCard} aria-label={t('categories.explore_label', { title })}>
               {/* Native images preserve the existing public Storage URLs without a new image host configuration. */}
-              <img src={images[`category_${category.key.replace(/-/g, '_')}`] || homepagePhoto(category.photo)} alt="" loading="lazy" decoding="async" width={640} height={400} />
+              <img src={images[`category_${category.key.replace(/-/g, '_')}`] || homepagePhoto(category.photo)} alt={alt} loading="lazy" decoding="async" width={640} height={400} />
               <h3>{title}</h3>
               <span>{t('categories.explore')} <span aria-hidden="true">→</span></span>
             </Link>

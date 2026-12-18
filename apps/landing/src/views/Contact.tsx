@@ -2,8 +2,7 @@
 import { useWebsiteImage } from '../components/WebsiteSettingsProvider'
 import { useTranslation } from 'react-i18next'
 import { useNav } from '../hooks/useNav'
-import { useSearchParams } from 'next/navigation'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Home, TrendingUp } from 'lucide-react'
 import { I, CHANNELS } from '../data/contactData'
 import { PhoneInput } from 'react-international-phone'
@@ -40,12 +39,14 @@ export default function Contact() {
   const contactStory = useWebsiteImage('contact_story', 'https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80&auto=format&fit=crop')
   const go = useNav()
   const { t, i18n } = useTranslation('contact')
-  const searchParams = useSearchParams()
   const channelsText = t('channels.items', { returnObjects: true }) as Array<{ title: string; desc: string; value: string }>
   const buyerInterestOptions = t('form.interest_options', { returnObjects: true }) as string[]
   const sellerInterestOptions = t('form.interest_options_selling', { returnObjects: true }) as string[]
 
-  const [tab, setTab] = useState<'buyer' | 'seller'>(searchParams.get('type') === 'sell' ? 'seller' : 'buyer')
+  const [tab, setTab] = useState<'buyer' | 'seller'>('buyer')
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('type') === 'sell') setTab('seller')
+  }, [])
   const interestValues = tab === 'seller' ? SELLER_INTEREST_VALUES : BUYER_INTEREST_VALUES
   const interestOptions = tab === 'seller' ? sellerInterestOptions : buyerInterestOptions
 
@@ -141,6 +142,14 @@ export default function Contact() {
           <h1 className="font-sans text-[clamp(32px,5vw,52px)] font-extrabold text-white leading-[1.05] tracking-[-.02em] mb-4.5">
             {t('hero.heading')}
           </h1>
+          <address className="not-italic text-white/80 text-sm leading-relaxed">
+            Cabarete, Puerto Plata, Dominican Republic<br />
+            <a href="tel:+18096108094" className="text-white underline">(809) 610-8094</a>
+            {' · '}
+            <a href="mailto:ilovedrrealty@gmail.com" className="text-white underline">ilovedrrealty@gmail.com</a>
+            {' · '}
+            <a href="https://wa.me/18096108094" className="text-white underline">WhatsApp</a>
+          </address>
           <p className="text-4.25 text-white/72 leading-[1.65] max-w-135 mx-auto">
             {t('hero.sub')}
           </p>

@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = a.metaTitle ?? a.title
   const description = a.metaDescription ?? a.lede
   return {
-    title,
+    title: { absolute: title },
     description,
     keywords: a.keywords,
     alternates: {

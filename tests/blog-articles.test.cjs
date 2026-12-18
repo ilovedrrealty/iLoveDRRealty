@@ -188,7 +188,8 @@ test('actual route functions agree on static paths, localized metadata, canonica
       const a = lang === 'es' ? esData.ARTICLES_ES[slug] : enData.ARTICLES[slug]
       const params = Promise.resolve({ slug })
       const metadata = plain(await route.generateMetadata({ params }))
-      assert.equal(metadata.title, a.metaTitle || a.title)
+      const title = metadata.title && typeof metadata.title === 'object' ? metadata.title.absolute : metadata.title
+      assert.equal(title, a.metaTitle || a.title)
       assert.equal(metadata.description, a.metaDescription || a.lede)
       assert.deepEqual(metadata.keywords, plain(a.keywords))
       assert.equal(metadata.alternates.canonical, `${lang === 'es' ? '/es' : ''}/article/${slug}/`)
@@ -196,12 +197,12 @@ test('actual route functions agree on static paths, localized metadata, canonica
         en: `/article/${slug}/`, es: `/es/article/${slug}/`, 'x-default': `/article/${slug}/`,
       })
       assert.equal(metadata.openGraph.type, 'article')
-      assert.equal(metadata.openGraph.title, metadata.title)
+      assert.equal(metadata.openGraph.title, title)
       assert.equal(metadata.openGraph.description, metadata.description)
       assert.deepEqual(metadata.openGraph.images, [a.img])
       if (lang === 'es') assert.equal(metadata.openGraph.locale, 'es_DO')
       assert.equal(metadata.twitter.card, 'summary_large_image')
-      assert.equal(metadata.twitter.title, metadata.title)
+      assert.equal(metadata.twitter.title, title)
       assert.equal(metadata.twitter.description, metadata.description)
       const page = await route.default({ params: Promise.resolve({ slug }) })
       const schemas = nodes(page).filter(n => n.type === 'script' && n.props.type === 'application/ld+json')
@@ -239,13 +240,14 @@ test('the actual language toggle navigates article URLs to the selected language
           'next/navigation': { usePathname: () => pathname },
           '../hooks/useNav': nav, '../design': design, react: React,
           'lucide-react': {}, '../api/auth': {}, '../lib/constants': {},
+          '../lib/seo': sourceModule(path.join(app, 'lib/seo.ts')),
           'react-i18next': { useTranslation: () => ({ i18n: { language: selected === 'en' ? 'es' : 'en', changeLanguage: value => changed.push(value) } }) },
         }, { process: { env: {} }, localStorage: { setItem: (...args) => {
           saved.push(args)
           if (!storageAvailable) throw new Error('Synthetic unavailable preference storage')
         } } })
         const toggle = Navbar.LanguageToggle()
-        const button = nodes(toggle).find(n => n.type === 'button' && visibleText(n) === selected.toUpperCase())
+        const button = nodes(toggle).find(n => (n.type === 'a' || n.type === 'button') && visibleText(n) === selected.toUpperCase())
         assert.ok(button)
         button.props.onClick()
         assert.deepEqual(changed, [selected])

@@ -10,6 +10,7 @@ import {
 } from '../api/editorial'
 import { neighborhoodCompareLink } from '../api/neighborhoods'
 import { marketReportLink } from '../api/marketReports'
+import { LOCATION_GUIDE_LINKS } from '../data/locationPages'
 
 const action = 'inline-flex min-h-11 items-center rounded-lg border border-line px-3 py-2 font-semibold text-ink hover:bg-paper2'
 type Directory = Awaited<ReturnType<typeof listPublishedEditorial>>
@@ -71,8 +72,13 @@ export default function Editorial({ reader = false }: { reader?: boolean }) {
         </nav>
       </div>
       {!reader && <header className="space-y-2">
-        <h1 className="font-sans text-3xl font-bold tracking-tight text-ink sm:text-5xl">{copy('directory')}</h1>
+        <p className="font-sans text-3xl font-bold tracking-tight text-ink sm:text-5xl">{copy('h1')}</p>
         <p className="text-dim">{copy('description')}</p>
+        <nav aria-label={copy('areas')} className="flex flex-wrap gap-x-4 gap-y-2 pt-2">
+          {(locale === 'es' ? LOCATION_GUIDE_LINKS.es : LOCATION_GUIDE_LINKS.en).map(link => (
+            <Link key={link.href} href={link.href} className="font-semibold text-sea underline">{link.label}</Link>
+          ))}
+        </nav>
         <div className="flex flex-wrap gap-2">
           <Link href={neighborhoodCompareLink(locale)} className={action}>{copy('compare_neighborhoods')}</Link>
           <Link href={marketReportLink(locale)} className={action}>{t('market_report.title', { lng: locale })}</Link>

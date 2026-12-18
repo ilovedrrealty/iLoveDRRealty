@@ -20,6 +20,10 @@ export const HOMEPAGE_CATEGORIES = [
   { key: 'condo', query: '?type=Condo', photo: '883f7652-2a5e-4e11-bb55-8b18ddf7400e.jpg' },
   { key: 'land', query: '?type=Land', photo: '792e3d26-c9c9-4c92-8dc0-e475ed7617ad.jpg' },
   { key: 'commercial', query: '?type=Commercial', photo: 'dfccb789-95cd-49d1-ae15-cc3353f4f210.jpg' },
-  { key: 'punta-cana', query: '?location=Punta%20Cana', photo: HOMEPAGE_PROPERTIES[4].photo },
-  { key: 'sosua', query: '?location=Sos%C3%BAa', photo: HOMEPAGE_PROPERTIES[1].photo },
+  { key: 'cabarete', href: '/real-estate/cabarete/', query: '', photo: HOMEPAGE_PROPERTIES[1].photo, alt: 'Beachfront property for sale in Cabarete, Dominican Republic' },
+  { key: 'sosua', href: '/real-estate/sosua/', query: '', photo: HOMEPAGE_PROPERTIES[0].photo, alt: 'Villa for sale in Sosúa, Dominican Republic' },
+  { key: 'puerto-plata', href: '/real-estate/puerto-plata/', query: '', photo: HOMEPAGE_PROPERTIES[2].photo, alt: 'Home for sale in Puerto Plata, Dominican Republic' },
+  { key: 'samana-las-terrenas', href: '/real-estate/samana-las-terrenas/', query: '', photo: HOMEPAGE_PROPERTIES[3].photo, alt: 'Beach property for sale in Samaná and Las Terrenas, Dominican Republic' },
+  { key: 'santiago', href: '/real-estate/santiago/', query: '', photo: HOMEPAGE_PROPERTIES[4].photo, alt: 'House for sale in Santiago, Dominican Republic' },
+  { key: 'punta-cana', href: '/real-estate/punta-cana/', query: '', photo: HOMEPAGE_PROPERTIES[4].photo, alt: 'Condo for sale in Punta Cana, Dominican Republic' },
 ] as const

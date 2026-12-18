@@ -28,6 +28,16 @@ export default function Rentals() {
         </div>
       </div>
     </section>
+    <section className="mx-auto max-w-6xl space-y-4 px-5 py-12 sm:px-8">
+      <h2 className="text-3xl font-semibold text-ink">Where to rent</h2>
+      <p className="max-w-3xl leading-relaxed text-ink2">Start with the area where you want to live, then filter rentals by location, property type, price and bedrooms. Share a monthly budget, a move-in date and a preferred lease length so the bilingual team can help. Tell us about bedrooms, furnishing, parking and whether you are traveling with pets, and ask what is included before you choose a home. Cabarete, Sosúa and Puerto Plata are the north-coast options our Cabarete-based team knows from daily life. Punta Cana is the busiest resort market if you are comparing a shorter stay with a longer lease. Open an area guide, then come back to the rental search with that place selected. Ask about viewings and deposits, and confirm the current terms with the team before you make plans. You can compare a monthly budget with a shorter stay in the rental search, then contact the team about the homes that fit.</p>
+      <ul className="flex flex-wrap gap-x-4 gap-y-2">
+        <li><Link href="/real-estate/cabarete/" className="font-semibold text-sea underline">Cabarete</Link></li>
+        <li><Link href="/real-estate/sosua/" className="font-semibold text-sea underline">Sosúa</Link></li>
+        <li><Link href="/real-estate/puerto-plata/" className="font-semibold text-sea underline">Puerto Plata</Link></li>
+        <li><Link href="/real-estate/punta-cana/" className="font-semibold text-sea underline">Punta Cana</Link></li>
+      </ul>
+    </section>
     <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
       <h2 className="text-3xl font-semibold text-ink">{t('copy_12')}</h2>
       <div className="mt-8 grid gap-5 md:grid-cols-3">{steps.map(({ Icon, title, text }) => <article key={title} className="rounded-2xl border border-line bg-white p-7"><Icon size={26} className="text-sea" /><h3 className="mt-5 text-xl font-semibold text-ink">{title}</h3><p className="mt-3 leading-relaxed text-ink2">{text}</p></article>)}</div>

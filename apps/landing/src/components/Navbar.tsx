@@ -10,6 +10,7 @@ import { Menu, X, LayoutDashboard, LogOut, ChevronDown } from 'lucide-react'
 import { getMe, logout } from '../api/auth'
 import { useTranslation } from 'react-i18next'
 import { isStandalonePage } from '../lib/constants'
+import { languagePair } from '../lib/seo'
 
 const _dashRaw = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? 'https://app.ilovedrrealty.com'
 const DASHBOARD_URL = _dashRaw.startsWith('http') ? _dashRaw : `https://${_dashRaw}`
@@ -58,23 +59,31 @@ function Avatar({ me, size = 32 }: { me: Me; size?: number }) {
 
 export function LanguageToggle() {
   const { i18n } = useTranslation()
-  const pathname = usePathname()
+  const pathname = usePathname() || '/'
   const go = useNav()
   const current = i18n.language.startsWith('es') ? 'es' : 'en'
+  const pair = languagePair(pathname)
 
-  function pick(lng: 'en' | 'es') {
+  function pick(event: { preventDefault?: () => void } | undefined, lng: 'en' | 'es') {
     i18n.changeLanguage(lng)
     try { localStorage.setItem('ildr_lang', lng) } catch { /* Route switching still works without storage. */ }
     const article = pathname.match(/^\/(?:es\/)?article\/([^/]+)\/?$/)
-    if (article) go(lng === 'es' ? 'es/article' : 'article', article[1])
+    if (article) {
+      event?.preventDefault?.()
+      go(lng === 'es' ? 'es/article' : 'article', article[1])
+    } else if (!pair) {
+      event?.preventDefault?.()
+    }
   }
 
   return (
     <div className="flex rounded-lg border border-line overflow-hidden text-[11px] font-bold shrink-0">
       {(['en', 'es'] as const).map(lng => (
-        <button
+        <a
           key={lng}
-          onClick={() => pick(lng)}
+          href={lng === 'es' ? (pair?.es ?? pathname) : (pair?.en ?? pathname)}
+          hrefLang={pair ? lng : undefined}
+          onClick={event => pick(event, lng)}
           className="px-2.5 py-1.5 transition-colors cursor-pointer"
           style={{
             background: current === lng ? '#00102e' : 'white',
@@ -82,7 +91,7 @@ export function LanguageToggle() {
           }}
         >
           {lng.toUpperCase()}
-        </button>
+        </a>
       ))}
     </div>
   )

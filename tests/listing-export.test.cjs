@@ -160,12 +160,18 @@ function actualGenerators(collect) {
     }, { filename: file, timeout: 3000 })
     return module.exports
   }
+  const listingSeo = load('apps/landing/src/lib/listingSeo.ts', {})
+  const seo = load('apps/landing/src/lib/seo.ts', {})
   const listing = load('apps/landing/src/app/listing/[id]/page.tsx', {
     '../../../lib/listingExport': helper,
+    '../../../lib/listingSeo': listingSeo,
+    '../../../lib/seo': seo,
+    'next/link': { __esModule: true, default: () => null },
     '../../../views/PropertyDetail': { __esModule: true, default: () => { throw new Error('Detail rendering is outside this generator test') } },
   })
   const sitemap = load('apps/landing/src/app/sitemap.ts', {
     '../lib/listingExport': helper,
+    '../data/locationPages': { LOCATION_ROUTES: [] },
     '../data/blogData': {
       ARTICLES: { 'reviewed-guide': { date: '2026-10-30' } },
       FEATURED: { slug: 'reviewed-guide' }, EDITOR_PICKS: [], GUIDES: [],

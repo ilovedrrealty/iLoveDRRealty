@@ -1,7 +1,7 @@
 {
   "hero": {
     "eyebrow": "For buyers & investors",
-    "heading": "Buying in the DR doesn't have to be a leap of faith.",
+    "heading": "Buying property in the Dominican Republic doesn't have to be a leap of faith.",
     "sub": "There's no MLS in the Dominican Republic. Listings are scattered across WhatsApp groups, agent sites, and Facebook posts. We built I♥DR Realty so you have one trusted place to start — verified properties, real data, and a team that lives where you're buying.",
     "browse": "Browse listings",
     "book": "Book a discovery call"
@@ -37,7 +37,7 @@
   },
   "process": {
     "eyebrow": "The process",
-    "heading": "From first call to keys in hand",
+    "heading": "Step by step: how to buy property in the Dominican Republic",
     "sub": "The whole journey is usually 60–120 days. Here's exactly how it goes.",
     "steps": [
       { "title": "Discovery call", "desc": "Tell us what you're looking for, your timeline, and how you'd use the property. 30 minutes, no pressure, in English or Spanish." },

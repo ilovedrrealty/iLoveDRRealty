@@ -1,7 +1,7 @@
 {
   "categories": {
     "eyebrow": "Find your kind of place",
-    "heading": "Explore the possibilities",
+    "heading": "Dominican Republic properties by type and location",
     "explore": "Explore",
     "explore_label": "Explore {{title}}",
     "image_note": "Images may include project renderings or community imagery; see each original listing. Category photos are illustrative. Listings and prices are subject to change.",
@@ -13,8 +13,12 @@
       "condo": "Condos & Townhouses",
       "land": "Land",
       "commercial": "Commercial",
-      "punta-cana": "Punta Cana",
-      "sosua": "Sosúa"
+      "cabarete": "Cabarete",
+      "sosua": "Sosúa",
+      "puerto-plata": "Puerto Plata",
+      "samana-las-terrenas": "Samaná & Las Terrenas",
+      "santiago": "Santiago",
+      "punta-cana": "Punta Cana"
     }
   },
   "gallery": {

@@ -180,6 +180,7 @@ export default function Landing() {
       {/* ─────────────────────── Hero ─────────────────────── */}
       <div className="relative overflow-hidden bg-ink"
         style={{ backgroundImage: `url(${homeHero})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+        <img src={homeHero} alt="Dominican Republic beachfront properties" className="sr-only" />
         <div className="absolute inset-0 bg-ink/80" />
         <div className="relative z-10 max-w-335 w-full mx-auto px-4 sm:px-7 py-16 sm:py-20 lg:py-0 lg:min-h-145 lg:flex lg:items-center">
           <div className="w-full grid gap-10 items-center grid-cols-1 lg:grid-cols-[1.15fr_0.85fr]">
