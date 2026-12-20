@@ -1,0 +1,39 @@
+name: Admin lead contact history browser
+on:
+  push:
+    branches: [codex-lead-contact-history-20261213]
+permissions:
+  contents: read
+concurrency:
+  group: lead-contact-history-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  dashboard:
+    if: github.repository == 'ilovedrrealty/iLoveDRRealty' && github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Read exact reviewed application and verification source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check wrapper syntax and run isolated Dashboard verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash --noprofile --norc -n tests/lead-contact-history-hosted.sh
+          exec bash --noprofile --norc tests/lead-contact-history-hosted.sh
+      - name: Recheck finite synthetic image artifacts
+        shell: bash
+        run: python3 -I -S -B tests/lead-contact-history-artifact.py "$RUNNER_TEMP/ildr-lead-contact-history-evidence-$GITHUB_RUN_ID"
+      - name: Preserve four actual synthetic layouts for human review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-lead-contact-history-${{ github.run_id }}
+          path: ${{ runner.temp }}/ildr-lead-contact-history-evidence-${{ github.run_id }}/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 6
+          include-hidden-files: false

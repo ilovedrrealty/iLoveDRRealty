@@ -15,7 +15,7 @@ export function shareableContact(value: ShareContact): { name: string; email: st
     const entered = value.phone.trim()
     if (entered.startsWith('+')) {
       const parsed = parsePhoneNumberFromString(entered)
-      if (parsed?.isValid()) phone = parsed.number
+      if (parsed?.isValid()) phone = parsed.ext ? `${parsed.number} ext. ${parsed.ext}` : parsed.number
     } else if (/^(?:\([0-9]+\)|[0-9 .-])+$/.test(entered)) {
       // Legacy national numbers are draft text only. Preserve their format without guessing a country.
       const digits = entered.replace(/[^0-9]/g, '').length

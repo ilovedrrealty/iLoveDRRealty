@@ -23,6 +23,9 @@ export type TradeContactEntry = Record<RequiredTradeContactField, string>
 
 export type TradeContact = TradeContactEntry & { id: string; source_count?: number }
 export type TradeContactPage = { items: TradeContact[]; total: number }
+export const TRADE_CONTACT_SOURCE_PAGE_SIZE = 20
+export type TradeContactSource = TradeContactEntry & { id: string; created_at: string; updated_at: string }
+export type TradeContactSourcePage = { contact_id: string; items: TradeContactSource[]; total: number; limit: number; offset: number }
 export type TradeContactImport = { inserted: number; updated: number; unchanged: number }
 export type TradeContactFilters = DirectoryLocationFilters & { q: string; category: string; province: string; locality: string;
   subtype?: string; service_area?: string;
@@ -135,6 +138,63 @@ export async function getTradeContactOptions(signal?: AbortSignal) {
 export async function getTradeContact(id: string, signal?: AbortSignal) {
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid contact identifier')
   return (await client.get<TradeContact>(`/admin/trade-contacts/${id.toLowerCase()}`, { signal })).data
+}
+
+const sourceId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+const sourceText = (value: unknown, max: number, blank = false): value is string => typeof value === 'string' && value.length <= max && (blank || !!value.trim())
+function sourceUrl(value: unknown): value is string {
+  if (!sourceText(value, 1400) || /[\u0000-\u0020\u007f]/.test(value)) return false
+  try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !!url.hostname && !url.username && !url.password } catch { return false }
+}
+function sourceDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+function sourceTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && sourceDate(value.slice(0, 10))
+    && /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value) && Number.isFinite(Date.parse(value))
+}
+
+/** Source observations accept existing HTTP evidence, but never arbitrary keys or private account data. */
+export function decodeTradeContactSources(value: unknown, contactId: string, offset: number): TradeContactSourcePage {
+  const fail = (): never => { throw new Error('Source observations unavailable') }
+  if (!sourceId(contactId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000 || !isRecord(value)) return fail()
+  if (Object.keys(value).sort().join(',') !== 'contact_id,items,limit,offset,total' || value.contact_id !== contactId.toLowerCase()
+    || value.limit !== TRADE_CONTACT_SOURCE_PAGE_SIZE || value.offset !== offset || !Number.isSafeInteger(value.total) || Number(value.total) < 0
+    || !Array.isArray(value.items) || value.items.length !== Math.min(TRADE_CONTACT_SOURCE_PAGE_SIZE, Math.max(0, Number(value.total) - offset))) return fail()
+  const ids = new Set<string>()
+  const limits: Record<string, number> = { name: 240, contact_name: 240, service_area: 320, address: 500, postal_code: 24, email: 254 }
+  const items = value.items.map((raw): TradeContactSource => {
+    if (!isRecord(raw) || Object.keys(raw).some(key => !inputFields.has(key) && !['id', 'created_at', 'updated_at'].includes(key))
+      || !sourceId(raw.id) || ids.has(raw.id.toLowerCase()) || !sourceTimestamp(raw.created_at) || !sourceTimestamp(raw.updated_at)
+      || !sourceText(raw.name, 240) || !sourceText(raw.category, 160) || !sourceText(raw.source_authority, 160)
+      || !sourceUrl(raw.source_url) || !sourceDate(raw.verified_on) || !isVerificationStatus(raw.verification_status)) return fail()
+    const item: TradeContactSource = { id: raw.id, created_at: raw.created_at, updated_at: raw.updated_at,
+      name: raw.name, category: raw.category, source_authority: raw.source_authority, source_url: raw.source_url,
+      verified_on: raw.verified_on, verification_status: raw.verification_status }
+    ids.add(raw.id.toLowerCase())
+    for (const field of optionalTradeContactFields) {
+      const text = raw[field]
+      if (text == null) { if (text === null) item[field] = null; continue }
+      if (field === 'website' ? !sourceUrl(text) : !sourceText(text, limits[field] ?? 160, ['service_area', 'address', 'postal_code'].includes(field))) return fail()
+      item[field] = text as string
+    }
+    if (raw.source_details != null) {
+      if (!isRecord(raw.source_details) || Object.keys(raw.source_details).length > 20
+        || Object.entries(raw.source_details).some(([key, detail]) => !sourceText(key, 160) || !sourceText(detail, 1000, true))) return fail()
+      item.source_details = Object.fromEntries(Object.entries(raw.source_details)) as Record<string, string>
+    } else if (raw.source_details === null) item.source_details = null
+    return item
+  })
+  return { contact_id: contactId.toLowerCase(), items, total: Number(value.total), limit: TRADE_CONTACT_SOURCE_PAGE_SIZE, offset }
+}
+
+export async function getTradeContactSources(contactId: string, offset: number, signal: AbortSignal): Promise<TradeContactSourcePage> {
+  if (!sourceId(contactId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) throw new Error('Source observations unavailable')
+  const response = await client.get(`/admin/trade-contacts/${contactId.toLowerCase()}/sources`, {
+    params: { limit: TRADE_CONTACT_SOURCE_PAGE_SIZE, offset }, signal, timeout: 15000,
+  })
+  if (response.status !== 200 || !String(response.headers['cache-control'] ?? '').split(',').some(part => part.trim().toLowerCase() === 'no-store')) throw new Error('Source observations unavailable')
+  return decodeTradeContactSources(response.data, contactId, offset)
 }
 
 export async function analyzeTradeContactFile(file: File, sheet?: string, delimiter = 'auto', signal?: AbortSignal) {

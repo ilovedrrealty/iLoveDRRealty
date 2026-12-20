@@ -120,3 +120,27 @@ test('scoped composers expose buttons without private payload hrefs or alternate
   }
   assert.equal(u.html.includes('href="mailto:'), false); assert.equal(u.html.includes('href="https://wa.me/'), false)
 })
+
+test('scoped copy, native share and manual composers retain the selected office extension after fresh review', async () => {
+  const fresh = { ...contact, phone: '+1 (809) 555-0101 ext. 548' }
+  const expected = `name: ${fresh.name}\nphone: +18095550101 ext. 548`
+  for (const action of ['copy', 'native_share', 'compose_email', 'compose_whatsapp']) {
+    let reads = 0
+    const u = dialog(async () => { reads += 1; return fresh })
+    await u.flush()
+    u.checkboxes()[2].props.onChange({ target: { checked: true } }); await u.flush(); await u.permit()
+    u.button(action).props.onClick(); await u.flush()
+    assert.equal(reads, 2, 'Every sharing action rechecks the current scoped contact')
+    if (action === 'copy') assert.deepEqual(u.copied, [expected])
+    else if (action === 'native_share') assert.deepEqual(JSON.parse(JSON.stringify(u.native)), [{ text: expected }])
+    else if (action === 'compose_email') {
+      assert.equal(u.locations.length, 1)
+      const url = new URL(u.locations[0]); assert.equal(url.pathname, ''); assert.equal(url.searchParams.get('body'), expected)
+    } else {
+      assert.equal(u.windows.length, 1); assert.equal(u.windows[0].closed, false)
+      const url = new URL(u.windows[0].url)
+      assert.equal(url.origin, 'https://wa.me'); assert.equal(url.pathname, '/'); assert.equal(url.searchParams.get('text'), expected)
+    }
+    u.unmount()
+  }
+})

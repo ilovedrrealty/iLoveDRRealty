@@ -24,7 +24,7 @@ const project = changes => ({ id: ID, listing_id: LISTING, listing_title: 'Synth
  * event handlers are the actual component handlers. It is not DOM/browser proof.
  * No production client, fetch, provider, storage URL or customer fixture is loaded.
  */
-function ui(relative, exported, props, responses = {}, language = 'en') {
+function ui(relative, exported, props, responses = {}, language = 'en', observeTree = () => {}, environment = {}) {
   const frames = new Map(), moduleCache = new Map(), componentTypes = new WeakMap(), effects = [], calls = [], revoked = [], listeners = new Map()
   const translations = Object.fromEntries(['property_network', 'contact_share'].map(namespace => [namespace,
     JSON.parse(fs.readFileSync(path.join(root, sourceRoot, `locale/${language}/${namespace}.json`), 'utf8'))]))
@@ -80,6 +80,7 @@ function ui(relative, exported, props, responses = {}, language = 'en') {
       current = frames.get(frameId); current.cursor = 0; seen.add(frameId)
       let tree
       try { tree = type(value.props) } finally { current = previous }
+      observeTree(type, tree)
       return resolveChildren(tree, nodePath)
     })
   }
@@ -124,9 +125,22 @@ function ui(relative, exported, props, responses = {}, language = 'en') {
       return responses[name](...args)
     }
   } })
+  const groupApi = new Proxy({}, { get: (_, name) => {
+    const actual = load(sourceRoot + 'api/socialGroups.ts')
+    if (Object.hasOwn(actual, name) && typeof actual[name] !== 'function') return actual[name]
+    return (...args) => {
+      calls.push({ name, args })
+      assert.equal(typeof responses[name], 'function', 'Unexpected group API call: ' + String(name))
+      return responses[name](...args)
+    }
+  } })
   const fakeLocation = { pathname: '/property-network', search: '', hash: '', origin: 'https://example.invalid' }
+  const sessionItems = new Map()
+  const sessionStorage = environment.sessionStorage ?? { getItem: key => sessionItems.get(key) ?? null,
+    setItem: (key, value) => sessionItems.set(key, String(value)), removeItem: key => sessionItems.delete(key) }
   const fakeWindow = {
     location: fakeLocation,
+    sessionStorage,
     addEventListener(name, callback) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(callback) },
     removeEventListener(name, callback) { listeners.get(name)?.delete(callback) },
     dispatchEvent(event) { for (const callback of listeners.get(event.type) ?? []) callback(event); return !event.defaultPrevented },
@@ -166,13 +180,18 @@ function ui(relative, exported, props, responses = {}, language = 'en') {
         if (name === 'react-i18next') return { useTranslation: (namespace = 'property_network') => ({
           t: (key, values) => lookup(key, values, namespace), i18n: { language },
         }) }
+        if (name === 'lucide-react') return Object.fromEntries([
+          'Briefcase', 'Camera', 'ChevronRight', 'Edit3', 'LayoutGrid', 'MessageSquare', 'Shield', 'User', 'Users', 'LockKeyhole',
+        ].map(icon => [icon, function SyntheticIcon(props) { return jsxRuntime.jsx('svg', { ...props, 'aria-hidden': true, 'data-synthetic-icon': icon }) }]))
         if (name === 'axios') return { isAxiosError: error => error?.isAxiosError === true }
         if (name === 'react-router-dom') return { useSearchParams: () => { const [value, setValue] = hooks.useState(''); return [new URLSearchParams(value), next => setValue(next.toString())] } }
         if (name.endsWith('/api/propertyNetwork')) return api
         if (name.endsWith('/api/serviceWorkflow')) return serviceApi
         if (name.endsWith('/api/historyShares')) return historyApi
         if (name.endsWith('/api/registryCustody')) return custodyApi
+        if (name.endsWith('/api/socialGroups')) return groupApi
         if (name.endsWith('/api/professionals')) return { getProfessionalOptions: api.getProfessionalOptions }
+        if (name.endsWith('/api/auth')) return { getMe: api.getMe }
         if (name.endsWith('/api/propertyManagement')) return { todayInDR: () => '2026-01-02' }
         assert.ok(name.startsWith('.'), `Unapproved module dependency: ${name}`)
         const base = path.resolve(path.dirname(absolute), name)
@@ -214,7 +233,8 @@ function ui(relative, exported, props, responses = {}, language = 'en') {
   const text = value => Array.isArray(value) ? value.map(text).join('') : React.isValidElement(value)
     ? text(value.props.children)
     : value == null || value === false ? '' : String(value)
-  return { calls, revoked, t: lookup, render, settle, nodes, find, text, get html() { return html },
+  return { calls, revoked, sessionStorage, t: lookup, render, settle, nodes, find, text, get html() { return html },
+    retireProjectCreationBodies() { load(sourceRoot + 'lib/projectCreationContinuity.ts').retireProjectCreationBodies() },
     serviceContractError() { return new (load(sourceRoot + 'api/serviceWorkflow.ts').ServiceContractError)() },
     get visibleText() { return text(latestRoot) },
     get confirmations() { return confirmations }, allowLeave(value) { allowLeave = value },
@@ -232,6 +252,256 @@ function ui(relative, exported, props, responses = {}, language = 'en') {
     dispose() { for (const frame of frames.values()) for (const entry of frame.slots) entry.cleanup?.(); frames.clear(); effects.length = 0 },
   }
 }
+
+// Open the intentional presentation controls; actual handlers and API guards stay real.
+async function openMemberEditor(h) {
+  await h.fire(h.find('button', node => h.text(node) === h.t('social_profile.edit')), 'onClick')
+}
+async function selectMemberTab(h, key) {
+  await h.fire(h.find('button', node => node.props.role === 'tab' && h.text(node) === h.t('social_profile.tabs.' + key)), 'onClick')
+}
+
+test('profile customization deliberately uploads both private pictures, previews locally and saves the exact versioned choices', async () => {
+  for (const language of ['en', 'es']) {
+    let saved = 0
+    const h = ui('components/network/ProfileCustomization.tsx', 'ProfileCustomization', {
+      profile: profile({ version: 2 }), fresh: true, onSaved() { saved++ }, onAccessLost() { assert.fail('No denial expected') },
+    }, {
+      uploadProfileMedia: async kind => ({ id: kind === 'avatar' ? PHOTO1 : PHOTO2 }),
+      getNetworkMediaBlob: async () => new Blob(['synthetic'], { type: 'image/webp' }),
+      saveNetworkProfile: async input => profile({ ...input, version: 3 }),
+    }, language)
+    try {
+      await h.settle(); assert.equal(h.calls.length, 0)
+      for (const kind of ['avatar', 'cover']) {
+        const file = new Blob(['explicit synthetic image'], { type: 'image/png' })
+        await h.fire(registryField(h, 'customization.choose_' + kind, 'input'), 'onChange', { target: { files: [file] }, currentTarget: { value: 'chosen' } })
+      }
+      assert.deepEqual(h.calls.map(call => call.name), ['uploadProfileMedia', 'uploadProfileMedia'])
+      assert.deepEqual(h.calls.map(call => call.args[0]), ['avatar', 'cover'])
+      await h.fire(h.find('button', n => h.text(n) === h.t('customization.preview')), 'onClick')
+      assert.equal(h.nodes().filter(n => n.type === 'img' && n.props.src.startsWith('blob:')).length, 2)
+      assert.ok(h.visibleText.includes(h.t('customization.preview_note')))
+      assert.equal(h.calls.some(call => call.name === 'saveNetworkProfile'), false)
+      await h.fire(h.find('button', n => h.text(n) === h.t('save_changes')), 'onClick')
+      const write = h.calls.find(call => call.name === 'saveNetworkProfile').args[0]
+      assert.equal(write.expected_version, 2); assert.equal(write.avatar_media_id, PHOTO1); assert.equal(write.cover_media_id, PHOTO2)
+      assert.equal(saved, 1); assert.equal(h.revoked.length, 2)
+      for (const field of ['email', 'phone', 'account_photo', 'google_photo_url']) assert.equal(Object.hasOwn(write, field), false)
+    } finally { h.dispose() }
+  }
+})
+
+test('profile picture removal is an explicit null choice and uncertain saves cannot automatically resend', async () => {
+  const h = ui('components/network/ProfileCustomization.tsx', 'ProfileCustomization', {
+    profile: profile({ version: 3, avatar_media_id: PHOTO1, cover_media_id: PHOTO2 }), fresh: true,
+    onSaved() { assert.fail('Uncertain save has no success') }, onAccessLost() {},
+  }, { saveNetworkProfile: async () => { throw new Error('Synthetic lost response') } })
+  try {
+    await h.settle()
+    await h.fire(h.find('button', n => h.text(n) === h.t('customization.remove_avatar')), 'onClick')
+    await h.fire(h.find('button', n => h.text(n) === h.t('customization.remove_cover')), 'onClick')
+    assert.equal(h.calls.length, 0, 'Removal is a local choice until Save')
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+    const write = h.calls[0].args[0]
+    assert.equal(write.avatar_media_id, null); assert.equal(write.cover_media_id, null); assert.equal(write.expected_version, 3)
+    assert.ok(h.visibleText.includes(h.t('reload_to_continue')))
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.advance(30000)
+    assert.equal(h.calls.length, 1, 'No deletion operation or resend after an ambiguous save')
+  } finally { h.dispose() }
+})
+
+test('profile picture upload serializes choices and aborts an unmounted selection without saving', async () => {
+  let finish, signal
+  const h = ui('components/network/ProfileCustomization.tsx', 'ProfileCustomization', {
+    profile: profile(), fresh: true, onSaved() { assert.fail('No save expected') }, onAccessLost() {},
+  }, { uploadProfileMedia: (_kind, _file, value) => { signal = value; return new Promise(resolve => { finish = resolve }) } })
+  await h.settle()
+  const file = new Blob(['synthetic'], { type: 'image/png' })
+  const event = { target: { files: [file] }, currentTarget: { value: 'chosen' } }
+  await h.fire(registryField(h, 'customization.choose_avatar', 'input'), 'onChange', event)
+  await h.fire(registryField(h, 'customization.choose_cover', 'input'), 'onChange', event)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.find('fieldset').props.disabled, true)
+  h.dispose(); assert.equal(signal.aborted, true)
+  finish({ id: PHOTO1 }); for (let tick = 0; tick < 8; tick++) await Promise.resolve()
+  assert.equal(h.calls.length, 1); assert.deepEqual(h.revoked, [])
+})
+
+test('current profile upload denial immediately removes cached identity, draft, work and private images', async () => {
+  for (const status of [401, 403, 404]) {
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { own: true, categories: serviceCategories }, {
+      getMyNetworkProfile: async () => profile({ avatar_media_id: PHOTO1 }),
+      getNetworkMediaBlob: async () => new Blob(['synthetic'], { type: 'image/webp' }),
+      getProfileProjects: async () => page([project({ title: 'Authorized private work' })]),
+      uploadProfileMedia: async () => { throw { isAxiosError: true, response: { status } } },
+    })
+    try {
+      await h.settle()
+      assert.equal(h.calls.filter(call => call.name === 'getProfileProjects').length, 0)
+      await openMemberEditor(h)
+      await selectMemberTab(h, 'projects')
+      await h.fire(registryField(h, 'bio', 'textarea'), 'onChange', { target: { value: 'Unsaved private biography' } })
+      assert.match(h.html, /Authorized private work|Unsaved private biography/)
+      h.allowLeave(false); let prevented = false
+      await h.fire(h.find('a', n => n.props.href === '/property-network?tab=projects&project=' + ID), 'onClick', { button: 0, preventDefault() { prevented = true } })
+      assert.equal(prevented, true, 'Workspace navigation honors the actual editor draft guard')
+      await h.fire(registryField(h, 'customization.choose_cover', 'input'), 'onChange', {
+        target: { files: [new Blob(['synthetic'], { type: 'image/png' })] }, currentTarget: { value: 'chosen' },
+      })
+      assert.ok(h.visibleText.includes(h.t('error_access')))
+      assert.doesNotMatch(h.html, /Synthetic member|Unsaved private biography|Authorized private work|blob:synthetic/)
+      assert.equal(h.nodes().some(n => n.type === 'form' || n.type === 'input'), false)
+      assert.equal(h.revoked.length, 1)
+    } finally { h.dispose() }
+  }
+})
+
+test('profile work is on demand and shared history preserves actual contributor, correction and authorized workspace links', async () => {
+  for (const language of ['en', 'es']) {
+    const h = ui('components/network/ProfileWork.tsx', 'ProfileWork', { code: 71, own: false, categories: serviceCategories }, {
+      getProfileProjects: async () => page([project({ progress: { total: 4, completed: 3, percent: 75 } })]),
+      getProfileHistory: async () => page([{ id: ENTRY, project_id: ID, project_title: 'A shared project', project_status: 'in_progress',
+        service_category_ids: ['air_conditioning'], kind: 'progress', body: 'Actual contributor update', occurred_on: '2026-01-01',
+        created_at: '2026-01-01T12:00:00Z', media_ids: [], correction_of: PHOTO1, author: { user_code: 72, display_name: 'Actual contributor' } }]),
+    }, language)
+    try {
+      await h.settle(); assert.equal(h.calls.length, 0)
+      await h.fire(h.find('button', n => h.text(n) === h.t('customization.projects')), 'onClick')
+      assert.equal(h.calls[0].args[0], 71); assert.equal(h.calls[0].args[1].page, 1)
+      assert.ok(h.visibleText.includes('75')); assert.ok(h.visibleText.includes(serviceCategories[0].label[language]))
+      const link = h.find('a'); assert.equal(link.props.href, '/property-network?tab=projects&project=' + ID)
+      h.allowLeave(false); let prevented = false
+      // Existing navigation guard is registered by actual editors; no draft is fabricated here.
+      await h.fire(link, 'onClick', { button: 0, preventDefault() { prevented = true } }); assert.equal(prevented, false)
+      await h.fire(h.find('button', n => h.text(n) === h.t('customization.history')), 'onClick')
+      assert.ok(h.visibleText.includes(h.t('customization.update_by', { name: 'Actual contributor' })))
+      assert.ok(h.visibleText.includes(h.t('correction_note')))
+      assert.ok(h.visibleText.includes(h.t('customization.history')))
+      assert.equal(h.calls.filter(call => call.name === 'getProfileHistory').length, 1)
+    } finally { h.dispose() }
+  }
+})
+
+test('profile visual callbacks do not refetch on editor rerender and canceled old pictures cannot deny a new target', async () => {
+  let rejectOld, denied = 0, oldSignal
+  const props = { profile: profile({ avatar_media_id: PHOTO1, cover_media_id: null }), onAccessLost() { denied++ } }
+  const h = ui('components/network/ProfileVisuals.tsx', 'ProfileVisuals', props, {
+    getNetworkMediaBlob: (id, signal) => id === PHOTO1
+      ? new Promise((_resolve, reject) => { rejectOld = reject; oldSignal = signal })
+      : Promise.resolve(new Blob(['synthetic'], { type: 'image/webp' })),
+  })
+  try {
+    await h.settle(); props.onAccessLost = () => { denied++ }; await h.settle()
+    assert.equal(h.calls.length, 1, 'Callback identity alone never restarts the private read')
+    props.profile = profile({ display_name: 'Next authorized alias', avatar_media_id: PHOTO2, cover_media_id: null })
+    await h.settle(); assert.equal(oldSignal.aborted, true)
+    rejectOld({ isAxiosError: true, response: { status: 403 } }); await h.settle()
+    assert.equal(denied, 0); assert.match(h.html, /Next authorized alias|blob:synthetic/)
+    assert.equal(h.calls.length, 2)
+  } finally { h.dispose() }
+  assert.equal(h.revoked.length, 1)
+  const workProps = { ids: [PHOTO1], onAccessLost() { denied++ } }
+  const work = ui('components/network/NetworkShared.tsx', 'PrivatePhotos', workProps, {
+    getNetworkMediaBlob: (id, signal) => id === PHOTO1
+      ? new Promise((_resolve, reject) => { rejectOld = reject; oldSignal = signal })
+      : Promise.resolve(new Blob(['synthetic'], { type: 'image/webp' })),
+  })
+  try {
+    await work.settle(); workProps.onAccessLost = () => { denied++ }; await work.settle()
+    assert.equal(work.calls.length, 1)
+    workProps.ids = [PHOTO2]; await work.settle(); assert.equal(oldSignal.aborted, true)
+    rejectOld({ isAxiosError: true, response: { status: 404 } }); await work.settle()
+    assert.equal(denied, 0); assert.equal(work.nodes().filter(n => n.type === 'img').length, 1)
+    assert.equal(work.calls.length, 2)
+  } finally { work.dispose() }
+  assert.equal(work.revoked.length, 1)
+})
+
+test('chosen wall and comment author pictures are secondary private reads whose withdrawal leaves authorized content visible', async () => {
+  let picturesAvailable = true
+  const post = { id: ENTRY, profile_user_code: 71, author: { ...author, avatar_media_id: PHOTO1 }, body: 'Authorized wall content',
+    media_ids: [], status: 'visible', can_moderate: false, can_comment: false, created_at: '2026-01-01T12:00:00Z' }
+  const comment = { id: PHOTO2, author: { ...author, avatar_media_id: PHOTO1 }, body: 'Authorized comment', media_id: null,
+    hidden: false, can_hide: false, created_at: '2026-01-01T12:00:00Z' }
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+    getNetworkProfile: async () => profile({ version: 1, can_edit: false, display_name: 'Visible wall alias' }),
+    getProfilePosts: async () => page([post]), getPostComments: async () => page([comment]),
+    getNetworkMediaBlob: async () => { if (!picturesAvailable) throw { isAxiosError: true, response: { status: 404 } }; return new Blob(['synthetic'], { type: 'image/webp' }) },
+  })
+  try {
+    await h.settle(); assert.equal(h.nodes().filter(n => n.type === 'img').length, 1)
+    await h.fire(h.find('button', n => h.text(n).startsWith(h.t('comments'))), 'onClick')
+    assert.equal(h.nodes().filter(n => n.type === 'img').length, 2)
+    picturesAvailable = false; post.author = { ...author, avatar_media_id: ID }; comment.author = { ...author, avatar_media_id: ID }
+    await h.presence(false, true); await h.presence(true, true)
+    assert.equal(h.nodes().filter(n => n.type === 'img').length, 0)
+    assert.match(h.html, /Visible wall alias|Authorized wall content|Authorized comment/)
+    assert.equal(h.visibleText.includes(h.t('error_access')), false, 'Secondary author denial does not revoke the authorized wall')
+    assert.equal(h.revoked.length, 2)
+    assert.equal(h.calls.some(call => !call.name.startsWith('get')), false)
+  } finally { h.dispose() }
+})
+
+test('actual group post and comment keep group aliases when secondary chosen pictures are withdrawn', async () => {
+  for (const language of ['en', 'es']) {
+    let picturesAvailable = true
+    const group = { id: LISTING, visibility: 'private', status: 'active', my_role: 'member',
+      can_post: false, can_read_feed: true, comments_enabled: true }
+    const post = { id: ENTRY, group_id: LISTING,
+      author: { user_code: 71, display_name: 'Chosen group post alias', avatar_media_id: PHOTO1 },
+      body: 'Authorized group post text', media_ids: [], created_audience: 'private', status: 'visible', version: 1,
+      created_at: '2026-01-01T12:00:00Z', can_hide: false, can_approve: false, can_comment: false }
+    const comment = { id: PHOTO2, post_id: ENTRY,
+      author: { user_code: 72, display_name: 'Chosen group comment alias', avatar_media_id: PHOTO1 },
+      body: 'Authorized group comment text', media_id: null, hidden: false, version: 1,
+      created_at: '2026-01-01T12:00:00Z', can_hide: false }
+    const h = ui('components/network/GroupFeed.tsx', 'GroupFeed', {
+      actorId: ID, group, fresh: true, onGroupChanged() {},
+    }, {
+      getGroupPosts: async () => page([post]), getGroupComments: async () => page([comment]),
+      getNetworkMediaBlob: async () => {
+        if (!picturesAvailable) throw { isAxiosError: true, response: { status: 404 } }
+        return new Blob(['synthetic private bytes'], { type: 'image/webp' })
+      },
+    }, language)
+    try {
+      await h.settle(); assert.equal(h.nodes().filter(n => n.type === 'img').length, 1)
+      await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+      assert.equal(h.nodes().filter(n => n.type === 'img').length, 2)
+      picturesAvailable = false
+      post.author = { ...post.author, avatar_media_id: ID }
+      comment.author = { ...comment.author, avatar_media_id: ID }
+      await h.presence(false, true); await h.presence(true, true)
+      assert.equal(h.nodes().filter(n => n.type === 'img').length, 0)
+      assert.match(h.html, /Chosen group post alias/); assert.match(h.html, /Chosen group comment alias/)
+      assert.match(h.html, /Authorized group post text/); assert.match(h.html, /Authorized group comment text/)
+      assert.equal(h.visibleText.includes(h.t('error_access')), false)
+      assert.equal(h.calls.some(call => call.name === 'getGroupPhoto' || !call.name.startsWith('get')), false)
+      assert.equal(h.revoked.length, 2)
+    } finally { h.dispose() }
+  }
+})
+
+test('profile work and selected-media denial clear the whole current profile while read-only views expose no editor', async () => {
+  for (const deniedOperation of ['work', 'media']) {
+    let rejectMedia
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+      getNetworkProfile: async () => profile({ version: 1, can_edit: false, avatar_media_id: deniedOperation === 'media' ? PHOTO1 : null }),
+      getProfilePosts: async () => page([]),
+      getNetworkMediaBlob: () => new Promise((_resolve, reject) => { rejectMedia = reject }),
+      getProfileProjects: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+    })
+    try {
+      await h.settle(); assert.match(h.html, /Synthetic member/)
+      assert.equal(h.nodes().some(n => n.type === 'input' && n.props.type === 'file'), false)
+      if (deniedOperation === 'work') await selectMemberTab(h, 'projects')
+      else { rejectMedia({ isAxiosError: true, response: { status: 403 } }); await h.settle() }
+      assert.ok(h.visibleText.includes(h.t('error_access'))); assert.doesNotMatch(h.html, /Synthetic member|Synthetic biography/)
+      assert.equal(h.nodes().some(n => n.type === 'img' || n.type === 'input'), false)
+    } finally { h.dispose() }
+  }
+})
 
 const custodyFields = { title: 'Synthetic villa registry', location: 'Synthetic province', address: 'Private synthetic address',
   property_class: 'house_villa', relationship: 'owner' }
@@ -406,6 +676,8 @@ test('actual member editor starts private, creates nothing on read, and saves on
     assert.ok(h.html.includes(h.t('profile_private')))
     assert.ok(h.html.includes(h.t('save_profile_first')))
     assert.deepEqual(h.calls.map(call => call.name), ['getMyNetworkProfile'])
+    assert.equal(h.nodes().some(node => node.type === 'input' && node.props.type === 'file'), false, 'Editor stays closed until requested')
+    await openMemberEditor(h)
     const visibility = h.find('select', node => node.props.value === 'private')
     await h.fire(visibility, 'onChange', { target: { value: 'members' } })
     assert.equal(h.calls.filter(call => call.name === 'saveNetworkProfile').length, 0)
@@ -414,6 +686,134 @@ test('actual member editor starts private, creates nothing on read, and saves on
     assert.equal(write.visibility, 'members'); assert.equal(write.expected_version, 0)
     for (const forbidden of ['email', 'phone', 'professional_profile_id', 'published_data', 'user_id']) assert.ok(!(forbidden in write))
     assert.ok(h.html.includes(h.t('profile_members')))
+  } finally { h.dispose() }
+})
+
+test('actual member profile sibling identities stay unique and stable across refresh and permission changes, and remount for a different target', async () => {
+  let currentProfile = profile({ version: 1 }), children = []
+  const props = { own: true }
+  const observe = (type, tree) => {
+    if (type.name !== 'MemberProfile') return
+    // The intentional profile layout nests the same children in host panels.
+    // React identity includes the actual host ancestry as well as each child key.
+    children = []
+    const inspect = (values, ancestry = []) => {
+      const siblings = React.Children.toArray(values).filter(React.isValidElement)
+      const keys = siblings.map(node => node.key)
+      assert.equal(new Set(keys).size, keys.length, 'Actual sibling keys must be unique across component types')
+      for (const node of siblings) {
+        const kind = typeof node.type === 'function' ? node.type.name : node.type === React.Fragment ? 'fragment' : node.type
+        const scope = [...ancestry, [kind, node.key]]
+        if (typeof node.type === 'function') children.push({ type: node.type, key: JSON.stringify(scope) })
+        inspect(node.props.children, scope)
+      }
+    }
+    inspect(tree.props.children)
+  }
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', props, {
+    getMyNetworkProfile: async () => currentProfile,
+    getNetworkProfile: async code => ({ ...currentProfile, user_code: code }),
+    getProfilePosts: async () => page([]),
+  }, 'en', observe)
+  const identity = name => {
+    const matches = children.filter(node => node.type.name === name)
+    assert.equal(matches.length, 1, `One actual ${name} child required`)
+    return { type: matches[0].type, key: matches[0].key }
+  }
+  const refresh = () => h.fire(h.find('button', node => h.text(node) === h.t('refresh')), 'onClick')
+  try {
+    await h.settle()
+    assert.equal(children.some(node => node.type.name === 'ProfileCustomization'), false, 'Editor is deliberately closed initially')
+    await openMemberEditor(h)
+    assert.equal(children.some(node => node.type.name === 'SaleCatalogLink'), false, 'The preceding sale shortcut stays null')
+    const editor = identity('ProfileCustomization'), wall = identity('ProfileWall')
+    currentProfile = { ...currentProfile, version: 2 }
+    await refresh()
+    assert.deepEqual(identity('ProfileCustomization'), editor)
+    assert.deepEqual(identity('ProfileWall'), wall)
+    currentProfile = { ...currentProfile, can_edit: false }
+    await refresh()
+    assert.equal(children.some(node => node.type.name === 'ProfileCustomization'), false)
+    assert.deepEqual(identity('ProfileWall'), wall)
+    currentProfile = { ...currentProfile, can_edit: true, version: 3 }
+    await refresh()
+    assert.deepEqual(identity('ProfileCustomization'), editor)
+    assert.deepEqual(identity('ProfileWall'), wall)
+    await h.fire(registryField(h, 'bio', 'textarea'), 'onChange', { target: { value: 'Synthetic first-target draft' } })
+    currentProfile = profile({ user_code: 72, version: 1, bio: 'Synthetic second-target biography' })
+    Object.assign(props, { own: false, code: 72 })
+    await h.settle()
+    assert.notEqual(identity('ProfileCustomization').key, editor.key)
+    assert.notEqual(identity('ProfileWall').key, wall.key)
+    assert.equal(identity('ProfileCustomization').type, editor.type)
+    assert.equal(identity('ProfileWall').type, wall.type)
+    assert.equal(registryField(h, 'bio', 'textarea').props.value, currentProfile.bio)
+    assert.ok(h.calls.every(call => ['getMyNetworkProfile', 'getNetworkProfile', 'getProfilePosts'].includes(call.name)))
+  } finally { h.dispose() }
+})
+
+test('actual group workspace sibling identities stay unique across tabs, refresh and permissions, and reset for a different actor or group', async () => {
+  const capabilities = { can_read_feed: true, can_read_members: true, can_manage: true, can_revoke_links: true, can_moderate: true }
+  let currentGroup = { id: LISTING, name: 'Synthetic first group', description: '', purpose: 'community', area_label: '',
+    visibility: 'private', status: 'active', join_policy: 'approval_required', post_policy: 'members', comments_enabled: true,
+    owner_alias: 'Synthetic group owner', my_role: 'admin', member_count: 3, version: 1, image: null,
+    membership: { state: 'active', version: 1 }, can_post: true, can_join: false, can_archive: false, ...capabilities }, children = []
+  const props = { id: LISTING, actorId: ID, actorCode: 71, onBack() {} }
+  const observe = (type, tree) => {
+    if (type.name !== 'GroupWorkspace') return
+    const fragment = React.Children.toArray(tree.props.children).find(node => React.isValidElement(node) && node.type === React.Fragment)
+    children = fragment ? React.Children.toArray(fragment.props.children).filter(React.isValidElement) : []
+    const keys = children.map(node => node.key)
+    assert.equal(new Set(keys).size, keys.length, 'Actual Group sibling keys must be unique across component types')
+  }
+  const h = ui('components/network/GroupWorkspace.tsx', 'GroupWorkspace', props, {
+    getGroup: async id => ({ ...currentGroup, id }), getGroupPosts: async () => page([]), getGroupLinks: async () => page([]),
+    getGroupMembers: async () => ({ ...page([]), owner: { user_code: 73, member_alias: 'Synthetic group owner', role: 'owner' } }),
+  }, 'en', observe)
+  const identity = name => {
+    const matches = children.filter(node => node.type.name === name)
+    assert.equal(matches.length, 1, `One actual ${name} child required`)
+    return { type: matches[0].type, key: matches[0].key }
+  }
+  const refresh = () => h.fire(h.find('button', node => h.text(node) === h.t('refresh')), 'onClick')
+  const select = tab => h.fire(h.find('button', node => h.text(node) === h.t('groups.tabs.' + tab)), 'onClick')
+  try {
+    await h.settle()
+    const membership = identity('OwnMembership'), identities = {}
+    for (const [tab, name] of [['feed', 'GroupFeed'], ['members', 'GroupMembers'], ['links', 'GroupLinks'], ['settings', 'GroupSettings']]) {
+      await select(tab)
+      identities[name] = identity(name)
+      currentGroup = { ...currentGroup, version: currentGroup.version + 1 }
+      await refresh()
+      assert.deepEqual(identity(name), identities[name])
+      assert.deepEqual(identity('OwnMembership'), membership)
+    }
+    currentGroup = { ...currentGroup, my_role: 'member', can_read_members: false, can_manage: false, can_revoke_links: false, can_moderate: false }
+    await refresh()
+    assert.deepEqual(identity('GroupFeed'), identities.GroupFeed)
+    assert.deepEqual(identity('OwnMembership'), membership)
+    for (const name of ['GroupMembers', 'GroupLinks', 'GroupSettings']) assert.equal(children.some(node => node.type.name === name), false)
+    currentGroup = { ...currentGroup, my_role: 'admin', ...capabilities }
+    await refresh()
+    assert.deepEqual(identity('GroupSettings'), identities.GroupSettings)
+    assert.deepEqual(identity('OwnMembership'), membership)
+    await h.fire(registryField(h, 'groups.name', 'input'), 'onChange', { target: { value: 'Synthetic first-group draft' } })
+    currentGroup = { ...currentGroup, id: ENTRY, name: 'Synthetic second group', version: 1 }
+    props.id = ENTRY
+    await h.settle()
+    const nextMembership = identity('OwnMembership'), nextSettings = identity('GroupSettings')
+    assert.notEqual(nextMembership.key, membership.key)
+    assert.notEqual(nextSettings.key, identities.GroupSettings.key)
+    assert.equal(registryField(h, 'groups.name', 'input').props.value, currentGroup.name)
+    await h.fire(registryField(h, 'groups.name', 'input'), 'onChange', { target: { value: 'Synthetic old-actor draft' } })
+    Object.assign(props, { actorId: PHOTO2, actorCode: 72 })
+    await h.settle()
+    assert.notEqual(identity('OwnMembership').key, nextMembership.key)
+    assert.notEqual(identity('GroupSettings').key, nextSettings.key)
+    assert.equal(identity('OwnMembership').type, membership.type)
+    assert.equal(identity('GroupSettings').type, identities.GroupSettings.type)
+    assert.equal(registryField(h, 'groups.name', 'input').props.value, currentGroup.name)
+    assert.ok(h.calls.every(call => ['getGroup', 'getGroupPosts', 'getGroupLinks', 'getGroupMembers'].includes(call.name)))
   } finally { h.dispose() }
 })
 
@@ -826,7 +1226,8 @@ test('actual buyer navigation opens only its capability-authorized private prope
 
 test('actual buyer project form selects private property without managed-listing reads and resolves uncertainty explicitly', async () => {
   const opened = []
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:buyer`, options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+    getMe: async () => ({ id: ID, role: 'buyer' }),
     getPrivateProperties: async () => registryPage([privateRecord()]),
     createProject: async () => { throw new Error('Synthetic uncertain response') },
     getProjectSubmission: async () => project({ listing_id: null, property_id: LISTING, property_title: 'Private synthetic property' }),
@@ -846,6 +1247,7 @@ test('actual buyer project form selects private property without managed-listing
     assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
     await h.fire(h.find('button', node => h.text(node) === h.t('registry.check_result')), 'onClick')
     assert.equal(h.calls.find(call => call.name === 'getProjectSubmission').args[0], write.submission_id)
+    await h.settle()
     assert.deepEqual(opened, [ID])
     assert.ok(!h.calls.some(call => call.name === 'getNetworkProperties' || call.name === 'getPrivateProperty'))
   } finally { h.dispose() }
@@ -853,7 +1255,8 @@ test('actual buyer project form selects private property without managed-listing
 
 test('actual project source switching drops the listing reference and submits only the selected private source', async () => {
   let created
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: true, onCreated() {} }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:owner`, options: registryCatalog, canUseListings: true, onCreated() {} }, {
+    getMe: async () => ({ id: ID, role: 'owner' }),
     getNetworkProperties: async () => page([{ id: PHOTO1, title: 'Managed synthetic listing', location: 'Synthetic area', type: 'villa' }]),
     getPrivateProperties: async () => registryPage([privateRecord()]),
     createProject: async input => { created = input; return project({ listing_id: null, property_id: LISTING, property_title: 'Private synthetic property' }) },
@@ -918,7 +1321,8 @@ test('actual property list refresh preserves an open draft, pauses hidden reads 
 test('actual late project-create result cannot navigate after registry permission was revoked', async () => {
   let denied = false, resolveCreate
   const opened = []
-  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', { actorContext: `${ID}:buyer`, options: registryCatalog, canUseListings: false, onCreated: id => opened.push(id) }, {
+    getMe: async () => ({ id: ID, role: 'buyer' }),
     getPrivateProperties: async () => { if (denied) throw { isAxiosError: true, response: { status: 403 } }; return registryPage([privateRecord()]) },
     createProject: async () => new Promise(resolve => { resolveCreate = resolve }),
   })
@@ -1205,4 +1609,416 @@ test('actual post-transport service response-contract failure stays frozen with 
     assert.equal(h.find('fieldset',n=>h.nodes(n).some(child=>child.type==='input')).props.disabled,true)
     assert.ok(h.nodes().some(n=>n.type==='button'&&h.text(n)===h.t('service.check_result')))
   }finally{h.dispose()}
+})
+
+const galleryPost = changes => ({ id: ENTRY, profile_user_code: 71, author, body: 'Synthetic gallery caption', media_ids: [PHOTO1, PHOTO2], status: 'visible', can_moderate: false, can_comment: true, created_at: '2026-01-01T12:00:00Z', ...changes })
+const galleryComment = changes => ({ id: fixtureId(81), author, body: 'Synthetic photo comment', media_id: PHOTO2, hidden: false, can_hide: false, created_at: '2026-01-01T12:00:00Z', ...changes })
+const syntheticDenied = status => ({ isAxiosError: true, response: { status } })
+const buttonsNamed = (h, key) => h.nodes().filter(node => node.type === 'button' && h.text(node) === h.t(key))
+
+test('profile photo comments: EN/ES gallery opens only its chosen post and saves only an explicitly selected photo', async () => {
+  for (const language of ['en', 'es']) {
+    const second = fixtureId(82), writes = []
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+      getNetworkProfile: async () => profile({ version: 1, can_edit: false }),
+      getProfilePosts: async () => page([galleryPost({ media_ids: [PHOTO1] }), galleryPost({ id: second, body: 'Synthetic second caption', media_ids: [PHOTO2] }), galleryPost({ id: fixtureId(83), body: 'Synthetic text-only entry', media_ids: [] })]),
+      getNetworkMediaBlob: async () => new Blob(['synthetic'], { type: 'image/webp' }),
+      getPostComments: async id => { assert.equal(id, second); return { ...page([galleryComment(), galleryComment({ id: fixtureId(84), media_id: null, body: 'Synthetic whole-entry remark' })]), total: 37 } },
+      createPostComment: async (id, input) => { writes.push({ id, input }); return {} },
+    }, language)
+    try {
+      await h.settle(); assert.equal(buttonsNamed(h, 'comments').length, 3)
+      await selectMemberTab(h, 'photos')
+      assert.equal(buttonsNamed(h, 'comments').length, 2, 'Only one shared thread control per photo-bearing post')
+      assert.ok(!h.visibleText.includes('Synthetic text-only entry'))
+      assert.equal(h.calls.some(call => call.name === 'getPostComments'), false, 'Comments remain lazy')
+      const card = h.find('article', node => h.text(node).includes('Synthetic second caption'))
+      await h.fire(h.nodes(card).find(node => node.type === 'button' && h.text(node) === h.t('comments')), 'onClick')
+      assert.equal(h.nodes().filter(node => node.type === 'form').length, 0, 'No whole-entry or implicit first-photo composer in Photos')
+      assert.ok(h.visibleText.includes(h.t('photo_comments_scope')))
+      assert.ok(h.visibleText.includes('Synthetic whole-entry remark'))
+      assert.ok(h.visibleText.includes(h.t('comment_photo', { number: 1 })))
+      assert.ok(h.visibleText.includes(h.t('page', { page: 1, pages: 2, count: 37 })), 'The real post-wide total is retained')
+      assert.equal(h.find('option', node => node.props.value === '').props.disabled, true)
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+      assert.equal(h.nodes().filter(node => node.type === 'form').length, 0, 'Foreign-post photo cannot become a reply target')
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+      await h.fire(h.find('select'), 'onChange', { target: { value: '' } })
+      assert.equal(h.find('select').props.value, PHOTO2, 'Gallery cannot fall back to whole-entry')
+      await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic <photo> reply' } })
+      await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+      assert.equal(writes.length, 1); assert.equal(writes[0].id, second)
+      assert.equal(writes[0].input.media_id, PHOTO2); assert.equal(writes[0].input.body, 'Synthetic <photo> reply')
+      assert.deepEqual(Object.keys(writes[0].input).sort(), ['body', 'media_id', 'submission_id'])
+    } finally { h.dispose() }
+  }
+})
+
+test('profile photo comments: uncertain photo reply keeps its exact request and blocks rejected context changes', async () => {
+  const writes = []
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1, PHOTO2], photosOnly: true }, {
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+    createPostComment: async (id, input) => { writes.push({ id, input }); if (writes.length === 1) throw new Error('Synthetic response lost'); return {} },
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic retained photo reply' } })
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+    assert.ok(h.visibleText.includes(h.t('uncertain_submission')))
+    h.allowLeave(false)
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('button', n => h.text(n) === h.t('hide_comments')), 'onClick')
+    assert.equal(h.find('select').props.value, PHOTO2); assert.equal(h.find('textarea').props.value, 'Synthetic retained photo reply')
+    await h.advance(30000); assert.equal(writes.length, 1, 'Polling never retries a write')
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+    assert.equal(writes.length, 2); assert.deepEqual(writes[1], writes[0]); assert.equal(writes[1].input.media_id, PHOTO2)
+    assert.equal(h.find('textarea').props.value, '')
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: Activity and Photos use one thread and approved mode changes discard wrong-target drafts', async () => {
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+    getNetworkProfile: async () => profile({ version: 1, can_edit: false }), getProfilePosts: async () => page([galleryPost()]),
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.equal(h.find('select').props.value, '', 'Activity retains its deliberate whole-entry choice')
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic Activity draft' } })
+    h.allowLeave(false); await selectMemberTab(h, 'photos')
+    assert.equal(h.find('textarea').props.value, 'Synthetic Activity draft')
+    assert.equal(buttonsNamed(h, 'hide_comments').length, 1)
+    h.allowLeave(true); await selectMemberTab(h, 'photos')
+    assert.equal(buttonsNamed(h, 'comments').length, 1); assert.equal(buttonsNamed(h, 'hide_comments').length, 0)
+    assert.equal(h.nodes().filter(node => node.type === 'textarea').length, 0)
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic gallery draft' } })
+    await selectMemberTab(h, 'activity')
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.equal(h.find('select').props.value, ''); assert.equal(h.find('textarea').props.value, '')
+    assert.equal(h.nodes().filter(node => node.type === 'form').length, 1)
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: removed photo cannot turn an existing photo draft into a general comment', async () => {
+  const props = { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1, PHOTO2], photosOnly: true }
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', props, {
+    getPostComments: async () => page([]), getNetworkMediaBlob: async () => new Blob(['synthetic']),
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic stale-photo draft' } })
+    props.mediaIds = [PHOTO1]; await h.settle()
+    assert.equal(h.nodes().filter(node => node.type === 'form').length, 0)
+    assert.equal(h.find('select').props.value, '')
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: fresh read/write/hide denials clear the entire private profile, photos and draft', async () => {
+  for (const [operation, status] of [['read', 401], ['write', 403], ['hide', 404]]) {
+    let denyRead = false
+    const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+      getNetworkProfile: async () => profile({ version: 1, can_edit: false }), getProfilePosts: async () => page([galleryPost()]),
+      getNetworkMediaBlob: async () => new Blob(['synthetic']),
+      getPostComments: async () => { if (denyRead) throw syntheticDenied(status); return page([galleryComment({ can_hide: true })]) },
+      createPostComment: async () => { throw syntheticDenied(status) }, hideNetworkComment: async () => { throw syntheticDenied(status) },
+    })
+    try {
+      await h.settle(); await selectMemberTab(h, 'photos')
+      await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+      await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO2 } })
+      await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic private draft to clear' } })
+      assert.ok(h.nodes().some(node => node.type === 'img'))
+      if (operation === 'read') { denyRead = true; await h.advance(30000) }
+      else if (operation === 'write') await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} })
+      else await h.fire(h.find('button', n => h.text(n) === h.t('hide_comment')), 'onClick')
+      assert.ok(h.visibleText.includes(h.t('error_access')))
+      for (const text of ['Synthetic biography', 'Synthetic gallery caption', 'Synthetic private draft to clear', 'Synthetic photo comment']) assert.ok(!h.visibleText.includes(text), `${operation}: cached private text removed`)
+      assert.equal(h.nodes().filter(node => ['textarea', 'img', 'select'].includes(node.type)).length, 0)
+      assert.ok(h.revoked.length >= 2, 'Private object URLs released on access loss')
+    } finally { h.dispose() }
+  }
+})
+
+test('profile photo comments: pending post remains read-only in gallery and never exposes a reply composer', async () => {
+  const h = ui('components/network/MemberCommunity.tsx', 'MemberProfile', { code: 71 }, {
+    getNetworkProfile: async () => profile({ version: 1, can_edit: false }),
+    getProfilePosts: async () => page([galleryPost({ status: 'pending', can_comment: false })]),
+    getNetworkMediaBlob: async () => new Blob(['synthetic']), getPostComments: async () => page([]),
+  })
+  try {
+    await h.settle(); await selectMemberTab(h, 'photos')
+    await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    assert.ok(h.visibleText.includes(h.t('post_statuses.pending')))
+    assert.ok(h.visibleText.includes(h.t('comments_readonly')))
+    assert.equal(h.nodes().filter(node => ['form', 'select', 'textarea'].includes(node.type)).length, 0)
+    assert.equal(h.calls.some(call => call.name === 'createPostComment'), false)
+  } finally { h.dispose() }
+})
+
+test('profile photo comments: transient read failure keeps the photo draft but blocks saves until a fresh successful read', async () => {
+  let unavailable = false, writes = 0
+  const h = ui('components/network/NetworkShared.tsx', 'NetworkComments', { recordId: ENTRY, kind: 'post', canWrite: true, mediaIds: [PHOTO1], photosOnly: true }, {
+    getPostComments: async () => { if (unavailable) throw syntheticDenied(503); return page([]) },
+    getNetworkMediaBlob: async () => new Blob(['synthetic']), createPostComment: async () => { writes++; return {} },
+  })
+  try {
+    await h.settle(); await h.fire(h.find('button', n => h.text(n) === h.t('comments')), 'onClick')
+    await h.fire(h.find('select'), 'onChange', { target: { value: PHOTO1 } })
+    await h.fire(h.find('textarea'), 'onChange', { target: { value: 'Synthetic surviving draft' } })
+    unavailable = true; await h.advance(30000)
+    assert.equal(h.find('textarea').props.value, 'Synthetic surviving draft'); assert.equal(h.find('textarea').props.disabled, true)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(writes, 0)
+    unavailable = false; await h.fire(h.find('button', n => h.text(n) === h.t('refresh')), 'onClick')
+    assert.equal(h.find('textarea').props.disabled, false)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(writes, 1)
+  } finally { h.dispose() }
+})
+
+
+const PROJECT_RECOVERY_KEY = 'ildr:project-create:v1'
+const listingProjectProps = onCreated => ({ actorContext: `${ID}:owner`, options: registryCatalog, canUseListings: true, onCreated })
+const listingProjectReads = () => ({ getMe: async () => ({ id: ID, role: 'owner' }),
+  getNetworkProperties: async () => page([{ id: LISTING, title: 'Synthetic managed listing', location: 'Synthetic area', type: 'villa' }]) })
+async function fillListingProject(h) {
+  await h.fire(registryField(h, 'property', 'select'), 'onChange', { target: { value: LISTING } })
+  await h.fire(registryField(h, 'title', 'input'), 'onChange', { target: { value: 'Synthetic listing repair' } })
+  await h.fire(registryField(h, 'summary', 'textarea'), 'onChange', { target: { value: 'Synthetic private project summary' } })
+  await h.fire(registryField(h, 'property_class', 'select'), 'onChange', { target: { value: 'house_villa' } })
+  await h.fire(h.find('input', node => node.props.type === 'checkbox'), 'onChange', { target: { checked: true } })
+}
+const clickProjectRecovery = async (h, key) => { await h.fire(h.find('button', node => h.text(node) === h.t(key)), 'onClick'); await h.settle() }
+
+test('project recovery: EN/ES double taps and reload after a committed lost response resolve the original listing save with GET only', async () => {
+  for (const language of ['en', 'es']) {
+    const opened = [], writes = []
+    const props = listingProjectProps(id => opened.push(id))
+    const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), createProject: async input => { writes.push(input); throw Error('Synthetic response lost after commit') },
+    }, language)
+    let storage, attempt
+    try {
+      await first.settle(); await fillListingProject(first)
+      const form = first.find('form'), event = { preventDefault() {} }
+      form.props.onSubmit(event); form.props.onSubmit(event); await first.settle(); await first.settle()
+      assert.equal(writes.length, 1); attempt = JSON.parse(JSON.stringify(writes[0])); assert.ok(attempt.submission_id)
+      storage = first.sessionStorage
+      assert.deepEqual(JSON.parse(storage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, attempt)
+    } finally { first.dispose() }
+    const reloaded = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), getProjectSubmission: async id => { assert.equal(id, attempt.submission_id); return project({ property_id: null }) },
+      createProject: async () => assert.fail('Reload/status must not create another project'),
+    }, language, () => {}, { sessionStorage: storage })
+    try {
+      await reloaded.settle(); assert.equal(registryField(reloaded, 'title', 'input').props.value, attempt.title)
+      await reloaded.advance(30000); assert.ok(reloaded.calls.every(call => call.name.startsWith('get')))
+      await clickProjectRecovery(reloaded, 'registry.check_result')
+      assert.deepEqual(opened, [ID]); assert.equal(writes.length, 1)
+      assert.equal(JSON.parse(storage.getItem(PROJECT_RECOVERY_KEY)).records.length, 0)
+      assert.ok(!storage.getItem(PROJECT_RECOVERY_KEY).includes(attempt.summary))
+    } finally { reloaded.dispose() }
+  }
+})
+
+test('project recovery: EN/ES reloaded absent request keeps its exact body/key and retries only after the explicit same-save click', async () => {
+  for (const language of ['en', 'es']) {
+    const opened = [], writes = []
+    const props = listingProjectProps(id => opened.push(id))
+    const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), createProject: async input => { writes.push(JSON.parse(JSON.stringify(input))); throw Error('Synthetic request outcome unknown') },
+    }, language)
+    let storage
+    try { await first.settle(); await fillListingProject(first); await first.fire(first.find('form'), 'onSubmit', { preventDefault() {} }); await first.settle(); storage = first.sessionStorage }
+    finally { first.dispose() }
+    const reloaded = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+      ...listingProjectReads(), getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+      createProject: async input => { writes.push(JSON.parse(JSON.stringify(input))); return project({ property_id: null }) },
+    }, language, () => {}, { sessionStorage: storage })
+    try {
+      await reloaded.settle(); await clickProjectRecovery(reloaded, 'registry.check_result')
+      assert.ok(reloaded.visibleText.includes(reloaded.t('registry.not_found_project'))); assert.equal(writes.length, 1)
+      await reloaded.advance(30000); assert.equal(writes.length, 1)
+      await clickProjectRecovery(reloaded, 'registry.retry_same_project')
+      assert.equal(writes.length, 2); assert.deepEqual(writes[1], writes[0]); assert.deepEqual(opened, [ID])
+    } finally { reloaded.dispose() }
+  }
+})
+
+test('project recovery: foreign-source result, backend actor replacement and blocked/corrupt storage cannot navigate or send a fresh request', async () => {
+  const opened = []
+  let backendActor = ID
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(id => opened.push(id)), {
+    ...listingProjectReads(), getMe: async () => ({ id: backendActor, role: 'owner' }),
+    createProject: async () => { throw Error('Synthetic unknown outcome') },
+    getProjectSubmission: async () => project({ listing_id: PHOTO2, property_id: null }),
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id
+    await clickProjectRecovery(h, 'registry.check_result'); assert.deepEqual(opened, [])
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, original)
+    backendActor = PHOTO2; await clickProjectRecovery(h, 'registry.retry_same_project')
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+    assert.ok(h.visibleText.includes(h.t('error_access')))
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, null)
+  } finally { h.dispose() }
+  for (const storage of [{ getItem() { return '{corrupt' }, setItem() { assert.fail('Must not overwrite corrupt continuity') } }, { getItem() { throw Error('blocked') }, setItem() { throw Error('blocked') } }]) {
+    const blocked = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation')), {}, 'en', () => {}, { sessionStorage: storage })
+    try {
+      await blocked.settle(); assert.ok(blocked.visibleText.includes(blocked.t('project_recovery.storage_unavailable')))
+      await blocked.fire(blocked.find('form'), 'onSubmit', { preventDefault() {} }); assert.equal(blocked.calls.length, 0)
+    } finally { blocked.dispose() }
+  }
+})
+
+test('project recovery: actor/source-scope change retires private text and aborts late results while preserving an opaque old-actor reference', async () => {
+  const opened = [], props = listingProjectProps(id => opened.push(id)); let resolveCreate
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', props, {
+    ...listingProjectReads(), getMe: async () => ({ id: props.actorContext.split(':')[0], role: 'owner' }),
+    getPrivateProperties: async () => registryPage([]),
+    createProject: async () => new Promise(resolve => { resolveCreate = resolve }),
+    getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const old = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    props.actorContext = `${PHOTO2}:owner`; await h.settle()
+    assert.ok(!h.html.includes(old.body.title)); assert.ok(!h.html.includes(old.body.summary))
+    assert.equal(h.calls.find(call => call.name === 'createProject').args[1].aborted, true)
+    resolveCreate(project({ property_id: null })); await h.settle(); assert.deepEqual(opened, [])
+    props.actorContext = `${ID}:owner`; props.canUseListings = false; await h.settle()
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    assert.ok(!h.nodes().some(node => node.type === 'input' || node.type === 'textarea'))
+    assert.ok(!h.nodes().some(node => node.type === 'button' && h.text(node) === h.t('registry.retry_same_project')))
+    await clickProjectRecovery(h, 'registry.check_result')
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_not_found')))
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, old.submission_id)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+  } finally { h.dispose() }
+})
+
+test('project recovery: one-hour expiry retires displayed and stored private text, retaining only status recovery with no new UUID or save', async () => {
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation')), {
+    ...listingProjectReads(), createProject: async () => { throw Error('Synthetic unknown outcome') },
+    getProjectSubmission: async () => { throw { isAxiosError: true, response: { status: 404 } } },
+  })
+  try {
+    await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    await h.presence(false, true); await h.advance(60 * 60 * 1000)
+    assert.ok(!h.html.includes(original.body.title)); assert.ok(!h.sessionStorage.getItem(PROJECT_RECOVERY_KEY).includes(original.body.summary))
+    assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    await clickProjectRecovery(h, 'registry.check_result')
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].submission_id, original.submission_id)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+  } finally { h.dispose() }
+})
+
+
+test('project recovery: actual project list reopens the same pending form on reload instead of offering a fresh create', async () => {
+  let storage
+  const first = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Uncertain outcome cannot navigate')), {
+    ...listingProjectReads(), createProject: async () => { throw Error('Synthetic lost response') },
+  })
+  try { await first.settle(); await fillListingProject(first); await first.fire(first.find('form'), 'onSubmit', { preventDefault() {} }); await first.settle(); storage = first.sessionStorage }
+  finally { first.dispose() }
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectList', { actorContext: `${ID}:owner`, options: registryCatalog, canCreate: true, onOpen() {} }, {
+    ...listingProjectReads(), getProjects: async () => page([]),
+  }, 'en', () => {}, { sessionStorage: storage })
+  try {
+    await h.settle()
+    assert.ok(h.visibleText.includes(h.t('registry.uncertain_project')))
+    assert.equal(registryField(h, 'title', 'input').props.value, 'Synthetic listing repair')
+    assert.equal(h.find('fieldset', node => node.props.className === 'space-y-4').props.disabled, true)
+    assert.ok(h.calls.every(call => call.name.startsWith('get')))
+  } finally { h.dispose() }
+})
+
+
+test('project retirement race: expiry during a held identity preflight aborts the old generation and never POSTs retired private text', async () => {
+  let resolveIdentity, identityCalls = 0, resolveStatus
+  const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Retired attempt cannot navigate')), {
+    ...listingProjectReads(), getMe: async () => ++identityCalls === 1 ? new Promise(resolve => { resolveIdentity = resolve }) : { id: ID, role: 'owner' },
+    createProject: async () => assert.fail('Expired preflight must never POST its captured body'),
+    getProjectSubmission: async () => new Promise(resolve => { resolveStatus = resolve }),
+  })
+  try {
+    await h.settle(); await fillListingProject(h)
+    await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+    const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+    await h.presence(false, true); await h.advance(60 * 60 * 1000)
+    assert.equal(JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0].body, null)
+    assert.ok(!h.html.includes(original.body.summary)); assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+    // A newer explicit status read may start while the expired identity promise is still held.
+    await h.fire(h.find('button', node => h.text(node) === h.t('registry.check_result')), 'onClick'); await h.settle()
+    assert.equal(typeof resolveStatus, 'function')
+    resolveIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle()
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+    assert.equal(h.find('button', node => h.text(node) === h.t('registry.check_result')).props.disabled, true, 'Old finally cannot unlock a newer status action')
+    resolveStatus(project({ property_id: null, listing_id: PHOTO2 })); await h.settle(); await h.settle()
+    const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+    assert.equal(retained.submission_id, original.submission_id); assert.equal(retained.body, null)
+    assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+  } finally { h.dispose() }
+})
+
+test('project retirement race: actual logout retirement clears mounted text, cancels held retries and rejects stale retry handlers before logout completes', async () => {
+  for (const phase of ['held-preflight', 'stale-handler']) {
+    let resolveRetryIdentity, identityCalls = 0
+    const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('Logout retirement cannot navigate')), {
+      ...listingProjectReads(), getMe: async () => {
+        identityCalls++
+        if (phase === 'held-preflight' && identityCalls === 2) return new Promise(resolve => { resolveRetryIdentity = resolve })
+        return { id: ID, role: 'owner' }
+      }, createProject: async () => { throw Error('Synthetic uncertain first save') },
+    })
+    try {
+      await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+      const original = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1)
+      const staleRetry = h.find('button', node => h.text(node) === h.t('registry.retry_same_project')).props.onClick
+      if (phase === 'held-preflight') { staleRetry(); await h.settle(); assert.equal(typeof resolveRetryIdentity, 'function') }
+      // This is the real helper called synchronously by auth.logout before its API settles.
+      h.retireProjectCreationBodies()
+      staleRetry() // Even an already captured handler cannot resurrect the retired in-memory body.
+      await h.settle()
+      assert.ok(!h.html.includes(original.body.title)); assert.ok(!h.html.includes(original.body.summary))
+      assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+      assert.ok(!h.nodes().some(node => node.type === 'button' && h.text(node) === h.t('registry.retry_same_project')))
+      if (resolveRetryIdentity) { resolveRetryIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle() }
+      const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(retained.submission_id, original.submission_id); assert.equal(retained.body, null)
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 1, 'Pending or failed logout cannot send another save')
+    } finally { h.dispose() }
+  }
+})
+
+
+test('project retirement race: dispatch-time reconciliation rejects a retired or expired ledger body even without a document event', async () => {
+  for (const change of ['body-removed', 'deadline-expired']) {
+    let resolveIdentity
+    const h = ui('components/network/ProjectWorkspace.tsx', 'ProjectCreate', listingProjectProps(() => assert.fail('No navigation from a retired body')), {
+      ...listingProjectReads(), getMe: async () => new Promise(resolve => { resolveIdentity = resolve }),
+      createProject: async () => assert.fail('Ledger reconciliation must block this POST'),
+    })
+    try {
+      await h.settle(); await fillListingProject(h); await h.fire(h.find('form'), 'onSubmit', { preventDefault() {} }); await h.settle()
+      const ledger = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)), original = ledger.records[0].submission_id
+      if (change === 'body-removed') ledger.records[0].body = null
+      else ledger.records[0].created_at -= 60 * 60 * 1000
+      h.sessionStorage.setItem(PROJECT_RECOVERY_KEY, JSON.stringify(ledger))
+      resolveIdentity({ id: ID, role: 'owner' }); await h.settle(); await h.settle()
+      assert.equal(h.calls.filter(call => call.name === 'createProject').length, 0)
+      assert.ok(h.visibleText.includes(h.t('project_recovery.reference_only')))
+      assert.ok(!h.html.includes('Synthetic private project summary'))
+      const retained = JSON.parse(h.sessionStorage.getItem(PROJECT_RECOVERY_KEY)).records[0]
+      assert.equal(retained.submission_id, original); assert.equal(retained.body, null)
+    } finally { h.dispose() }
+  }
 })

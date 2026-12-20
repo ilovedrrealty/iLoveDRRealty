@@ -1,6 +1,7 @@
 import client from './axios'
 
 export interface Lead {
+  viewing_request?: { contact_source: 'guest' | 'profile'; mode: 'in_person' | 'virtual' | null; preferred_at: string | null } | null
   id: string
   type: 'property_inquiry' | 'booking' | 'buyer_interest' | 'seller_interest' | 'rental_interest'
   name: string
@@ -63,8 +64,8 @@ export async function getAdminLeads(params?: {
   type?: string
   status?: string
   assigned_realtor_id?: string
-}): Promise<Lead[]> {
-  const res = await client.get<Lead[]>('/admin/leads', { params })
+}, signal?: AbortSignal): Promise<Lead[]> {
+  const res = await client.get<Lead[]>('/admin/leads', { params, signal })
   return res.data
 }
 

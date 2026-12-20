@@ -15,6 +15,7 @@ function loadTS(relative, globals = {}, imports = {}) {
   const exports = {}
   vm.runInNewContext(result.outputText, { exports, URL, URLSearchParams, Date, ...globals, require: id => {
     if (Object.hasOwn(imports, id)) return imports[id]
+    if (id === './professionalContactFilters') return loadTS('apps/dashboard/src/api/professionalContactFilters.ts')
     throw new Error(`Unexpected import: ${id}`)
   } })
   return exports
@@ -211,7 +212,7 @@ test('directory requests use the authenticated dashboard client and preserve bou
   await api.getProfessionals(params)
   await api.getProfessional('synthetic/id')
   assert.equal(requests[0][0], '/professionals')
-  assert.equal(requests[0][1].params, params)
+  assert.deepEqual(JSON.parse(JSON.stringify(requests[0][1].params)), params)
   assert.equal(Object.hasOwn(requests[0][1], 'withCredentials'), false)
   assert.equal(requests[1][0], '/professionals/synthetic%2Fid')
 })

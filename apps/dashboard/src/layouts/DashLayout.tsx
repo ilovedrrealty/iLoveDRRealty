@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { lazy, Suspense, useState } from 'react'
 import {
   LayoutDashboard, Heart, Search, MessageCircle, CalendarDays, Calculator,
   BookOpen, ClipboardList, Home, Bell, DollarSign,
@@ -13,8 +13,11 @@ import logo from '../assets/iLoveDRRealty_White.png'
 import { TOOL_WORKSPACE_VIEW, type ToolWorkspace } from '../data/toolHubs'
 import { landingBaseUrl } from '../lib/siteUrls'
 import { ManagementNavigation } from '../components/shared/ManagementNavigation'
+import { InboxUnread } from '../components/inbox/InboxUnread'
 
 const LANDING_URL = landingBaseUrl(import.meta.env.VITE_LANDING_URL)
+const INTERNAL_ASSISTANT_ENABLED = import.meta.env.VITE_INTERNAL_ASSISTANT_ENABLED === 'true'
+const InternalAssistantPanel = lazy(() => import('../components/internal/InternalAssistantPanel'))
 
 const ROLE_ORDER: Role[] = ['Buyer', 'Owner', 'Realtor']
 const ROLE_ACCESS: Record<string, Role[]> = {
@@ -33,6 +36,7 @@ const ROLE_ICON: Record<Role, LucideIcon> = {
 
 const GENERAL_NAV: { Icon: LucideIcon; view: string }[] = [
   { Icon: LayoutDashboard, view: 'home'     },
+  { Icon: MessageCircle,   view: 'inbox' },
   { Icon: Users,           view: 'professional-profile' },
   { Icon: BookOpen,        view: 'resources' },
   { Icon: Users,           view: 'professional-directory' },
@@ -58,6 +62,7 @@ const NAV: Record<Exclude<Role, 'Admin'>, { Icon: LucideIcon; view: string }[]> 
     { Icon: DollarSign,    view: 'earnings'        },
   ],
   Realtor: [
+    { Icon: Search,        view: 'sale-properties'   },
     { Icon: Building2,     view: 'listings'          },
     { Icon: Heart,         view: 'shortlists'        },
     { Icon: CalendarDays,  view: 'viewings'          },
@@ -73,6 +78,7 @@ const NAV: Record<Exclude<Role, 'Admin'>, { Icon: LucideIcon; view: string }[]> 
 
 const ADMIN_NAV: { Icon: LucideIcon; view: string }[] = [
   { Icon: LayoutDashboard, view: 'home'      },
+  { Icon: MessageCircle,   view: 'inbox' },
   { Icon: Users,           view: 'users'     },
   { Icon: Users,           view: 'professionals' },
   { Icon: Contact,         view: 'trade-contacts' },
@@ -151,7 +157,7 @@ export default function DashLayout({ role, view, go, onLogout, user, children, o
           }}
         >
           <item.Icon size={14} className="shrink-0" />
-          <span className="flex-1">{t(item.view)}</span>
+          <span className="flex-1">{t(item.view)}</span>{item.view === 'inbox' ? <InboxUnread actor={user.id} /> : null}
           {active && <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone }} />}
         </button>
       )
@@ -180,7 +186,7 @@ export default function DashLayout({ role, view, go, onLogout, user, children, o
               }}
             >
               <item.Icon size={14} className="shrink-0" />
-              <span className="flex-1">{t(item.view)}</span>
+              <span className="flex-1">{t(item.view)}</span>{item.view === 'inbox' ? <InboxUnread actor={user.id} /> : null}
               {active && <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: tone }} />}
             </button>
           )
@@ -302,7 +308,7 @@ export default function DashLayout({ role, view, go, onLogout, user, children, o
         {/* Nav — scrollable */}
         <nav className="flex-1 px-2 flex flex-col overflow-y-auto min-h-0 pb-2">
           {navContent}
-          <ManagementNavigation accountRole={user.role} workspace={role} onNavigate={closeNav} />
+          <ManagementNavigation accountRole={user.role} workspace={role} accountId={user.id} onNavigate={closeNav} />
         </nav>
 
         {/* Bottom — language + user + logout */}
@@ -369,6 +375,9 @@ export default function DashLayout({ role, view, go, onLogout, user, children, o
             {topbarLabel}
           </span>
           <div className="flex items-center gap-2.5">
+            {INTERNAL_ASSISTANT_ENABLED ? <Suspense fallback={null}>
+              <InternalAssistantPanel key={JSON.stringify([user.id, user.role, role])} userId={user.id} role={user.role} workspace={role} />
+            </Suspense> : null}
             <div
               className="text-xs px-2.5 py-1 rounded-full font-semibold flex items-center gap-1.5"
               style={{ background: `${tone}15`, color: tone }}

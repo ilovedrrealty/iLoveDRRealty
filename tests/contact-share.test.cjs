@@ -69,6 +69,28 @@ test('email and WhatsApp links round-trip exactly, without recipient or header i
   assert.equal(model.contactComposeLinks('Contact', 'Contact\r\nBcc: private@example.com'), null)
 })
 
+test('parsed international phone extensions survive repeated contact projection and manual composer bodies', () => {
+  const selected = { name: false, email: false, phone: true }
+  for (const [entered, expected] of [
+    ['+1 (809) 555-0101 ext. 548', '+18095550101 ext. 548'],
+    ['+18095550101 x548', '+18095550101 ext. 548'],
+    ['+18095550101;ext=548', '+18095550101 ext. 548'],
+    ['+44 20 7946 0101 ext. 42', '+442079460101 ext. 42'],
+  ]) {
+    const safe = model.shareableContact({ name: 'Synthetic office', phone: entered })
+    assert.equal(safe.phone, expected)
+    assert.equal(model.shareableContact(safe).phone, expected, 'The actual dialog projects a contact before previewing it again')
+    const preview = model.contactPreview(safe, selected, labels)
+    assert.equal(preview, `Teléfono: ${expected}`)
+    const links = model.contactComposeLinks(preview, 'Contacto'), email = new URL(links.email), whatsapp = new URL(links.whatsapp)
+    assert.equal(email.pathname, '')
+    assert.equal(email.searchParams.get('body'), preview)
+    assert.equal(whatsapp.origin, 'https://wa.me')
+    assert.equal(whatsapp.pathname, '/')
+    assert.equal(whatsapp.searchParams.get('text'), preview)
+  }
+})
+
 test('actual React preview escapes hostile text and retains readable exact plain-text content', () => {
   const component = load('apps/dashboard/src/components/shared/ShareContactDialog.tsx', {
     '../../lib/contactShare': model,

@@ -8,8 +8,9 @@ import { changeUserRole, getAdminAgents } from '../../api/admin'
 import { ConfirmModal } from '../shared/ConfirmModal'
 import { ShareContactButton } from '../shared/ShareContactDialog'
 import { ProfileShareActions } from '../shared/ProfileShareActions'
-import { AccountAgentAssignment } from './AccountAgentAssignment'
-import type { AccountAssignmentCurrent } from '../../lib/accountAssignment'
+import { SignupCommunicationHistory } from './SignupCommunicationHistory'
+import { AssignmentPanel } from './AssignmentPanel'
+import type { CurrentAssignment } from '../../api/assignments'
 
 const UPGRADE_ROLE_ICON: Record<string, typeof Key>  = { owner: Key, realtor: Building2 }
 const UPGRADE_ROLE_COLOR: Record<string, string>     = { owner: '#f0a800', realtor: '#1f7a3d' }
@@ -49,7 +50,7 @@ interface Props {
   onApproveUpgrade: (reqId: string) => void
   onRejectUpgrade: (reqId: string, reason: string) => void
   onRoleChange: (userId: string, newRole: string) => void
-  onAssignmentCurrent?: (value: AccountAssignmentCurrent) => void
+  onAssignmentCurrent?: (userId: string, current: CurrentAssignment) => void
 }
 
 export function UserDetailPanel({
@@ -190,6 +191,8 @@ export function UserDetailPanel({
           {/* ── White floating card ──────────────────────────────────── */}
           <div className="bg-paper rounded-t-3xl -mt-3 px-5 pt-6 pb-6 space-y-6 flex-1">
 
+            <SignupCommunicationHistory key={'signup-history:' + user.id} userId={user.id} />
+
             {/* Contact Information */}
             <div>
               <div className="text-[10.5px] font-bold uppercase tracking-widest text-dim mb-4">
@@ -255,6 +258,12 @@ export function UserDetailPanel({
               </div>
             </div>
 
+            {user.signup_interests?.length ? <section className="rounded-xl border border-line bg-paper p-4">
+              <h3 className="text-sm font-semibold">{t('user_panel.interests_title')}</h3>
+              <div className="mt-2 flex flex-wrap gap-2">{user.signup_interests.map(value => <span key={value} className="rounded-full border border-line bg-white px-3 py-1 text-xs">{t('user_panel.interests.' + value)}</span>)}</div>
+              <p className="mt-2 text-xs text-dim">{t('user_panel.interests_help')}</p>
+            </section> : null}
+
             {/* Role Management */}
             {user.role !== 'admin' && (
               <div>
@@ -283,11 +292,10 @@ export function UserDetailPanel({
               </div>
             )}
 
-            {/* Admins can assign an agent to a buyer, owner, or admin account. */}
-            {(user.role === 'buyer' || user.role === 'owner' || user.role === 'admin') && (
-              <AccountAgentAssignment key={`account-agent:${user.id}:${user.role}`} targetId={user.id} agents={realtors}
-                onCurrent={value => onAssignmentCurrent?.(value)} />
-            )}
+            <AssignmentPanel key={`assignment:account:${user.id}:${user.role}`} scope="account" targetId={user.id}
+              initial={{ realtor_id: user.assigned_realtor_id, realtor_name: user.assigned_realtor_name }} agents={realtors}
+              readOnly={!['buyer', 'owner', 'admin'].includes(user.role)}
+              onCurrent={current => onAssignmentCurrent?.(user.id, current)} />
 
             {/* Upgrade Request History */}
             <div>

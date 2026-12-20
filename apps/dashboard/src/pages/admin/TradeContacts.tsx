@@ -10,6 +10,7 @@ import {
   type TradeContactFilters, type TradeContactImport, type TradeContactOptions, type TradeContactPage,
 } from '../../api/tradeContacts'
 import { ContactFileImport } from '../../components/admin/ContactFileImport'
+import { TradeContactSourceHistory } from '../../components/admin/TradeContactSourceHistory'
 import { DirectoryAreaMap } from '../../components/shared/DirectoryAreaMap'
 import { ProfessionalDialog } from '../../components/shared/ProfessionalDialog'
 import { ProfileShareActions } from '../../components/shared/ProfileShareActions'
@@ -22,7 +23,7 @@ import { professionalButton, professionalInput, professionalPrimary } from '../.
 const emptyFilters: TradeContactFilters = { q: '', category: '', subtype: '', province: '', locality: '', service_area: '', verification_status: '', contact_channel: '', map_area: '', location_status: 'all' }
 const emptyPage: TradeContactPage = { items: [], total: 0 }
 const panel = 'min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5'
-const entryFields = [...optionalTradeContactFields, 'source_authority', 'source_url', 'verified_on'] as const
+const entryFields = optionalTradeContactFields
 const inputTypes: Record<string, string> = { email: 'email', source_url: 'url', verified_on: 'date', phone: 'tel' }
 const example = [{
   name: 'Example business', category: 'Plomería', province: 'Puerto Plata',
@@ -36,7 +37,7 @@ type ImportMessage = {
 }
 type ReviewedBatch = { entries: TradeContactEntry[]; result: TradeContactImport; preserveSourceDetails?: true }
 
-function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }: { entry: TradeContact; selected?: boolean; onSelect?: (checked: boolean) => void; selectionDisabled?: boolean }) {
+function ContactRecord({ entry, selected, onSelect, selectionDisabled = false, onAccessLost }: { entry: TradeContact; selected?: boolean; onSelect?: (checked: boolean) => void; selectionDisabled?: boolean; onAccessLost: () => void }) {
   const { t } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
   const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const location = [entry.locality, entry.province].filter(Boolean).join(', ')
@@ -56,7 +57,7 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
         {entryFields.map(field => {
           const value = entry[field]
           if (!value) return null
-          const link = field === 'source_url' || field === 'website' ? httpsTradeContactLink(value) : undefined
+          const link = field === 'website' ? httpsTradeContactLink(value) : undefined
           return <div key={field} className="min-w-0 [overflow-wrap:anywhere]">
             <dt className="font-semibold text-ink">{t(`fields.${field}`)}</dt>
             <dd className="m-0 text-ink2">
@@ -64,14 +65,20 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
             </dd>
           </div>
         })}
-        <div>
-          <dt className="font-semibold text-ink">{t('fields.verification_status')}</dt>
-          <dd className="m-0 text-ink2">{t(`statuses.${entry.verification_status}`)}</dd>
-        </div>
         {entry.source_count != null && <div>
           <dt className="font-semibold text-ink">{t('source_count')}</dt><dd className="m-0 text-ink2">{entry.source_count}</dd>
         </div>}
       </dl>
+      <section className="mt-4 border-t border-line pt-3">
+        <h3 className="text-sm font-semibold text-ink">{t('source_history.original_title')}</h3>
+        <p className="mt-2 text-sm text-ink2">{t('source_history.original_help')}</p>
+        <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
+          {(['source_authority', 'source_url', 'verified_on'] as const).map(field => {
+            const value = entry[field], href = field === 'source_url' ? httpsTradeContactLink(value) : undefined
+            return <div key={field} className="min-w-0 [overflow-wrap:anywhere]"><dt className="font-semibold text-ink">{t(`fields.${field}`)}</dt><dd className="m-0 text-ink2">{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{value}</a> : value}</dd></div>
+          })}
+          <div><dt className="font-semibold text-ink">{t('fields.verification_status')}</dt><dd className="m-0 text-ink2">{t(`statuses.${entry.verification_status}`)}</dd></div>
+        </dl>
       {entry.source_details && Object.keys(entry.source_details).length > 0 && <div className="mt-4 border-t border-line pt-3">
         <h3 className="text-sm font-semibold text-ink">{t('source_details')}</h3>
         <dl className="mt-2 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
@@ -80,7 +87,9 @@ function ContactRecord({ entry, selected, onSelect, selectionDisabled = false }:
           </div>)}
         </dl>
       </div>}
+      </section>
     </details>
+    <TradeContactSourceHistory key={entry.id} contactId={entry.id} sourceCount={entry.source_count} onAccessLost={onAccessLost} />
     <div className="mt-4 space-y-3">
       <ShareContactButton key={entry.id} contact={{ name: entry.name, email: entry.email, phone: entry.phone }} source={{ kind: 'trade', id: entry.id }} />
       <ProfileShareActions kind="contact" identifier={entry.id} />
@@ -120,6 +129,7 @@ export function AdminTradeContacts() {
   const { t, i18n } = useTranslation('admin', { keyPrefix: 'trade_contacts_page' })
   const { t: exportT } = useTranslation('professionals', { keyPrefix: 'contact_export' })
   const { t: shareT } = useTranslation('contact_share')
+  const { t: mapT } = useTranslation('professionals', { keyPrefix: 'directory_map' })
   const [params, setParams] = useSearchParams()
   const contactValues = params.getAll('contact')
   const contactId = contactValues.length === 1 && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(contactValues[0]) ? contactValues[0].toLowerCase() : null
@@ -136,6 +146,9 @@ export function AdminTradeContacts() {
   const [editor, setEditor] = useState<'manual' | 'file' | null>(null)
   const [options, setOptions] = useState<TradeContactOptions>({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
   const [map, setMap] = useState<DirectoryMapSummary | null>(null)
+  const [mapLoading, setMapLoading] = useState(true), [mapError, setMapError] = useState(false), [mapLoadedKey, setMapLoadedKey] = useState('')
+  const [mapRetry, setMapRetry] = useState(0), [optionsRetry, setOptionsRetry] = useState(0)
+  const [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState(false)
   const [loadedKey, setLoadedKey] = useState('')
   const [authError, setAuthError] = useState(false)
   const [review, setReview] = useState<ReviewedBatch | null>(null)
@@ -144,6 +157,7 @@ export function AdminTradeContacts() {
   const [busy, setBusy] = useState<'read' | 'preview' | 'save' | null>(null)
   const reviewHeading = useRef<HTMLHeadingElement>(null)
   const requestKey = JSON.stringify([filters, offset, revision])
+  const mapRequestKey = JSON.stringify([requestKey, mapRetry])
   const detailKey = JSON.stringify([contactId, revision])
   const selectionKey = JSON.stringify(filters)
 
@@ -160,25 +174,43 @@ export function AdminTradeContacts() {
     const epoch = accessEpoch.current
     setLoading(true)
     setListError(false)
-    setMap(null)
     setPage(emptyPage)
-    Promise.all([listTradeContacts(filters, offset, controller.signal), getTradeContactMap(filters, controller.signal), getTradeContactOptions(controller.signal)])
-      .then(([next, nextMap, nextOptions]) => {
-        if (next.total !== nextMap.total) throw new Error('Directory changed while loading')
-        if (!controller.signal.aborted && epoch === accessEpoch.current) { setPage(next); setMap(nextMap); setOptions(nextOptions); setLoadedKey(requestKey); setAuthError(false) }
+    listTradeContacts(filters, offset, controller.signal)
+      .then(next => {
+        if (!controller.signal.aborted && epoch === accessEpoch.current) { setPage(next); setLoadedKey(requestKey); setAuthError(false) }
       })
       .catch(cause => {
         if (controller.signal.aborted || epoch !== accessEpoch.current) return
-        setListError(true); setPage(emptyPage); setMap(null); setLoadedKey(requestKey)
-        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) {
-          accessEpoch.current++; setLinkedContact(null)
-          setAuthError(true); setEditor(null); setReview(null); setReceipt(null); setImportError(null)
-          setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
-        }
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setListError(true); setPage(emptyPage); setLoadedKey(requestKey) }
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setLoading(false) })
     return () => controller.abort()
   }, [filters, offset, revision])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    setMap(null); setMapError(false); setMapLoading(true)
+    getTradeContactMap(filters, controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) { setMap(next); setMapLoadedKey(mapRequestKey) } })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else { setMap(null); setMapError(true); setMapLoadedKey(mapRequestKey) }
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setMapLoading(false) })
+    return () => controller.abort()
+  }, [mapRequestKey])
+  useEffect(() => {
+    const controller = new AbortController(), epoch = accessEpoch.current
+    setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] }); setOptionsLoading(true); setOptionsError(false)
+    getTradeContactOptions(controller.signal)
+      .then(next => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptions(next) })
+      .catch(cause => {
+        if (controller.signal.aborted || epoch !== accessEpoch.current) return
+        if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) clearAccess()
+        else setOptionsError(true)
+      }).finally(() => { if (!controller.signal.aborted && epoch === accessEpoch.current) setOptionsLoading(false) })
+    return () => controller.abort()
+  }, [revision, optionsRetry])
   useEffect(() => {
     setLinkedContact(null)
     if (!contactId || authError) return
@@ -192,8 +224,7 @@ export function AdminTradeContacts() {
         if (controller.signal.aborted || epoch !== accessEpoch.current) return
         setLinkedContact({ key: detailKey, entry: null, error: true })
         if (isAxiosError(cause) && [401, 403].includes(cause.response?.status ?? 0)) {
-          accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setEditor(null); setReview(null); setReceipt(null); setImportError(null)
-          setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
+          clearAccess()
         }
       })
     return () => controller.abort()
@@ -212,6 +243,13 @@ export function AdminTradeContacts() {
   function chooseLocation(map_area: string, location_status: DirectoryLocationStatus) {
     const next = { ...filters, map_area, location_status }
     setInputs(next); setFilters(next); setOffset(0)
+  }
+
+  function clearAccess() {
+    accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null)
+    setReview(null); setReceipt(null); setImportError(null); setCheckedIds([])
+    setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] })
+    setLoading(false); setMapLoading(false); setOptionsLoading(false)
   }
 
   function resetEditor(next: typeof editor) {
@@ -258,9 +296,10 @@ export function AdminTradeContacts() {
   if (authError) return <div role="alert" className={`${panel} space-y-3`}><p>{t('list_error')}</p>
     <button type="button" className={professionalButton} onClick={() => setRevision(value => value + 1)}>{t('retry')}</button></div>
 
-  return <div className="min-w-0 space-y-5">
+  const mapMatches = mapLoadedKey === mapRequestKey && map !== null && map.total === page.total
+  return <div className="min-w-0 space-y-5" data-testid="trade-contact-directory">
     {contactId && <ProfessionalDialog title={shareT('linked_contact')} closeLabel={t('close')} onClose={() => { const next = new URLSearchParams(params); next.delete('contact'); setParams(next, { replace: true }) }}>
-      {linkedContact?.key !== detailKey ? <p role="status">{t('loading')}</p> : linkedContact.error || !linkedContact.entry ? <p role="alert">{shareT('linked_unavailable')}</p> : <ContactRecord key={linkedContact.entry.id} entry={linkedContact.entry} />}
+      {linkedContact?.key !== detailKey ? <p role="status">{t('loading')}</p> : linkedContact.error || !linkedContact.entry ? <p role="alert">{shareT('linked_unavailable')}</p> : <ContactRecord key={linkedContact.entry.id} entry={linkedContact.entry} onAccessLost={clearAccess} />}
     </ProfessionalDialog>}
     <div className="flex flex-wrap gap-2">
       <button type="button" className={professionalPrimary} onClick={() => resetEditor('manual')}>{t('add')}</button>
@@ -293,20 +332,21 @@ export function AdminTradeContacts() {
       <div className="flex flex-wrap gap-2"><button type="submit" className={professionalButton}>{t('search')}</button>
         <button type="button" className={professionalButton} onClick={clearFilters}>{t('clear_filters')}</button></div>
     </form>
+    {optionsLoading ? <p role="status" className="text-xs text-dim">{t('options_loading')}</p> : optionsError ? <div data-testid="directory-options-error" role="status" className={`${panel} space-y-3`}><p>{t('options_error')}</p><button type="button" className={professionalButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('retry_options')}</button></div> : null}
     {loading || loadedKey !== requestKey ? <p role="status" className="text-sm text-ink2">{t('loading')}</p> : listError ?
-      <div className={`${panel} space-y-3`}><p role="alert" className="text-sm text-red-800">{t('list_error')}</p>
+      <div data-testid="directory-list-error" className={`${panel} space-y-3`}><p role="alert" className="text-sm text-red-800">{t('list_error')}</p>
         <button type="button" className={professionalButton} onClick={() => setRevision(value => value + 1)}>{t('retry')}</button>
       </div> : <>
-        {map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area ?? ''} locationStatus={filters.location_status ?? 'all'}
+        {mapLoading || mapLoadedKey !== mapRequestKey ? <p data-testid="directory-map-loading" role="status" className="text-sm text-dim">{mapT('loading')}</p> : mapError || !mapMatches ? <div data-testid="directory-map-error" role="status" className={`${panel} space-y-3`}><p>{mapT(mapError ? 'unavailable' : 'changed')}</p><button type="button" className={professionalButton} onClick={() => mapError ? setMapRetry(value => value + 1) : setRevision(value => value + 1)}>{mapT(mapError ? 'retry' : 'refresh_directory')}</button></div> : map && <DirectoryAreaMap summary={map} selectedArea={filters.map_area ?? ''} locationStatus={filters.location_status ?? 'all'}
           onArea={key => chooseLocation(key, 'all')} onLocationStatus={status => chooseLocation('', status)} onClear={clearFilters} />}
         <p role="status" className="text-sm text-ink2">{t('results', { count: page.total })}</p>
         <ContactExportActions selectedIds={checkedIds} visibleIds={page.items.map(entry => entry.id)} onSelection={setCheckedIds} total={page.total}
           columns={tradeExportFields.map(key => ({ key, label: exportT(`fields.${key}`) }))} contextKey={JSON.stringify([selectionKey, revision, i18n.language])} filename="trade-contacts"
           load={request => exportTradeContacts(request, filters)}
-          onAccessLost={() => { accessEpoch.current++; setAuthError(true); setPage(emptyPage); setMap(null); setLinkedContact(null); setEditor(null); setReview(null); setReceipt(null); setImportError(null); setCheckedIds([]); setOptions({ categories: [], provinces: [], localities: [], subtypes: [], service_areas: [] }) }} />
+          onAccessLost={clearAccess} />
         {!page.items.length && <p className={`${panel} text-sm text-ink2`}>{t('empty')}</p>}
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} selected={checkedIds.includes(entry.id)} selectionDisabled={!checkedIds.includes(entry.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onSelect={checked => setCheckedIds(ids => toggleContactSelection(ids, entry.id, checked))} />)}
+          {page.items.map(entry => <ContactRecord key={entry.id} entry={entry} onAccessLost={clearAccess} selected={checkedIds.includes(entry.id)} selectionDisabled={!checkedIds.includes(entry.id) && checkedIds.length >= CONTACT_EXPORT_SELECTION_LIMIT} onSelect={checked => setCheckedIds(ids => toggleContactSelection(ids, entry.id, checked))} />)}
         </div>
         {page.total > TRADE_CONTACT_PAGE_SIZE && <nav aria-label={t('pages')} className="flex flex-wrap items-center gap-3">
           <button type="button" className={professionalButton} disabled={offset === 0}
