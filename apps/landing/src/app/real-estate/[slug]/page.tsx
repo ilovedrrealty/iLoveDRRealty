@@ -5,6 +5,9 @@ import { fetchLocationListings } from '../../../lib/locationListings'
 import { breadcrumbJsonLd, publicMetadata } from '../../../lib/seo'
 import { notFound } from 'next/navigation'
 
+// Current public inventory is read per request; do not prerender an unavailable snapshot.
+export const dynamic = 'force-dynamic'
+
 export const dynamicParams = false
 
 export function generateStaticParams() {

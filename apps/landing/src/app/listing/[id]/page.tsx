@@ -6,6 +6,9 @@ import { listingsForStaticExport } from '../../../lib/listingExport'
 import { addressRegionFor, listingPublicIdentity, listingPublicRates, listingMetaDescription, listingMetaTitle, listingNoindex, listingSupportCopy } from '../../../lib/listingSeo'
 import { breadcrumbJsonLd } from '../../../lib/seo'
 
+// Current public inventory is read per request; do not prerender an unavailable snapshot.
+export const dynamic = 'force-dynamic'
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
 
 interface RawListing {
