@@ -33,7 +33,7 @@ function sourceGraph({ react = React, browser = false, storageUnavailable = fals
     } })
     assert.deepEqual(compiled.diagnostics, [])
     vm.runInNewContext(compiled.outputText, {
-      module, exports: module.exports, structuredClone, URL, URLSearchParams,
+      module, exports: module.exports, structuredClone, URL, URLSearchParams, atob, btoa,
       ...(browser ? { window: { localStorage }, localStorage, document: { documentElement: { lang: 'en' } } } : {}),
       fetch() { throw Error('No network is permitted in locale isolation checks') },
       require(name) {
@@ -282,4 +282,155 @@ test('actual language and copy controllers transition to fresh instances without
   assert.equal(oldLanguageEvents, 1); assert.equal(oldStoreEvents, 0)
   assert.ok(probe.transitions >= 4 && probe.writes.length >= 4)
   assertGlobalSame(before)
+})
+
+
+// The calculator's actual component and ROI helpers run with a bounded state
+// scheduler. Only locale scheduling, PDF download and clipboard are test seams;
+// no real PDF library, clipboard, browser, provider or network is used.
+function deferredCalculatorProbe() {
+  const graph = sourceGraph(), factory = graph.load('i18n.ts').createLandingI18n, roi = graph.load('lib/roiCalculator.ts')
+  const state = { ...roi.ROI_DEFAULTS, locale: 'es', price: 615000, rent: 4200 }
+  let instance = factory('en'), cursor = 0, dirty = false, transitionDepth = 0, batch = 0, activeBatch = null
+  const cells = [], pending = [], effects = [], requests = [], pdf = [], clipboard = [], listeners = new Map()
+  const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]))
+  function enqueue(apply, label) {
+    if (transitionDepth) pending.push({ apply, label, batch: activeBatch })
+    else apply()
+  }
+  const hooks = { ...React,
+    useState(initial) {
+      const at = cursor++
+      if (!cells[at]) {
+        const cell = { value: typeof initial === 'function' ? initial() : initial }
+        cell.set = next => enqueue(() => {
+          const value = typeof next === 'function' ? next(cell.value) : next
+          if (!Object.is(value, cell.value)) { cell.value = value; dirty = true }
+        }, 'state-' + at)
+        cells[at] = cell
+      }
+      return [cells[at].value, cells[at].set]
+    },
+    useMemo(create, deps) { const at = cursor++; if (!cells[at] || !same(cells[at].deps, deps)) cells[at] = { value: create(), deps }; return cells[at].value },
+    useRef(initial) { const at = cursor++; if (!cells[at]) cells[at] = { current: initial }; return cells[at] },
+    useEffect(create, deps) {
+      const at = cursor++
+      if (!cells[at] || !same(cells[at].deps, deps)) {
+        const old = cells[at]
+        cells[at] = { deps, cleanup: old?.cleanup }
+        effects.push(() => { cells[at].cleanup?.(); cells[at].cleanup = create() })
+      }
+    },
+    startTransition(action) {
+      const previousBatch = activeBatch
+      if (!transitionDepth) activeBatch = ++batch
+      transitionDepth++
+      try { return React.startTransition(action) } finally { transitionDepth--; activeBatch = previousBatch }
+    },
+  }
+  function changeLanguage(locale) {
+    requests.push({ locale, withinCallerTransition: transitionDepth > 0 })
+    // Like the real provider action, this queues selected locale synchronously
+    // and returns a promise which resolves before the deferred React commit.
+    hooks.startTransition(() => enqueue(() => { instance = factory(locale); dirty = true }, 'provider-locale-' + locale))
+    return Promise.resolve()
+  }
+  const location = { hash: '#roi=' + roi.encodeRoiState(state), pathname: '/calculator/', search: '' }
+  const filename = path.join(app, 'views/Calculator.tsx'), module = { exports: {} }
+  const source = fs.readFileSync(filename, 'utf8') + '\nexport const __ownedStandaloneCalculator = StandaloneCalculator\n'
+  const compiled = ts.transpileModule(source, { fileName: filename, reportDiagnostics: true, compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+  } })
+  assert.deepEqual(compiled.diagnostics, [])
+  vm.runInNewContext(compiled.outputText, {
+    module, exports: module.exports, atob, btoa, URL, URLSearchParams,
+    window: { location, addEventListener(name, listener) { listeners.set(name, listener) }, removeEventListener(name, listener) { if (listeners.get(name) === listener) listeners.delete(name) }, history: { replaceState() { throw Error('Unexpected calculator history action') } } },
+    navigator: { clipboard: { async writeText(value) { clipboard.push(value) } } },
+    require(name) {
+      if (name === 'react') return hooks
+      if (name === 'react/jsx-runtime') return require(name)
+      if (name === 'react-i18next') return { useTranslation: namespace => ({ t: instance.getFixedT(instance.language, namespace), i18n: instance }) }
+      if (name === 'next/navigation') return { useSearchParams: () => new URLSearchParams() }
+      if (name === '../hooks/useNav') return { useNav: () => () => { throw Error('Unexpected calculator navigation') } }
+      if (name === '../components/I18nProvider') return { useLandingLanguage: () => changeLanguage }
+      if (name === '../components/PropertyDealAnalysis') return { PropertyDealAnalysis: () => { throw Error('Property analyzer is outside this standalone calculator case') } }
+      if (name === '../lib/roiCalculator') return roi
+      if (name === '../lib/roiPdf') return { async downloadRoiPdf(snapshot, translate) { pdf.push({ state: JSON.parse(JSON.stringify(snapshot)), title: translate('report.title') }) } }
+      throw Error('Unreviewed calculator dependency: ' + name)
+    },
+  }, { filename, timeout: 3000 })
+  function nodes(node) {
+    if (Array.isArray(node)) return node.flatMap(nodes)
+    if (!React.isValidElement(node)) return []
+    return [node, ...nodes(node.props.children)]
+  }
+  function text(node) {
+    if (Array.isArray(node)) return node.map(text).join(' ')
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    return React.isValidElement(node) ? text(node.props.children) : ''
+  }
+  function render() {
+    cursor = 0; dirty = false
+    const tree = module.exports.__ownedStandaloneCalculator()
+    const translate = instance.getFixedT(instance.language, 'calculator'), all = nodes(tree)
+    const button = key => {
+      const result = all.filter(node => node.type === 'button' && text(node.props.children) === translate(key))
+      assert.equal(result.length, 1, 'Exactly one actual calculator control: ' + key)
+      return result[0]
+    }
+    return { tree, text: text(tree), button, wa: all.filter(node => node.type === 'a' && String(node.props.href).startsWith('https://wa.me/')),
+      locale: instance.language, translate }
+  }
+  async function settle() {
+    let result
+    for (let turn = 0; turn < 12; turn++) {
+      result = render()
+      const callbacks = effects.splice(0); for (const effect of callbacks) effect()
+      await Promise.resolve(); await Promise.resolve()
+      if (!dirty && !effects.length) return result
+    }
+    throw Error('Calculator state did not settle within twelve owned turns')
+  }
+  return { roi, state, requests, pending, pdf, clipboard, settle,
+    async commit() { const updates = pending.splice(0); for (const update of updates) update.apply(); return settle() },
+    manualLanguage: changeLanguage,
+  }
+}
+
+test('shared calculator readiness and locale commit atomically before real report and sharing handlers can run', async () => {
+  const owned = deferredCalculatorProbe(), before = await owned.settle()
+  assert.equal(before.locale, 'en')
+  assert.equal(owned.requests.length, 1); assert.equal(owned.requests[0].locale, 'es')
+  assert.equal(owned.requests[0].withinCallerTransition, true, 'Restore must schedule the locale and readiness inside one caller transition')
+  assert.ok(owned.pending.length >= 3)
+  assert.equal(new Set(owned.pending.map(update => update.batch)).size, 1, 'Provider locale, restored status and readiness must share one atomic batch')
+  assert.equal(before.button('export.pdf').props.disabled, true)
+  assert.equal(before.button('export.link').props.disabled, true)
+  assert.equal(before.wa.length, 0)
+  assert.ok(!before.text.includes(before.translate('export.restored')), 'An already-resolved action promise is not a committed restored language')
+  await before.button('export.pdf').props.onClick(); await before.button('export.link').props.onClick()
+  assert.equal(owned.pdf.length, 0); assert.equal(owned.clipboard.length, 0)
+  const ready = await owned.commit()
+  assert.equal(ready.locale, 'es')
+  assert.equal(ready.button('export.pdf').props.disabled, false)
+  assert.equal(ready.button('export.link').props.disabled, false)
+  assert.equal(ready.wa.length, 1)
+  assert.ok(ready.text.includes(ready.translate('export.restored')))
+  const draft = new URL(ready.wa[0].props.href).searchParams.get('text')
+  const draftUrl = draft.match(/https:\/\/ilovedrrealty\.com\/calculator\/#roi=[A-Za-z0-9_-]+/)?.[0]
+  assert.ok(draftUrl); assert.equal(owned.roi.readRoiFragment(new URL(draftUrl).hash).state.locale, 'es')
+  await ready.button('export.pdf').props.onClick(); await ready.button('export.link').props.onClick()
+  assert.equal(owned.pdf.length, 1); assert.equal(owned.pdf[0].state.locale, 'es'); assert.equal(owned.pdf[0].state.price, owned.state.price)
+  assert.equal(owned.pdf[0].title, ready.translate('report.title'))
+  assert.equal(owned.clipboard.length, 1)
+  assert.equal(owned.roi.readRoiFragment(new URL(owned.clipboard[0]).hash).state.locale, 'es')
+  const manual = deferredCalculatorProbe()
+  await manual.settle()
+  await manual.manualLanguage('en') // An explicit later choice wins before the pending batch commits.
+  const chosen = await manual.commit()
+  assert.equal(chosen.locale, 'en')
+  assert.equal(chosen.button('export.pdf').props.disabled, false)
+  assert.equal(chosen.button('export.link').props.disabled, false)
+  await chosen.button('export.pdf').props.onClick()
+  assert.equal(manual.pdf.length, 1); assert.equal(manual.pdf[0].state.locale, 'en')
 })

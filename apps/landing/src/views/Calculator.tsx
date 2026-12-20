@@ -1,6 +1,6 @@
 'use client'
 import { useNav } from '../hooks/useNav'
-import { Suspense, createContext, useContext, useId, useState, useMemo, useEffect, useRef } from 'react'
+import { Suspense, startTransition, createContext, useContext, useId, useState, useMemo, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useLandingLanguage } from '../components/I18nProvider'
 import { PropertyDealAnalysis } from '../components/PropertyDealAnalysis'
@@ -220,7 +220,7 @@ function StandaloneCalculator() {
     const restore = () => {
       const turn = ++revision
       const parsed = readRoiFragment(window.location.hash)
-      setInvalidShared(parsed.invalid); setSharedReady(false)
+      setInvalidShared(parsed.invalid); setSharedReady(false); setExportStatus('')
       if (!parsed.state) { setSharedReady(true); return }
       const value = parsed.state
       setScenario(value.scenario); setPrice(value.price); setDownPct(value.downPct); setClosingPct(value.closingPct)
@@ -228,9 +228,15 @@ function StandaloneCalculator() {
       setRent(value.rent); setOccupancy(value.occupancy); setRentGrowth(value.rentGrowth); setPropTaxPct(value.propTaxPct)
       setMgmtPct(value.mgmtPct); setMaintPct(value.maintPct); setInsPct(value.insPct); setConfoturYrs(value.confoturYrs); setAppRate(value.appRate)
       setFlipHoldingMonths(value.flipHoldingMonths); setFlipResalePct(value.flipResalePct); setFlipSellingPct(value.flipSellingPct)
-      void changeLanguage(value.locale).then(() => {
-        if (alive.current && turn === revision) { setSharedReady(true); setExportStatus('export.restored') }
-      }).catch(() => { if (alive.current && turn === revision) { setInvalidShared(true); setSharedReady(true) } })
+      // The language action queues provider state synchronously. Keep readiness
+      // in the same transition so reports cannot unlock before that locale commits.
+      startTransition(() => {
+        void changeLanguage(value.locale).catch(() => {
+          if (alive.current && turn === revision) { setInvalidShared(true); setSharedReady(true); setExportStatus('') }
+        })
+        setSharedReady(true)
+        setExportStatus('export.restored')
+      })
     }
     restore(); window.addEventListener('hashchange', restore)
     return () => { alive.current = false; revision++; window.removeEventListener('hashchange', restore) }
