@@ -193,8 +193,38 @@
     "heading": "Guides and property updates",
     "sub": "Property research, new listings and practical information for readers considering the DR.",
     "placeholder": "your@email.com",
-    "cta": "Subscribe free",
-    "disclaimer": "Review the subscription terms before submitting your email."
+    "email_label": "Email address",
+    "consent": "I agree to receive DR property updates and practical guides by email from I Love DR Realty, at most once a week. I can unsubscribe at any time.",
+    "cta": "Request a free subscription",
+    "sending": "Submitting request…",
+    "retry": "Retry the same request",
+    "unavailable": "Email updates are not available yet. Contact our team for current properties and guides.",
+    "contact": "Contact our team",
+    "confirmation_note": "A new subscription is completed only after you confirm your email address.",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "signup_status": {
+      "accepted": "Thank you—your request is recorded. If your address needs confirmation, use the link in our email to complete your subscription.",
+      "invalid": "Check your email address and try again.",
+      "rate_limited": "Please wait a little before trying again.",
+      "unavailable": "We couldn’t confirm the result. Your request may already be recorded. You can retry the same request or contact our team."
+    },
+    "manage": {
+      "heading": "Newsletter preferences",
+      "language": "Choose a language",
+      "loading": "Opening your newsletter link…",
+      "confirm_note": "Confirm that you want DR property updates and practical guides by email from I Love DR Realty, at most once a week.",
+      "unsubscribe_note": "Confirm that you want to stop receiving the I Love DR Realty newsletter.",
+      "confirm_button": "Confirm subscription",
+      "unsubscribe_button": "Unsubscribe",
+      "working": "Updating your preference…",
+      "subscribed": "Your newsletter subscription is confirmed.",
+      "unsubscribed": "You’re unsubscribed from the newsletter.",
+      "invalid": "This link is invalid or has expired. Use the link from your most recent newsletter email.",
+      "rate_limited": "Please wait a little before trying again.",
+      "unavailable": "We couldn’t update your preference right now. Try again later.",
+      "back": "Back to resources"
+    }
   },
   "article": {
     "back": "← Back to Resources",

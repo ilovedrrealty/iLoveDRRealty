@@ -7,21 +7,22 @@ import { googleAuth } from '../api/auth'
 import { GOOGLE_CLIENT_ID } from '../lib/googleAuth'
 import { dashboardAfterAuth } from '../lib/professionalJoin'
 import { currentAuthLocale } from '../lib/authLocale'
+import { selectedSignupInterests, type SignupInterest } from '../lib/signupInterests'
 
-type Props = { mode: 'login' | 'signup' }
+type Props = { mode: 'login' | 'signup'; signupInterests?: readonly SignupInterest[] }
 const dashboardRaw = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? 'https://app.ilovedrrealty.com'
 const DASHBOARD_URL = dashboardRaw.startsWith('http') ? dashboardRaw : `https://${dashboardRaw}`
 
-export default function GoogleAuthSection({ mode }: Props) {
+export default function GoogleAuthSection({ mode, signupInterests }: Props) {
   const { t } = useTranslation('auth')
   if (!GOOGLE_CLIENT_ID) {
     return <p className="mt-4 text-center text-xs leading-relaxed text-dim">{t('google_unavailable')}</p>
   }
   // Keep the OAuth hook in a child that only mounts with a configured provider.
-  return <ConfiguredGoogleAuth mode={mode} />
+  return <ConfiguredGoogleAuth mode={mode} signupInterests={signupInterests} />
 }
 
-function ConfiguredGoogleAuth({ mode }: Props) {
+function ConfiguredGoogleAuth({ mode, signupInterests }: Props) {
   const { t, i18n } = useTranslation('auth')
   const [loading, setLoading] = useState(false)
   const startGoogleAuth = useGoogleLogin({
@@ -29,7 +30,7 @@ function ConfiguredGoogleAuth({ mode }: Props) {
     onSuccess: async tokenResponse => {
       setLoading(true)
       try {
-        await googleAuth(tokenResponse.access_token, currentAuthLocale(i18n.language))
+        await googleAuth(tokenResponse.access_token, currentAuthLocale(i18n.language), mode === 'signup' ? selectedSignupInterests(signupInterests ?? []) : undefined)
         toast.success(t(`${mode}.toast.success`))
         setTimeout(() => { window.location.href = dashboardAfterAuth(DASHBOARD_URL) }, 1500)
       } catch (error: unknown) {
@@ -50,7 +51,7 @@ function ConfiguredGoogleAuth({ mode }: Props) {
     <button
       type="button"
       onClick={() => startGoogleAuth()}
-      disabled={loading}
+      disabled={loading || mode === 'signup' && !signupInterests?.length}
       className="w-full py-2.75 rounded-full font-sans text-sm font-semibold cursor-pointer bg-white border border-[#dadce0] text-[#3c4043] flex items-center justify-center gap-3 hover:bg-[#f8f9fa] transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
     >
       {loading ? (

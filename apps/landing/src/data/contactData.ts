@@ -9,8 +9,22 @@ export const I = {
   map:   'M12 2C8.1 2 5 5.1 5 9c0 5.3 7 13 7 13s7-7.7 7-13c0-3.9-3.1-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z',
 }
 
-export const CHANNELS = [
-  { icon: I.msg,   title: 'WhatsApp',     desc: 'Fastest reply — chat with our team', value: '(809) 610-8094', color: c.green },
-  { icon: I.cal,   title: 'Book a call',  desc: 'Free 15-min discovery call',          value: 'Schedule now →',   color: c.coral },
-  { icon: I.globe, title: 'Office',        desc: 'Av. Winston Churchill, Santo Domingo', value: 'Mon–Sat · 9am–6pm', color: c.sea },
-]
+export const PUBLIC_BUSINESS_PHONE = {
+  display: '+1 (809) 610-8094',
+  e164: '+18096108094',
+} as const
+
+export const CONTACT_MEETING_POINT = 'Hotel Kaoba, Cabarete'
+
+export const CONTACT_ACTIONS = [
+  { id: 'whatsapp', icon: I.msg, value: PUBLIC_BUSINESS_PHONE.display, color: c.green,
+    href: `https://wa.me/${PUBLIC_BUSINESS_PHONE.e164.slice(1)}`, external: true },
+  { id: 'call', icon: I.phone, value: PUBLIC_BUSINESS_PHONE.display, color: c.coral,
+    href: `tel:${PUBLIC_BUSINESS_PHONE.e164}`, external: false },
+  { id: 'directions', icon: I.map, value: CONTACT_MEETING_POINT, color: c.sea,
+    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Hotel Kaoba, Cabarete, Dominican Republic')}`, external: true },
+] as const
+
+export function whatsappDraftHref(draft: string): string {
+  return `${CONTACT_ACTIONS[0].href}?text=${encodeURIComponent(draft)}`
+}

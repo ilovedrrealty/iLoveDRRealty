@@ -1,3 +1,5 @@
+import { dimensionApiParams, type AreaUnit } from '../data/searchDimensions'
+import { factApiParams, type SearchFacts } from '../data/searchFacts'
 import client from './axios'
 import type { Listing } from '../data/listings'
 import type { ListingMapData, MapBounds } from '../data/searchMap'
@@ -139,6 +141,8 @@ function mapApiListing(l: ApiListing): Listing {
     pricePeriod: l.search_price_period ?? undefined,
     bd: l.bedrooms ?? 0,
     ba: l.bathrooms ?? 0,
+    bathrooms: l.bathrooms,
+    areaSqft: l.area_sqft,
     m2: l.area_sqft ? Math.round(l.area_sqft / 10.764) : 0,
     roi: Number(l.roi ?? 0),
     tags: toTags(l.tag),
@@ -158,7 +162,7 @@ function mapApiListing(l: ApiListing): Listing {
   }
 }
 
-export interface ListingsQuery {
+export interface ListingsQuery extends Partial<SearchFacts> {
   page?: number
   pageSize?: number
   purpose?: 'sale' | 'rent' | 'investment'
@@ -169,6 +173,10 @@ export interface ListingsQuery {
   minPrice?: number
   maxPrice?: number
   beds?: number
+  baths?: string
+  minArea?: string
+  maxArea?: string
+  areaUnit?: AreaUnit
   minRoi?: number
   features?: string[]
   sort?: 'new' | 'low' | 'high' | 'roi'
@@ -230,6 +238,8 @@ export async function fetchListings(q: ListingsQuery = {}): Promise<ListingsPage
       locations: q.locations,
       min_price: q.minPrice,
       max_price: q.maxPrice,
+      ...dimensionApiParams({ baths: q.baths ?? '', minArea: q.minArea ?? '', maxArea: q.maxArea ?? '', areaUnit: q.areaUnit ?? 'm2' }),
+      ...factApiParams(q),
       beds: q.beds,
       min_roi: q.minRoi,
       features: q.features,
@@ -260,6 +270,8 @@ export async function fetchListingMap(q: ListingsQuery, bounds?: MapBounds | nul
     params: {
       purpose: q.purpose, type: q.type, types: q.types?.map(type => type.toLowerCase()),
       region: q.region, locations: q.locations, min_price: q.minPrice, max_price: q.maxPrice,
+      ...dimensionApiParams({ baths: q.baths ?? '', minArea: q.minArea ?? '', maxArea: q.maxArea ?? '', areaUnit: q.areaUnit ?? 'm2' }),
+      ...factApiParams(q),
       beds: q.beds, min_roi: q.minRoi, features: q.features, exclude_ids: q.excludeIds,
       price_currency: q.priceCurrency, usd_to_dop: q.usdToDop, rental_period: q.rentalPeriod, spatial: q.spatial,
       ...bounds,

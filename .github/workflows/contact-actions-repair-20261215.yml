@@ -1,0 +1,48 @@
+name: Contact quick actions 20261215
+on:
+  push:
+    branches: [codex/contact-actions-repair-20261215]
+permissions:
+  contents: read
+concurrency:
+  group: contact-actions-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  landing:
+    if: >-
+      github.repository == 'ilovedrrealty/iLoveDRRealty' &&
+      github.ref == 'refs/heads/codex/contact-actions-repair-20261215' &&
+      github.event_name == 'push' && github.event.deleted == false && github.event.forced == false &&
+      github.event.after == github.sha && github.run_attempt == 1 &&
+      github.workflow_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Read exact reviewed public source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check five focused cases, Landing types and compiled Contact actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="$GITHUB_WORKSPACE/source/tests/contact-actions-repair-20261215/run-frontend.sh"
+          bash --noprofile --norc -n "$runner"
+          exec bash --noprofile --norc "$runner" "$GITHUB_WORKSPACE/source"
+      - name: Check finite synthetic Contact screenshot allowlist
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -S -B "$GITHUB_WORKSPACE/source/tests/contact-actions-repair-20261215/artifact-guard.py" "$RUNNER_TEMP/ildr-contact-actions-evidence-$GITHUB_RUN_ID"
+      - name: Retain four synthetic Contact previews for visual review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-contact-actions-review-${{ github.run_id }}
+          path: ${{ runner.temp }}/ildr-contact-actions-evidence-${{ github.run_id }}/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 6
+          include-hidden-files: false

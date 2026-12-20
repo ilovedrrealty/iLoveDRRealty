@@ -8,6 +8,7 @@ import { fetchListings } from '../api/listings'
 import { fmtDOP, type Listing } from '../data/listings'
 import { supabaseImgUrl } from '../api/imgUrl'
 import { usePlatformStats } from '../hooks/usePlatformStats'
+import { VisitKaoba } from './VisitKaoba'
 import { useTranslation, Trans } from 'react-i18next'
 import HomepagePhotoCards from '../components/HomepagePhotoCards'
 import PropertyGallery from '../components/PropertyGallery'
@@ -400,6 +401,7 @@ export default function Landing() {
         </div>
       </div>
 
+      <VisitKaoba />
       {/* ─────────────────────── Roles ─────────────────────── */}
       <div className="max-w-310 mx-auto pt-14 sm:pt-18 px-4 sm:px-6 pb-5">
         <div className="text-center max-w-150 mx-auto mb-11">

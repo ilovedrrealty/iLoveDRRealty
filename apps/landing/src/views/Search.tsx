@@ -10,6 +10,8 @@ import { supabaseImgUrl } from '../api/imgUrl'
 import { getMySavedIds, saveHome, unsaveHome } from '../api/savedHomes'
 import { SearchFilterSidebar } from '../components/SearchFilterSidebar'
 import { SearchMapSidebar } from '../components/SearchMapSidebar'
+import { emptySearchDimensions, validSearchDimensions, type AreaUnit, type SearchDimensions } from '../data/searchDimensions'
+import { emptySearchFacts, validSearchFacts, type SearchFacts } from '../data/searchFacts'
 import { FEATURES } from '../data/searchData'
 import { defaultSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from '../data/searchFilters'
 import { parseSpatialSearch, serializeSpatialSearch, type SpatialSearch } from '../data/spatialSearch'
@@ -91,7 +93,7 @@ function Tag({ children, tone = 'sand' }: { children: ReactNode; tone?: string }
   )
 }
 
-function PropertyCard({ l, go, onHover, currency, dopRate, savedIds, onToggleSave }: {
+function PropertyCard({ l, go, onHover, currency, dopRate, savedIds, onToggleSave, areaUnit }: {
   l: Listing
   go: (p: string) => void
   onHover?: (l: Listing | null) => void
@@ -99,8 +101,13 @@ function PropertyCard({ l, go, onHover, currency, dopRate, savedIds, onToggleSav
   dopRate: number
   savedIds: Set<string>
   onToggleSave: (id: string) => void
+  areaUnit: AreaUnit
 }) {
-  const { t } = useTranslation('search')
+  const { t, i18n } = useTranslation('search')
+  const baths = l.bathrooms ?? (l.ba > 0 ? l.ba : null)
+  const recordedArea = typeof l.areaSqft === 'number' && Number.isFinite(l.areaSqft) && l.areaSqft > 0 ? l.areaSqft : null
+  const area = recordedArea === null ? areaUnit === 'm2' && l.m2 > 0 ? l.m2 : null : areaUnit === 'sqft' ? recordedArea : recordedArea * 0.09290304
+  const areaText = area === null ? t('dimensions.unknown_area') : new Intl.NumberFormat(i18n.language.startsWith('es') ? 'es-DO' : 'en-US', { maximumFractionDigits: 2 }).format(area) + (areaUnit === 'sqft' ? ' ft²' : ' m²')
   const [hot, setHot] = useState(false)
   const isSaved = savedIds.has(l.id)
   const discountedPrice = l.purpose !== 'rent' && l.is_deal && l.deal_discount_value
@@ -160,8 +167,8 @@ function PropertyCard({ l, go, onHover, currency, dopRate, savedIds, onToggleSav
         </div>
         <div className="flex gap-4 mt-3.5 pt-3.25 border-t border-line-soft text-ink2 text-[12.5px]">
           {l.bd > 0 && <span className="flex items-center gap-1.25"><BedDouble size={15} />{l.bd} {t('card.bd')}</span>}
-          {l.ba > 0 && <span className="flex items-center gap-1.25"><Bath size={15} />{l.ba} {t('card.ba')}</span>}
-          {l.m2 > 0 && <span className="flex items-center gap-1.25"><Maximize2 size={15} />{l.m2} m²</span>}
+          {baths !== null && <span className="flex items-center gap-1.25"><Bath size={15} />{baths} {t('card.ba')}</span>}
+          <span className="flex items-center gap-1.25"><Maximize2 size={15} />{areaText}</span>
         </div>
       </div>
     </div>
@@ -179,7 +186,7 @@ export default function Search() {
   const queryString = searchParams.toString()
   const [filters, setFilters] = useState(() => readSearchFilters(new URLSearchParams(queryString)))
   const filtersRef = useRef(filters)
-  const { page, purpose, types, locations, minPrice, maxPrice, beds, minROI, rentalPeriod, sort, spatial, spatialInvalid } = filters
+  const { page, purpose, types, locations, minPrice, maxPrice, beds, dimensions, dimensionsInvalid, facts, factsInvalid, minROI, rentalPeriod, sort, spatial, spatialInvalid } = filters
   const amenities = useMemo(() => new Set(filters.amenities), [filters.amenities])
   const [listingResult, setListingResult] = useState<{ scope: string; page: ListingsPage | null } | null>(null)
   const [alsoLike, setAlsoLike] = useState<Listing[]>([])
@@ -187,6 +194,7 @@ export default function Search() {
   const [options, setOptions] = useState<ListingFilterOptions>({ locations: [], types: [] })
   const [hovered, setHovered] = useState<Listing | null>(null)
   const [view, setView] = useState<'grid' | 'list'>('grid')
+  const [dimensionResetKey, setDimensionResetKey] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mapExpanded, setMapExpanded] = useState(false)
   const [mapResult, setMapResult] = useState<{ scope: string; data: ListingMapData }>({ scope: '', data: EMPTY_LISTING_MAP })
@@ -221,6 +229,8 @@ export default function Search() {
   const setMinPrice = (value: number) => changeFilters({ minPrice: value })
   const setMaxPrice = (value: number) => changeFilters({ maxPrice: value })
   const setBeds = (value: string) => changeFilters({ beds: value })
+  const setDimensions = (value: SearchDimensions) => changeFilters({ dimensions: value, dimensionsInvalid: !validSearchDimensions(value) })
+  const setFacts = (value: SearchFacts) => changeFilters({ facts: value, factsInvalid: !validSearchFacts(value) })
   const setMinROI = (value: number) => changeFilters({ minROI: value })
   const setAmenities = (value: Set<string>) => changeFilters({ amenities: [...value] })
   const setSort = (value: SearchFilters['sort']) => changeFilters({ sort: value })
@@ -277,22 +287,27 @@ export default function Search() {
     return () => { document.body.style.overflow = previous }
   }, [filtersOpen])
 
-  const requestQuery = spatialInvalid ? null : JSON.stringify({
+  const requestQuery = spatialInvalid || dimensionsInvalid || factsInvalid ? null : JSON.stringify({
     page, pageSize: PAGE_SIZE, purpose,
     types: types.length ? types : undefined,
     locations: locations.length ? locations : undefined,
     minPrice: priceFilters.minPrice > 0 ? priceFilters.minPrice : undefined,
     maxPrice: priceFilters.maxPrice > 0 ? priceFilters.maxPrice : undefined,
     beds: beds === 'any' ? undefined : Number(beds),
+    ...(dimensions.baths !== '' ? { baths: dimensions.baths } : {}),
+    ...(dimensions.minArea !== '' ? { minArea: dimensions.minArea } : {}),
+    ...(dimensions.maxArea !== '' ? { maxArea: dimensions.maxArea } : {}),
+    ...(dimensions.minArea !== '' || dimensions.maxArea !== '' || dimensions.areaUnit !== 'm2' ? { areaUnit: dimensions.areaUnit } : {}),
     minRoi: priceFilters.minROI > 0 ? priceFilters.minROI : undefined,
     features: filters.amenities.length ? filters.amenities : undefined,
+    ...facts,
     sort, priceCurrency: 'USD', usdToDop: dopRate, rentalPeriod,
     spatial: spatial ? serializeSpatialSearch(spatial) : undefined,
   })
   const activeResult = requestQuery && listingResult?.scope === requestQuery ? listingResult : null
   const listings = activeResult?.page?.items ?? EMPTY_LISTINGS
   const total = activeResult?.page?.total ?? 0
-  const loading = !spatialInvalid && !activeResult
+  const loading = !spatialInvalid && !dimensionsInvalid && !factsInvalid && !activeResult
   const error = activeResult?.page === null
   const mapScope = requestQuery ? JSON.stringify({ ...JSON.parse(requestQuery), page: undefined, pageSize: undefined, sort: undefined }) : ''
   const currentMap = mapScope && mapResult.scope === mapScope
@@ -325,6 +340,7 @@ export default function Search() {
   }, [requestQuery, retry])
 
   const suggestionLocations = JSON.stringify(locations)
+  const suggestionFacts = JSON.stringify(facts)
   const hasSpatialSelection = Boolean(spatial || spatialInvalid)
   useEffect(() => {
     if (hasSpatialSelection || !listings.length) { setAlsoLike(EMPTY_LISTINGS); return }
@@ -334,6 +350,7 @@ export default function Search() {
     const selectedLocations: string[] = JSON.parse(suggestionLocations)
     const getSuggestions = (nearby: boolean) => fetchListings({
       locations: nearby && selectedLocations.length ? selectedLocations : undefined,
+      ...JSON.parse(suggestionFacts),
       excludeIds: ids, pageSize: 3, includeAggregates: false,
       priceCurrency: 'USD', usdToDop: dopRate, rentalPeriod,
       purpose, signal: controller.signal,
@@ -343,7 +360,7 @@ export default function Search() {
       .then(result => { if (!cancelled) setAlsoLike(result.items) })
       .catch(() => { if (!cancelled) setAlsoLike([]) })
     return () => { cancelled = true; controller.abort() }
-  }, [hasSpatialSelection, listings, suggestionLocations, dopRate, rentalPeriod, purpose])
+  }, [hasSpatialSelection, listings, suggestionLocations, suggestionFacts, dopRate, rentalPeriod, purpose])
 
   const insights = activeResult?.page && total > 0
     ? { count: total, median: activeResult.page.medianPrice ?? 0, avgYield: activeResult.page.avgRoi ?? 0 } : null
@@ -353,10 +370,18 @@ export default function Search() {
   const spatialLabel = spatial?.kind === 'radius' ? t('spatial.active_radius', { km: spatial.km })
     : spatial?.kind === 'polygon' ? t('spatial.active_polygon') : null
   const chips: { label: string; clear: () => void }[] = []
+  if (!factsInvalid) {
+    for (const key of ['sellerFinancing', 'gatedCommunity', 'taxBenefit'] as const) {
+      if (facts[key] === 'listed') chips.push({ label: t('facts.' + key), clear: () => setFacts({ ...facts, [key]: '' }) })
+    }
+    if (facts.constructionStatus) chips.push({ label: t('facts.constructionStatus') + ': ' + t('facts.' + facts.constructionStatus), clear: () => setFacts({ ...facts, constructionStatus: '' }) })
+  }
   if (spatialLabel) chips.push({ label: spatialLabel, clear: () => setSpatial(null) })
   if (purpose !== 'sale') chips.push({ label: purpose === 'rent' ? t('chips.rent') : t('chips.investment'), clear: () => setPurpose('sale') })
   types.forEach(type => chips.push({ label: t(`sidebar.type_${type.toLowerCase()}`), clear: () => setTypes(types.filter(value => value !== type)) }))
   if (beds !== 'any') chips.push({ label: t('chip_beds', { beds }), clear: () => setBeds('any') })
+  if (!dimensionsInvalid && dimensions.baths !== '') chips.push({ label: t('dimensions.chip_baths', { value: dimensions.baths }), clear: () => setDimensions({ ...dimensions, baths: '' }) })
+  if (!dimensionsInvalid && (dimensions.minArea !== '' || dimensions.maxArea !== '')) chips.push({ label: t('dimensions.chip_area', { min: dimensions.minArea || '0', max: dimensions.maxArea || '…', unit: dimensions.areaUnit === 'sqft' ? 'ft²' : 'm²' }), clear: () => setDimensions({ ...dimensions, minArea: '', maxArea: '' }) })
   locations.forEach(location => chips.push({ label: location, clear: () => setLocations(locations.filter(value => value !== location)) }))
   if (minROI > 0) chips.push({ label: t('chip_roi', { roi: minROI }), clear: () => setMinROI(0) })
   amenities.forEach(amenity => chips.push({ label: t(`amenities.${amenity}`, { defaultValue: amenity }), clear: () => {
@@ -366,9 +391,9 @@ export default function Search() {
     label: maxPrice === 0 ? `${fmt(minPrice)}+ USD` : `${fmt(minPrice)} – ${fmt(maxPrice)} USD`,
     clear: () => changeFilters({ minPrice: 0, maxPrice: 0 }),
   })
-  const clearAll = () => changeFilters(defaultSearchFilters())
+  const clearAll = () => { setDimensionResetKey(value => value + 1); changeFilters(defaultSearchFilters()) }
   const filterProps = {
-    types, purpose, minPrice, maxPrice, beds, locations, minROI, amenities, rentalPeriod,
+    types, purpose, minPrice, maxPrice, beds, dimensions, dimensionResetKey, setDimensions, facts, setFacts, locations, minROI, amenities, rentalPeriod,
     setTypes, setPurpose, setMinPrice, setMaxPrice, setBeds, setLocations, setMinROI, setAmenities,
     setRentalPeriod: (value: 'month' | 'day') => changeFilters({ rentalPeriod: value }),
     locationOptions: options.locations, allAmenities: FEATURES,
@@ -441,7 +466,17 @@ export default function Search() {
         )}
 
         {excludedUnlocated > 0 && <p role="status" className="mb-4 text-sm text-dim">{t('spatial.excluded', { count: excludedUnlocated })}</p>}
-        {spatialInvalid ? (
+        {factsInvalid ? (
+          <div role="alert" className="p-8 text-center border border-line rounded-2xl">
+            <p>{t('facts.invalid_url')}</p>
+            <button type="button" onClick={() => setFacts(emptySearchFacts())} className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-semibold">{t('facts.clear')}</button>
+          </div>
+        ) : dimensionsInvalid ? (
+          <div role="alert" className="p-8 text-center border border-line rounded-2xl">
+            <p>{t('dimensions.invalid_url')}</p>
+            <button type="button" onClick={() => setDimensions(emptySearchDimensions())} className="mt-3 rounded-full bg-coral text-white px-5 py-2">{t('dimensions.clear')}</button>
+          </div>
+        ) : spatialInvalid ? (
           <div role="alert" className="p-8 text-center border border-line rounded-2xl">
             <p>{t('spatial.invalid_url')}</p>
             <button type="button" onClick={() => setSpatial(null)} className="mt-3 rounded-full bg-coral text-white px-5 py-2">{t('spatial.clear')}</button>
@@ -481,7 +516,7 @@ export default function Search() {
               onPrev={() => setPage(p => p - 1)} onNext={() => setPage(p => p + 1)} onSetPage={setPage}
             />
             <div className={`grid gap-4.5 ${view === 'grid' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-              {listings.map(l => <PropertyCard key={l.id} l={l} go={go} onHover={setHovered} currency={currency} dopRate={dopRate} savedIds={savedIds} onToggleSave={handleToggleSave} />)}
+              {listings.map(l => <PropertyCard key={l.id} l={l} go={go} onHover={setHovered} currency={currency} dopRate={dopRate} savedIds={savedIds} onToggleSave={handleToggleSave} areaUnit={dimensions.areaUnit} />)}
             </div>
             <PaginationBar
               page={page} totalPages={totalPages} border="border-t"

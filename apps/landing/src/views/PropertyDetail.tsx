@@ -44,6 +44,7 @@ import { getMe } from "../api/auth";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { PAYPAL_ENABLED } from "../lib/features";
 import { viewingRequestUrl } from "../lib/viewingLink";
+import ViewingRequest from "../components/ViewingRequest";
 
 // Empty while PAYPAL_ENABLED is off, which collapses every PayPal branch below
 // and falls the booking form back to a no-payment "Request to book".
@@ -1147,7 +1148,7 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
                   </div>
                 ))}
               <button
-                onClick={() => go("calculator")}
+                onClick={() => go("calculator", undefined, { listing: listing.id })}
                 className="w-full flex justify-center items-center py-3 mt-4 rounded-full border-none cursor-pointer text-white font-sans text-[13.5px] font-bold bg-coral"
               >
                 {t('sidebar.analyze')}
@@ -1427,10 +1428,8 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
           )}
 
           {/* Submitter / Agent contact */}
-          {viewingUrl && <a href={viewingUrl}
-            className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-line px-3 py-2 text-sm font-semibold text-sea no-underline hover:bg-paper2">
-            <Calendar size={15} aria-hidden="true" /> {t('sidebar.request_viewing')}
-          </a>}
+          {viewingUrl && listing.status === 'active' && <ViewingRequest key={listing.id}
+            listingId={listing.id.toLowerCase()} title={listing.title} itineraryUrl={viewingUrl} />}
           {listing.status === 'active' && isInquiryPropertyContext(id, listing.id) && (
             <>
               <ListingBrochureDownload key={listing.id} listingId={listing.id} />

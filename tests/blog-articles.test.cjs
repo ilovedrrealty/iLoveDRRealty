@@ -143,7 +143,15 @@ test('actual Blog SSR uses the selected locale for statistics, process, FAQs, ca
   const marketReports = sourceModule(path.join(app, 'api/marketReports.ts'), {
     '../data/searchLocations': { SEARCH_CATALOG_LOCATIONS: [] },
   }, { process: { env: {} }, URLSearchParams })
-  for (const lang of ['en', 'es']) {
+  for (const lang of ['en', 'es']) for (const newsletterEnabled of [false, true]) {
+    const newsletterApi = sourceModule(path.join(app, 'api/newsletter.ts'), {}, {
+      process: { env: { NEXT_PUBLIC_NEWSLETTER_ENABLED: String(newsletterEnabled) } },
+    })
+    const NewsletterSignup = sourceModule(path.join(app, 'components/NewsletterSignup.tsx'), {
+      react: React,
+      'react-i18next': { useTranslation: () => ({ t: fixedT(lang), i18n: { language: lang } }) },
+      '../api/newsletter': newsletterApi,
+    }).default
     const Blog = sourceModule(path.join(app, 'views/Blog.tsx'), {
       react: React,
       'react-i18next': { useTranslation: () => ({ t: fixedT(lang), i18n: { language: lang } }) },
@@ -151,6 +159,7 @@ test('actual Blog SSR uses the selected locale for statistics, process, FAQs, ca
       '../data/blogData': enData,
       '../data/blogData.es': esData,
       '../api/marketReports': marketReports,
+      '../components/NewsletterSignup': { __esModule: true, default: NewsletterSignup },
       '../components/WebsiteResources': { __esModule: true, default: () => null },
       '../components/ProfessionalResourceCard': { __esModule: true, default: () => null },
       '../components/WebsiteSettingsProvider': { useWebsiteImage: (_key, fallback) => fallback },
@@ -160,10 +169,23 @@ test('actual Blog SSR uses the selected locale for statistics, process, FAQs, ca
     const expected = [locale.hero.sub, locale.market_report.title, ...locale.stats,
       ...locale.process.steps.flatMap(item => [item.title, item.desc]),
       ...locale.faq.items.map(item => item.q),
-      locale.newsletter.heading, locale.newsletter.sub, locale.newsletter.disclaimer,
+      locale.newsletter.heading, locale.newsletter.sub,
       ...enData.GUIDES.map(card => lang === 'es' ? esData.CARDS_ES[card.slug].title : card.title),
     ]
     for (const value of expected) assert.ok(html.includes(escapedText(value)), `${lang}: rendered Blog omitted locale/card copy: ${value}`)
+    if (newsletterEnabled) {
+      assert.ok(html.includes(escapedText(newsletterApi.NEWSLETTER_CONSENT_TEXT[lang])), `${lang}: canonical newsletter consent omitted`)
+      assert.ok(html.includes(escapedText(locale.newsletter.confirmation_note)), `${lang}: confirmation purpose omitted`)
+      assert.match(html, /type="email"/)
+      assert.match(html, /type="checkbox"/)
+      assert.ok(!/\bchecked=""/.test(html), `${lang}: newsletter consent must start unchecked`)
+      assert.match(html, /type="submit"[^>]*disabled=""/)
+      assert.ok(html.includes('href="/privacy-policy/"') && html.includes('href="/terms-of-service/"'), `${lang}: newsletter terms links omitted`)
+    } else {
+      assert.ok(html.includes(escapedText(locale.newsletter.unavailable)), `${lang}: unavailable intake omitted`)
+      assert.ok(html.includes(escapedText(locale.newsletter.contact)), `${lang}: contact fallback omitted`)
+      assert.ok(!html.includes('type="email"'), `${lang}: disabled intake rendered a form`)
+    }
     assert.ok(html.includes(`href="/local-guides/market-report/?lang=${lang}"`), `${lang}: market report link lost language`)
     assert.ok(!html.includes('first 20yr') && !html.includes('primeros 20 años'), 'Old tax-holiday label leaked')
     if (lang === 'es') assert.ok(!html.includes(escapedText(locales.en.hero.sub)), 'Blog used English fallback')

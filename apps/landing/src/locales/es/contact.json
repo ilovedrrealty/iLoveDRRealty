@@ -7,19 +7,25 @@
   "channels": {
     "eyebrow": "Contáctanos directamente",
     "heading": "Múltiples formas de conectar",
-    "sub": "Somos un equipo bilingüe con base en la RD. Elige el canal que mejor te funcione.",
-    "items": [
-      { "title": "WhatsApp", "desc": "Respuesta más rápida — chatea con nuestro equipo", "value": "(809) 610-8094" },
-      { "title": "Reservar una llamada", "desc": "Llamada de descubrimiento gratuita de 15 min", "value": "Programar ahora →" },
-      { "title": "Oficina", "desc": "Av. Winston Churchill, Santo Domingo", "value": "Lun–Sáb · 9am–6pm" }
-    ]
+    "sub": "Somos un equipo bilingüe con base en la RD. Elige el canal que mejor te funcione."
   },
-  "map": {
-    "placeholder": "Mapa en proceso",
-    "north_label": "Costa norte:",
-    "north_val": "Sosúa, Puerto Plata",
-    "capital_label": "Capital:",
-    "capital_val": "Santo Domingo"
+  "actions": {
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "Conversa con nuestro equipo sobre comprar, vender o alquilar.",
+      "action": "Escríbenos por WhatsApp",
+      "draft": "Hola, me gustaría recibir ayuda con bienes raíces en la República Dominicana."
+    },
+    "call": {
+      "title": "Llama a nuestro equipo",
+      "description": "Habla con nuestro equipo sobre tus planes inmobiliarios.",
+      "action": "Llama a nuestro equipo"
+    },
+    "directions": {
+      "title": "Encuéntranos en Cabarete",
+      "description": "Contacta a nuestro equipo para acordar una visita antes de venir al Hotel Kaoba.",
+      "action": "Abrir indicaciones del lugar"
+    }
   },
   "form": {
     "heading": "Envíanos un mensaje",
@@ -52,9 +58,9 @@
     "submitting": "Enviando…"
   },
   "success": {
-    "heading": "¡Mensaje enviado!",
-    "sub": "Te responderemos en pocas horas. Mientras tanto, puedes explorar las propiedades.",
-    "browse": "Ver propiedades"
+    "browse": "Ver propiedades",
+    "received_heading": "Consulta recibida",
+    "received_sub": "Tu consulta se recibió para revisión. También puedes usar las opciones de contacto de esta página para comunicarte con nuestro equipo."
   },
   "bottom": {
     "eyebrow": "¿No sabes por dónde empezar?",

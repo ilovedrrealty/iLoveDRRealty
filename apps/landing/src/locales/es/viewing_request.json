@@ -1,0 +1,33 @@
+{
+  "intro": "Pide a nuestro equipo que coordine una visita. No necesitas una cuenta.",
+  "profile_consent": "Al pulsar abajo, solicitas que nuestro equipo te contacte con los datos de tu cuenta verificada para visitar esta propiedad.",
+  "profile_send": "Solicitar visita con mi cuenta",
+  "open": "Solicitar una visita",
+  "working": "Espera un momento…",
+  "received": "Solicitud de visita recibida",
+  "pending": "Nuestro equipo confirmará la disponibilidad y coordinará los detalles. Esta solicitud no confirma una cita.",
+  "itinerary": "Planificar un itinerario de visitas en tu cuenta",
+  "refresh": "Comprobar el inicio de sesión",
+  "close": "Cerrar",
+  "name": "Tu nombre",
+  "email": "Correo (opcional si indicas teléfono)",
+  "phone": "Número de teléfono completo",
+  "contact_help": "Indica un correo o un número de teléfono internacional completo.",
+  "mode": "Tipo de visita preferido (opcional)",
+  "no_preference": "Sin preferencia",
+  "in_person": "Presencial",
+  "virtual": "Virtual",
+  "time": "Hora preferida en República Dominicana (opcional)",
+  "note": "¿Qué más debe saber nuestro equipo? (opcional)",
+  "consent": "Acepto que I Love DR Realty me contacte sobre la visita a esta propiedad.",
+  "send": "Enviar solicitud de visita",
+  "states": {
+    "invalid": "Revisa tu nombre, datos de contacto, hora preferida y consentimiento.",
+    "unknown": "El resultado aún no está confirmado. Reintenta con los mismos datos; una solicitud coincidente no se enviará otra vez.",
+    "locked": "Hay una solicitud anterior para esta propiedad. Introduce los mismos datos para reintentar o contacta al equipo si no puedes recuperarlos.",
+    "recover": "Una solicitud anterior espera confirmación. Reintenta con los mismos datos.",
+    "access": "Tu sesión cambió. Comprueba el inicio de sesión antes de usar los datos de la cuenta.",
+    "unavailable": "No se puede recuperar la solicitud en este navegador. Contacta al equipo antes de iniciar otra solicitud.",
+    "received": "Solicitud de visita recibida."
+  }
+}

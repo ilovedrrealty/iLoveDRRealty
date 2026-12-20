@@ -82,6 +82,8 @@ for (const language of ['en', 'es']) {
       const fixtureReact = { ...React, useState: initial => React.useState(initial === 'rent' ? scenario : initial === 'mortgage' ? financing : initial) }
       const Calculator = loadTs('apps/landing/src/views/Calculator.tsx', {
         react: fixtureReact, '../hooks/useNav': { useNav: () => () => {} }, '../lib/roiCalculator': roi,
+        'next/navigation': { useSearchParams: () => new URLSearchParams() },
+        '../components/PropertyDealAnalysis': { PropertyDealAnalysis: () => { throw new Error('Property route selected in standalone fixture') } },
       }).default
       const html = renderToStaticMarkup(React.createElement(I18nextProvider, { i18n }, React.createElement(React.Fragment, null, React.createElement(Calculator), React.createElement(Calculator))))
       const expected = [

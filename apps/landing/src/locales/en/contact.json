@@ -7,19 +7,25 @@
   "channels": {
     "eyebrow": "Reach us directly",
     "heading": "Multiple ways to connect",
-    "sub": "We're a bilingual team based in the DR. Pick whichever channel works best for you.",
-    "items": [
-      { "title": "WhatsApp", "desc": "Fastest reply — chat with our team", "value": "(809) 610-8094" },
-      { "title": "Book a call", "desc": "Free 15-min discovery call", "value": "Schedule now →" },
-      { "title": "Office", "desc": "Av. Winston Churchill, Santo Domingo", "value": "Mon–Sat · 9am–6pm" }
-    ]
+    "sub": "We're a bilingual team based in the DR. Pick whichever channel works best for you."
   },
-  "map": {
-    "placeholder": "Map placeholder",
-    "north_label": "North coast:",
-    "north_val": "Sosúa, Puerto Plata",
-    "capital_label": "Capital:",
-    "capital_val": "Santo Domingo"
+  "actions": {
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "Chat with our team about buying, selling or renting.",
+      "action": "Message us on WhatsApp",
+      "draft": "Hello, I would like help with real estate in the Dominican Republic."
+    },
+    "call": {
+      "title": "Call our team",
+      "description": "Talk with our team about your property plans.",
+      "action": "Call our team"
+    },
+    "directions": {
+      "title": "Meet in Cabarete",
+      "description": "Contact our team to arrange a visit before coming to Hotel Kaoba.",
+      "action": "Open location directions"
+    }
   },
   "form": {
     "heading": "Send us a message",
@@ -52,9 +58,9 @@
     "submitting": "Sending…"
   },
   "success": {
-    "heading": "Message sent!",
-    "sub": "We'll get back to you within a few hours. In the meantime, feel free to browse listings.",
-    "browse": "Browse listings"
+    "browse": "Browse listings",
+    "received_heading": "Request received",
+    "received_sub": "Your inquiry has been received for review. You can also use the contact options on this page to reach our team."
   },
   "bottom": {
     "eyebrow": "Not sure where to start?",

@@ -18,13 +18,15 @@ const EDITING_OPTIONS: google.maps.MapOptions = {
 }
 const VERTEX_LIMIT = 24
 
-export function SearchInventoryMap({ apiKey, data, scope, locations, expanded, hoveredId, onSelect, onAreaSelect, onViewportChange, spatial, onSpatialChange }: {
+export function SearchInventoryMap({ apiKey, data, scope, locations, expanded, hoveredId, onSelect, onAreaSelect, onViewportChange, spatial, onSpatialChange, onUnavailable }: {
   apiKey: string; data: ListingMapData; scope: string; locations: string[]; expanded: boolean; hoveredId?: string
   onSelect: (id: string) => void; onAreaSelect: (locations: string[]) => void; onViewportChange: (bounds: MapBounds) => void
   spatial: SpatialSearch | null; onSpatialChange?: (value: SpatialSearch | null) => void
+  onUnavailable?: () => void
 }) {
   const { t, i18n } = useTranslation('search')
   const { isLoaded, loadError } = useJsApiLoader({ id: 'google-map-script', googleMapsApiKey: apiKey })
+  useEffect(() => { if (loadError) onUnavailable?.() }, [loadError, onUnavailable])
   const mapRef = useRef<google.maps.Map | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(8)

@@ -1,3 +1,5 @@
+import { readSearchDimensions, writeSearchDimensions, type SearchDimensions } from './searchDimensions'
+import { readSearchFacts, writeSearchFacts, type SearchFacts } from './searchFacts'
 import { FEATURES } from './searchData'
 import { parseSpatialSearch, serializeSpatialSearch, type SpatialSearch } from './spatialSearch'
 
@@ -11,6 +13,10 @@ export interface SearchFilters {
   minPrice: number
   maxPrice: number
   beds: string
+  dimensions: SearchDimensions
+  dimensionsInvalid: boolean
+  facts: SearchFacts
+  factsInvalid: boolean
   minROI: number
   amenities: string[]
   rentalPeriod: 'month' | 'day'
@@ -38,6 +44,8 @@ export function readSearchFilters(params: URLSearchParams): SearchFilters {
   const spatialValues = params.getAll('spatial')
   const spatial = spatialValues.length === 1 ? parseSpatialSearch(spatialValues[0]) : null
   return {
+    ...readSearchDimensions(params),
+    ...readSearchFacts(params),
     purpose: purpose === 'rent' || purpose === 'investment' ? purpose : 'sale',
     types: unique(types),
     locations: unique(params.getAll('location')).filter(value => value.length <= 80).slice(0, 60),
@@ -68,6 +76,8 @@ export function writeSearchFilters(filters: SearchFilters, current = new URLSear
   if (filters.purpose === 'rent' && filters.rentalPeriod === 'day') params.set('rentalPeriod', 'day')
   if (filters.sort !== 'new') params.set('sort', filters.sort)
   if (filters.page > 1) params.set('page', String(filters.page))
+  if (!filters.dimensionsInvalid) writeSearchDimensions(params, filters.dimensions)
+  if (!filters.factsInvalid) writeSearchFacts(params, filters.facts)
   if (!filters.spatialInvalid) {
     params.delete('spatial')
     const spatial = filters.spatial && serializeSpatialSearch(filters.spatial)
