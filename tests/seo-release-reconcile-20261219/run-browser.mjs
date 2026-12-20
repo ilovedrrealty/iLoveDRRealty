@@ -84,9 +84,9 @@ async function contact(locale,width,c,allCopies){
  async function card(language){
   const copy=allCopies[language].landing.contact,heading=page.getByRole('heading',{level:3,name:copy.form.heading,exact:true})
   await heading.waitFor({state:'visible'});check(await heading.count()===1,'ONE_VISIBLE_NAMED_CONTACT_CARD')
-  const root=heading.locator('..'),controls={interest:root.getByRole('combobox'),name:root.getByPlaceholder(copy.form.name_placeholder,{exact:true}),message:root.locator('textarea'),consent:root.getByRole('checkbox')}
+  const root=heading.locator('..'),controls={interest:root.locator('select').filter({has:page.locator('option[value="Selling my property"]')}),name:root.getByPlaceholder(copy.form.name_placeholder,{exact:true}),message:root.locator('textarea'),consent:root.getByRole('checkbox')}
   check(await root.isVisible(),'VISIBLE_CONTACT_CARD')
-  for(const control of Object.values(controls))check(await control.count()===1&&await control.isVisible(),'ONE_VISIBLE_CONTACT_CONTROL')
+  for(const [key,control] of Object.entries(controls))check(await control.count()===1&&await control.isVisible(),'ONE_VISIBLE_CONTACT_CONTROL_'+key.toUpperCase())
   return controls
  }
  let currentCard=await card(locale)
