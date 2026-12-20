@@ -48,9 +48,10 @@ function matching(channel){return records.filter(r=>channel===''||channel==='ema
 function mapFor(items){const mapped=items.filter(r=>r.service_area_ids.includes('sosua')).length;return{total:items.length,mapped_total:mapped,unmapped_total:items.length-mapped,complete:true,areas:mapped?[{area_key:'DO:sosua',label:'Sosúa',latitude:19.75,longitude:-70.52,reference_country_code:'DO',precision:'area_reference',purpose:'service_area',source_kind:'existing_area_catalog',source_reference:'apps/landing/src/data/searchData.ts@7ec86e649fa1830fa159274759e22212035469bb',area_kind:'popular_locality',record_count:mapped}]:[],catalog:{id:'existing-dr-area-references-v1',reference_country_code:'DO',source_reference:'apps/landing/src/data/searchData.ts@7ec86e649fa1830fa159274759e22212035469bb',purpose:'approximate_area_references'}}}
 
 let mapErrorResponses=0
+let propertySnapshot=0,locationSnapshot=0
 let stopping=false,refused=0,malformed=0,reads=0,non_get=0
 const requests=[]
-const professionalReads=[]; const snapshot=()=>({refused,malformed,reads,non_get,requests,professional_reads:professionalReads,map_error_responses:mapErrorResponses})
+const professionalReads=[],detailReads=[]; const snapshot=()=>({refused,malformed,reads,non_get,requests,professional_reads:professionalReads,detail_reads:detailReads,map_error_responses:mapErrorResponses})
 function json(res,status,value){const raw=Buffer.from(JSON.stringify(value));res.writeHead(status,{'Content-Type':'application/json','Content-Length':raw.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(raw)}
 function decimal(value){check(/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/.test(value));const[w,f='']=value.split('.');return BigInt(w)*100000000n+BigInt(f.padEnd(8,'0'))}
 function matched(params){
@@ -106,8 +107,8 @@ const api=createServer(async(req,res)=>{try{
  }
 
  if(p==='/listings/filter-options'){json(res,200,{locations:[{value:'Cabarete',count:4},{value:'Sos\u00faa',count:2},{value:'Unknown synthetic area',count:1}],types:[{value:'villa',count:7}]});return}
- if(p==='/listings/40000000-0000-4000-8000-000000000098'){json(res,200,{...fixture,id:'40000000-0000-4000-8000-000000000098',location_precision:'hidden',title:'PRIVATE_TITLE_CANARY',location:'PRIVATE_STREET_CANARY',description:'PRIVATE_DESCRIPTION_CANARY',images:[]});return}
- if(/^\/listings\/[a-f0-9-]{36}$/.test(p)){const row=inventory.find(item=>item.id===p.slice('/listings/'.length));json(res,row?200:404,row??{detail:'Not found'});return}
+ if(p==='/listings/40000000-0000-4000-8000-000000000098'){detailReads.push({id:'40000000-0000-4000-8000-000000000098',status:200});json(res,200,{...fixture,id:'40000000-0000-4000-8000-000000000098',location_precision:'hidden',title:'PRIVATE_TITLE_CANARY',location:'PRIVATE_STREET_CANARY',description:'PRIVATE_DESCRIPTION_CANARY',images:[]});return}
+ if(/^\/listings\/[a-f0-9-]{36}$/.test(p)){let row=inventory.find(item=>item.id===p.slice('/listings/'.length));detailReads.push({id:p.slice('/listings/'.length),status:row?200:404});check(detailReads.length<=1000);if(row?.id===ID){propertySnapshot++;check(propertySnapshot<=1000);row={...row,description:row.description+' OWNED_PROPERTY_SNAPSHOT_'+propertySnapshot}}json(res,row?200:404,row??{detail:'Not found'});return}
  if(p==='/listings/40000000-0000-4000-8000-000000000099'){json(res,404,{detail:'Not found'});return}
  if(p==='/stats/platform'){json(res,200,{active_listings:7,total_value:700000,realtors:1,registered_users:1});return}
  if(p==='/listings/deal'){json(res,200,[]);return}
@@ -115,7 +116,7 @@ const api=createServer(async(req,res)=>{try{
   check(requests.length<500);const params=u.searchParams,all=Object.fromEntries([...new Set(params.keys())].map(k=>[k,params.getAll(k)]))
   const allowed=['page','page_size','purpose','type','types','region','locations','min_price','max_price','beds','baths','min_area','max_area','area_unit','min_roi','features','sort','exclude_ids','include_aggregates','price_currency','usd_to_dop','rental_period','spatial','limit','south','north','west','east','seller_financing','gated_community','tax_exempt','construction_status']
   check([...params.keys()].every(key=>allowed.includes(key)))
-  if(params.get('page_size')==='12'){const selected=inventory.filter(row=>!params.getAll('locations').length||params.getAll('locations').includes(row.location));json(res,200,{items:selected.slice(0,12),total:selected.length,page:1,page_size:12});return}
+  if(params.get('page_size')==='12'){const selected=inventory.filter(row=>!params.getAll('locations').length||params.getAll('locations').includes(row.location));locationSnapshot++;check(locationSnapshot<=1000);json(res,200,{items:selected.slice(0,12).map(row=>({...row,title:row.title+' OWNED_LOCATION_SNAPSHOT_'+locationSnapshot})),total:selected.length,page:1,page_size:12});return}
   if(params.get('page_size')==='60'){json(res,200,{items:[inventory[0]],total:1,page:1,page_size:60});return}
   if(params.get('page_size')==='3'){matched(params);json(res,200,{items:[],total:0,page:1,page_size:3,median_price:null,avg_roi:null});return}
   const rows=matched(params),total=rows.length

@@ -30,7 +30,9 @@ def validate():
   assert len(result['geometries'])==12 and {(r['locale'],r['width'],r['view']) for r in result['geometries']}=={(locale,width,view) for locale,width in pairs for view in ('search','buying','directory')}
   for row in result['geometries']:assert row['scroll']<=row['width']+1
   seo=result['seo'];assert seo['spanish_initial_html_lang'] in ('en','es')
-  assert {k:v for k,v in seo.items() if k!='spanish_initial_html_lang'}=={'robots':True,'sitemap_active_only':True,'listing_server_HTML':True,'hidden_identity_metadata_JSONLD':True,'inactive_404':True,'location_metadata_HTTP':True,'loaded_Detail_not_tested':True}
+  assert set(seo['freshness'])=={'property','location_en','location_es'}
+  for values in seo['freshness'].values():assert isinstance(values,list) and len(values)==2 and all(isinstance(v,int) and 1<=v<=1000 for v in values) and values[0]!=values[1]
+  assert {k:v for k,v in seo.items() if k not in ('spanish_initial_html_lang','freshness')}=={'robots':True,'sitemap_active_only':True,'listing_server_HTML':True,'hidden_identity_metadata_JSONLD':True,'inactive_404':True,'location_metadata_HTTP':True,'loaded_Detail_not_tested':True}
   assert result['SSR_Next'] is True and result['compiled_dashboard'] is True and result['native_backend_connected'] is False and result['real_provider_calls']==0 and result['visual_review_pending'] is True
   b=result['boundary'];assert all(b[k]==0 for k in ('unexpected_requests','writes','page_errors','external_navigation')) and b['unknown']==[]
   boundaries=[json.loads(line.removeprefix('RECONCILE_BROWSER_BOUNDARY ')) for line in text.splitlines() if line.startswith('RECONCILE_BROWSER_BOUNDARY ')];assert boundaries==[b]

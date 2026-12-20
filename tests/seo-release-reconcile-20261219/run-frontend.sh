@@ -59,6 +59,19 @@ for image in "$node_image" "$browser_image"; do
 done
 uid="$(id -u):$(id -g)"
 inspect_state() { bounded 10s docker inspect --format '{"state":{{json .State}},"memory":{{.HostConfig.Memory}},"swap":{{.HostConfig.MemorySwap}},"pids":{{.HostConfig.PidsLimit}},"nano_cpus":{{.HostConfig.NanoCpus}},"read_only":{{.HostConfig.ReadonlyRootfs}},"cap_drop":{{json .HostConfig.CapDrop}},"security":{{json .HostConfig.SecurityOpt}},"network":{{json .HostConfig.NetworkMode}},"user":{{json .Config.User}}}' "$1"; }
+diagnose_owned_build() {
+ [[ ${fixture:-} =~ ^[a-f0-9]{64}$ ]] && owned "$fixture" || return 0
+ # Only fixture counters and exact synthetic IDs/statuses. No response bodies, headers or credentials.
+ bounded 8s docker exec "$fixture" node --input-type=module -e '
+  import {readFile} from "node:fs/promises";
+  try { const f=JSON.parse(await readFile("/browser-run/owned.json","utf8"));
+   const r=await fetch("http://127.0.0.1:8918/__ci/ledger",{headers:{"X-Owned-Fixture":f.nonce},signal:AbortSignal.timeout(2000)});
+   if(r.status!==200)throw Error();const v=await r.json();
+   const result={reads:v.reads,refused:v.refused,malformed:v.malformed,non_get:v.non_get,listing_queries:v.requests.length,detail_reads:v.detail_reads.slice(-12)};
+   process.stdout.write("RECONCILE_BUILD_FIXTURE_DIAGNOSTIC "+JSON.stringify(result)+"\n");
+  } catch { process.stdout.write("RECONCILE_BUILD_FIXTURE_DIAGNOSTIC unavailable\n"); }
+ ' || true
+}
 run_node() {
  local phase="$1" seconds="$2" network="$3" id native=0; shift 3
  local extra=(); [[ "$phase" == install ]] && extra+=(--mount "type=bind,src=$state/npm-cache,dst=/npm-cache")
@@ -69,6 +82,7 @@ run_node() {
  bounded "${seconds}s" docker start --attach "$id" >"$state/$phase.log" 2>&1 || native=$?
  if [[ $(bounded 10s docker inspect --format '{{.State.Running}}' "$id") == true ]]; then [[ "$native" != 0 ]] || native=124; bounded 20s docker stop --time 10 "$id" >/dev/null || die NODE_STOP_REQUIRED; fi
  inspect_state "$id" >"$state/$phase-state.json" || die NODE_STATE_REQUIRED
+ if [[ "$phase" == landing-build && "$native" != 0 ]]; then diagnose_owned_build; fi
  bounded 25s python3 -I -S -B "$recipe/result.py" "$phase" "$state/$phase.log" "$state/$phase-state.json" "$native" "$uid" "$network" || die NODE_PHASE_REQUIRED
  bounded 15s docker rm -v "$id" >/dev/null || die NODE_REMOVE_REQUIRED
  verify_copy || die PHASE_ALTERED_SOURCE

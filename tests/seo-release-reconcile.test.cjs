@@ -103,3 +103,22 @@ test('actual seller-query effect and tab handler align the form interest while p
  module.exports.switchTab('buyer');assert.equal(tab,'buyer');assert.equal(form.interest,'Buying a property')
  window.location.search='?type=buy';module.exports.runEffect();assert.equal(tab,'buyer');assert.equal(form.interest,'Buying a property')
 })
+test('fresh public routes explicitly request dynamic rendering instead of masking Next15 static bailout as transport failure',()=>{
+ const routes=['listing/[id]','real-estate/[slug]','es/bienes-raices/[slug]']
+ const values=routes.map(route=>{
+  const filename=`apps/landing/src/app/${route}/page.tsx`,source=fs.readFileSync(path.join(root,filename),'utf8'),ast=ts.createSourceFile(filename,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
+  const declarations=ast.statements.filter(node=>ts.isVariableStatement(node)&&node.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword)).flatMap(node=>[...node.declarationList.declarations])
+  const dynamic=declarations.find(node=>node.name.getText(ast)==='dynamic')
+  assert.ok(dynamic&&ts.isStringLiteral(dynamic.initializer));assert.equal(dynamic.initializer.text,'force-dynamic',route)
+  assert.ok(ast.statements.some(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='generateStaticParams'),route)
+  return dynamic.initializer.text
+ })
+ const dependency=require.resolve('next/dist/server/app-render/dynamic-rendering'),text=fs.readFileSync(dependency,'utf8'),ast=ts.createSourceFile(dependency,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS)
+ assert.equal(require('next/package.json').version,'15.5.18')
+ const fn=ast.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='markCurrentScopeAsDynamic');assert.ok(fn)
+ const context={_hooksservercontext:require('next/dist/client/components/hooks-server-context'),module:{exports:{}}}
+ vm.runInNewContext(fn.getText(ast)+'\nmodule.exports={markCurrentScopeAsDynamic}',context,{filename:dependency,timeout:3000})
+ const mark=context.module.exports.markCurrentScopeAsDynamic
+ assert.throws(()=>mark({route:'/owned-listing'},{type:'prerender-legacy',revalidate:100},'no-store fetch'),error=>error.digest==='DYNAMIC_SERVER_USAGE')
+ for(const mode of values)assert.doesNotThrow(()=>mark({route:'/owned-listing',forceDynamic:mode==='force-dynamic'},{type:'prerender-legacy',revalidate:100},'no-store fetch'))
+})
