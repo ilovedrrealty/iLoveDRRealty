@@ -43,10 +43,10 @@ export function listingPublicIdentity(listing: ListingSeoInput): { title: string
   const allowed = listing.location_precision === 'area' || listing.location_precision === 'exact'
   const area = allowed && typeof listing.location === 'string' && listing.location.length <= 80
     ? BROAD_AREAS.get(normalizeLocation(listing.location)) ?? null : null
-  const sourceTitle = area ? plainText(listing.title) : ''
+  const sourceTitle = allowed ? plainText(listing.title) : ''
   const safeTitle = sourceTitle && !/[@<>]|(?:https?:|www\.)|\+?\d(?:[ ().-]*\d){7}/i.test(sourceTitle)
     ? listingHeading(sourceTitle).slice(0, 140) : ''
-  return { title: safeTitle || type, type, area, description: area ? plainText(listing.description) || null : null }
+  return { title: safeTitle || type, type, area, description: allowed ? plainText(listing.description) || null : null }
 }
 
 type PublicRate = { basis: 'sale' | 'month' | 'day'; amount: number; currency: 'USD' | 'DOP' }
@@ -164,7 +164,8 @@ export function listingSourceWords(description: string | null | undefined): numb
 export function listingNoindex(listing: ListingSeoInput): boolean {
   const hasPhoto = (listing.images?.length ?? 0) > 0 || Boolean(listing.share_image_url)
   const identity = listingPublicIdentity(listing)
-  return !identity.area || !hasPhoto || listingSourceWords(identity.description) < 100
+  const permitted = listing.location_precision === 'area' || listing.location_precision === 'exact'
+  return !permitted || !hasPhoto || listingSourceWords(identity.description) < 100
 }
 
 export function listingSupportCopy(description: string | null | undefined): string[] {

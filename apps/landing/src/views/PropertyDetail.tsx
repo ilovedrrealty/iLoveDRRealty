@@ -754,7 +754,7 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
 
           {/* Description */}
           {(() => {
-            const localized = publicIdentity.area
+            const localized = ['area', 'exact'].includes(listing.location_precision ?? '')
               ? (i18n.language === 'es' ? (listing.description_es || listing.description) : listing.description) : null
             const raw = typeof localized === 'string' && localized.trim() ? localized : t('description_unlisted')
             const html = raw.trimStart().startsWith('<') ? raw : `<p>${raw}</p>`

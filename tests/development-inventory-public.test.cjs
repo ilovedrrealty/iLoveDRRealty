@@ -98,6 +98,26 @@ test('the listing route retains canonical URLs and ordinary currency while omitt
   const structured = Array.from(ordinaryHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g), ([, text]) => JSON.parse(text))
   assert.ok(structured.length >= 1)
   assert.doesNotMatch(JSON.stringify(structured), /InStock|availability/)
+  // An uncatalogued locality is not a reason to discard approved listing
+  // content. Only its free-form area label is omitted; hidden precision still
+  // suppresses title/body and cannot become indexable from generic copy.
+  for (const location_precision of ['area', 'exact']) {
+    const description = 'Approved inland description. ' + Array.from({ length: 110 }, (_, i) => `sourceword${i}`).join(' ')
+    const uncatalogued = { ...listing, location_precision, location: 'UNCATALOGUED_RAW_AREA_CANARY',
+      title: 'Approved inland residence', description, images: ['https://owned.example.invalid/photo.jpg'] }
+    const publicRoute = route(uncatalogued)
+    const publicMetadata = await publicRoute.generateMetadata(context)
+    const publicHtml = renderToStaticMarkup(await publicRoute.default(context))
+    assert.ok(publicHtml.includes(uncatalogued.title) && publicHtml.includes(description))
+    assert.ok(!JSON.stringify(publicMetadata).includes(uncatalogued.location) && !publicHtml.includes(uncatalogued.location))
+    assert.notEqual(publicMetadata.robots?.index, false, 'A reviewed public locality need not be in the search catalog to be indexable')
+    assert.doesNotMatch(publicHtml, /addressLocality/)
+    const hiddenRoute = route({ ...uncatalogued, location_precision: 'hidden' })
+    const hiddenMetadata = await hiddenRoute.generateMetadata(context)
+    const hiddenHtml = renderToStaticMarkup(await hiddenRoute.default(context))
+    assert.equal(hiddenMetadata.robots.index, false)
+    assert.ok(!hiddenHtml.includes(uncatalogued.title) && !hiddenHtml.includes(description) && !hiddenHtml.includes(uncatalogued.location))
+  }
   for (const construction_status of ['pre_construction', 'Under-Construction']) {
     const development = route({ ...listing, construction_status })
     assert.equal((await development.generateMetadata(context)).title.absolute, 'Property for Sale in Cabarete, DR | 2 bd')
