@@ -81,11 +81,20 @@ async function guide(locale,width,c){
 }
 async function contact(locale,width,c,allCopies){
  step='contact';await page.goto(SITE+'/contact/?type=sell',{waitUntil:'domcontentloaded'});await consent(c)
- await until(async()=>await page.locator('select').inputValue()==='Selling my property','SELLER_QUERY_ALIGNS_FORM_INTEREST')
+ async function card(language){
+  const copy=allCopies[language].landing.contact,heading=page.getByRole('heading',{level:3,name:copy.form.heading,exact:true})
+  await heading.waitFor({state:'visible'});check(await heading.count()===1,'ONE_VISIBLE_NAMED_CONTACT_CARD')
+  const root=heading.locator('..'),controls={interest:root.getByRole('combobox'),name:root.getByPlaceholder(copy.form.name_placeholder,{exact:true}),message:root.locator('textarea'),consent:root.getByRole('checkbox')}
+  check(await root.isVisible(),'VISIBLE_CONTACT_CARD')
+  for(const control of Object.values(controls))check(await control.count()===1&&await control.isVisible(),'ONE_VISIBLE_CONTACT_CONTROL')
+  return controls
+ }
+ let currentCard=await card(locale)
+ await until(async()=>await currentCard.interest.inputValue()==='Selling my property','SELLER_QUERY_ALIGNS_FORM_INTEREST')
  await navbarCMS(locale)
  const draftName='Owned retained contact draft',draftMessage='OWNED_CONTACT_DRAFT_REMAINS',contactURL=page.url()
- await page.getByPlaceholder(c.contact.form.name_placeholder,{exact:true}).fill(draftName)
- await page.locator('textarea').fill(draftMessage)
+ await currentCard.name.fill(draftName)
+ await currentCard.message.fill(draftMessage)
  let currentLocale=locale
  for(const target of [locale==='en'?'es':'en',locale]){
   step='contact_language_'+target
@@ -93,11 +102,11 @@ async function contact(locale,width,c,allCopies){
   let languageLinks=page.getByRole('link',{name:target.toUpperCase(),exact:true})
   if(width===390){await page.getByRole('button',{name:current.common.nav.open_menu,exact:true}).click();languageLinks=page.locator('#main-mobile-navigation').getByRole('link',{name:target.toUpperCase(),exact:true})}
   await languageLinks.click()
-  await page.getByPlaceholder(next.contact.form.name_placeholder,{exact:true}).waitFor({state:'visible'})
+  currentCard=await card(target)
   await navbarCMS(target)
   if(width===390)await page.getByRole('button',{name:next.common.nav.close_menu,exact:true}).click()
-  check(await page.getByPlaceholder(next.contact.form.name_placeholder,{exact:true}).inputValue()===draftName&&await page.locator('textarea').inputValue()===draftMessage&&await page.locator('select').inputValue()==='Selling my property','LANGUAGE_CHANGE_RETAINS_CONTACT_DRAFT')
-  check(await page.locator('input[type="checkbox"]').isChecked()===false&&page.url()===contactURL,'LANGUAGE_CHANGE_NO_CONSENT_OR_NAVIGATION')
+  check(await currentCard.name.inputValue()===draftName&&await currentCard.message.inputValue()===draftMessage&&await currentCard.interest.inputValue()==='Selling my property','LANGUAGE_CHANGE_RETAINS_CONTACT_DRAFT')
+  check(await currentCard.consent.isChecked()===false&&page.url()===contactURL,'LANGUAGE_CHANGE_NO_CONSENT_OR_NAVIGATION')
   currentLocale=target
  }
  await geometry(locale,width,'contact')
