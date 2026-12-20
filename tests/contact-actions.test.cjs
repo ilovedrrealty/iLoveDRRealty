@@ -63,6 +63,9 @@ function fixture(lang, { legacy = false, draft, received = false } = {}) {
       return [value, next => { writes.push(index); state[index] = typeof next === 'function' ? next(state[index]) : next }]
     },
     useRef: value => ({ current: value }),
+    // These are render/action checks. The seller-query lifecycle is exercised
+    // independently by the reconciliation regression's actual effect/handler.
+    useEffect: () => {},
   }
   const Contact = load('views/Contact.tsx', {
     react: hooks,
@@ -87,8 +90,9 @@ function fixture(lang, { legacy = false, draft, received = false } = {}) {
     if (!React.isValidElement(node)) return []
     return [node, ...nodes(node.props.children)]
   }
-  const links = nodes(tree).filter(node => node.type === 'a')
-  return { tree, links, html: renderToStaticMarkup(tree), state, writes, requests, navigation, copy }
+  const allLinks = nodes(tree).filter(node => node.type === 'a')
+  const links = allLinks.filter(node => typeof node.props['aria-label'] === 'string')
+  return { tree, links, allLinks, html: renderToStaticMarkup(tree), state, writes, requests, navigation, copy }
 }
 
 for (const lang of ['en', 'es']) test(`${lang}: rendered quick actions are named keyboard links to the public business destinations`, () => {
@@ -143,8 +147,18 @@ test('populated private form drafts stay out of every quick-action URL and retai
     assert.deepEqual(f.writes, [])
     assert.deepEqual(f.requests, [])
     assert.deepEqual(f.navigation, [])
-    for (const link of f.links) for (const value of Object.values(draft)) {
+    for (const link of f.allLinks) for (const value of Object.values(draft)) {
       assert.ok(!decodeURIComponent(link.props.href).includes(value), 'Form content leaked into a destination')
+    }
+    assert.equal(f.allLinks.length, 6, 'SEO hero contact links and quick actions must both remain public')
+    for (const link of f.allLinks) {
+      const url = new URL(link.props.href)
+      assert.ok(['https:', 'tel:', 'mailto:'].includes(url.protocol))
+      assert.equal(url.username, '')
+      assert.equal(url.password, '')
+      if (url.protocol === 'https:') assert.ok(['wa.me', 'www.google.com'].includes(url.hostname))
+      if (url.protocol === 'tel:') assert.ok(['+18096108094', '+1 (809) 610-8094'].includes(url.pathname))
+      if (url.protocol === 'mailto:') assert.equal(url.pathname, 'ilovedrrealty@gmail.com')
     }
     assert.equal(f.links[0].props.href, fixture(lang).links[0].props.href)
   }

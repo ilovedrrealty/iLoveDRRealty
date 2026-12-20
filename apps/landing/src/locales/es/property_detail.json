@@ -8,6 +8,8 @@
     "image": "Plano de la propiedad",
     "close": "Cerrar plano"
   },
+  "load_error": {"heading": "Los detalles de la propiedad no están disponibles temporalmente", "description": "No pudimos cargar los detalles actuales de la propiedad. Vuelve a intentarlo o consulta otras propiedades.", "retry": "Reintentar"},
+  "description_unlisted": "Contacta a nuestro equipo para conocer la descripción actual de la propiedad.",
   "not_found": "Propiedad no encontrada.",
   "loading": "Cargando propiedad…",
   "brochure": {

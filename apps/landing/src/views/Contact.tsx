@@ -43,7 +43,7 @@ export default function Contact() {
 
   const [tab, setTab] = useState<'buyer' | 'seller'>('buyer')
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('type') === 'sell') setTab('seller')
+    if (new URLSearchParams(window.location.search).get('type') === 'sell') switchTab('seller')
   }, [])
   const interestValues = tab === 'seller' ? SELLER_INTEREST_VALUES : BUYER_INTEREST_VALUES
   const interestOptions = tab === 'seller' ? sellerInterestOptions : buyerInterestOptions

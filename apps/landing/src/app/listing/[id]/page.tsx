@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import PropertyDetail from '../../../views/PropertyDetail'
 import { listingsForStaticExport } from '../../../lib/listingExport'
-import { addressRegionFor, listingHeading, listingMetaDescription, listingMetaTitle, listingNoindex, listingSupportCopy } from '../../../lib/listingSeo'
+import { addressRegionFor, listingPublicIdentity, listingPublicRates, listingMetaDescription, listingMetaTitle, listingNoindex, listingSupportCopy } from '../../../lib/listingSeo'
 import { breadcrumbJsonLd } from '../../../lib/seo'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
@@ -17,6 +18,10 @@ interface RawListing {
   currency?: string | null
   construction_status?: string | null
   location: string
+  location_precision?: string | null
+  status: string
+  price_per_month?: number | string | null
+  price_per_day?: number | string | null
   images: string[]
   share_image_url: string | null
   bedrooms: number | null
@@ -27,22 +32,24 @@ interface RawListing {
   updated_at: string | null
 }
 
-async function getListing(id: string): Promise<RawListing | null> {
-  try {
-    const res = await fetch(`${API_URL}/listings/${id}`)
-    if (!res.ok) return null
-    return res.json() as Promise<RawListing>
-  } catch {
-    return null
-  }
-}
+const LISTING_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 
-function marketingPrice(listing: RawListing) {
-  const construction = listing.construction_status?.trim().toLowerCase().replace(/[\s-]+/g, '_')
-  const price = Number(listing.price)
-  if (construction === 'pre_construction' || construction === 'under_construction' || !Number.isFinite(price) || price <= 0) return null
-  const currency = listing.currency?.toUpperCase() === 'DOP' ? 'DOP' : 'USD'
-  return { price, currency }
+async function getListing(id: string): Promise<RawListing | null> {
+  if (!LISTING_ID.test(id)) return null
+  let res: Response
+  try {
+    res = await fetch(`${API_URL.replace(/\/$/, '')}/listings/${id}`, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15000) })
+  } catch {
+    throw new Error('Current property details could not be loaded')
+  }
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error('Current property details could not be loaded')
+  let value: unknown
+  try { value = await res.json() } catch { throw new Error('Current property details could not be loaded') }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Current property details could not be loaded')
+  const row = value as Record<string, unknown>
+  if (row.id !== id || row.status !== 'active') throw new Error('Current property details could not be loaded')
+  return row as unknown as RawListing
 }
 
 export async function generateStaticParams(): Promise<{ id: string }[]> {
@@ -56,18 +63,22 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
-  const listing = await getListing(id)
-  if (!listing) return { title: 'Property Listing | I Love DR Realty' }
+  let listing: RawListing | null
+  try { listing = await getListing(id) } catch {
+    return { title: 'Property temporarily unavailable | I Love DR Realty', robots: { index: false, follow: true } }
+  }
+  if (!listing) return { title: 'Property unavailable | I Love DR Realty', robots: { index: false, follow: true } }
 
+  const identity = listingPublicIdentity(listing)
   const title = listingMetaTitle(listing)
   const description = listingMetaDescription(listing)
 
   const rawImage =
-    listing.share_image_url ?? listing.images?.[0] ?? 'https://ilovedrrealty.com/iLoveDRRealty_Dark.png'
+    (identity.area ? listing.share_image_url : null) ?? (Array.isArray(listing.images) ? listing.images[0] : null) ?? 'https://ilovedrrealty.com/iLoveDRRealty_Dark.png'
   // Cache-bust the branded image so a re-generated version isn't stuck behind
   // a stale scrape cache at the same URL — the raw fallback photo doesn't change.
   const image =
-    listing.share_image_url && listing.updated_at
+    identity.area && listing.share_image_url && listing.updated_at
       ? `${rawImage}?v=${new Date(listing.updated_at).getTime()}`
       : rawImage
 
@@ -81,7 +92,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
-      images: [{ url: image, width: 1200, height: 630, alt: `${listing.type || 'Property'} in ${listing.location}, Dominican Republic` }],
+      images: [{ url: image, width: 1200, height: 630, alt: `${identity.type}${identity.area ? ` in ${identity.area}` : ''}, Dominican Republic` }],
       type: 'website',
     },
     twitter: {
@@ -100,38 +111,40 @@ export default async function ListingPage({
 }) {
   const { id } = await params
   const listing = await getListing(id)
-  const terms = listing && marketingPrice(listing)
-  const heading = listing ? listingHeading(listing.title) : ''
+  if (!listing) notFound()
+  const identity = listingPublicIdentity(listing)
+  const terms = listingPublicRates(listing).find(rate => rate.basis === 'sale')
+  const heading = identity.title
   const crumbs = listing
     ? breadcrumbJsonLd([
         { name: 'Home', path: '/' },
         { name: 'Search', path: '/search/' },
-        { name: listing.location || 'Dominican Republic', path: `/search/?location=${encodeURIComponent(listing.location || '')}` },
-        { name: heading || listing.title },
+        ...(identity.area ? [{ name: identity.area, path: `/search/?location=${encodeURIComponent(identity.area)}` }] : []),
+        { name: heading },
       ])
     : null
-  const support = listing ? listingSupportCopy(listing.description) : []
+  const support = listing ? listingSupportCopy(identity.description) : []
 
   const jsonLd = listing
     ? {
         '@context': 'https://schema.org',
         '@type': listing.transaction === 'rent' ? 'Accommodation' : 'Product',
-        name: heading || listing.title,
-        description: (listing.description ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
-        image: listing.images ?? [],
+        name: heading,
+        description: identity.description ?? listingMetaDescription(listing),
+        image: Array.isArray(listing.images) ? listing.images : [],
         url: `https://ilovedrrealty.com/listing/${id}/`,
         // Unit availability is sourced at runtime and is never asserted by the static shell.
         ...(terms ? { offers: {
           '@type': 'Offer',
-          price: terms.price,
+          price: terms.amount,
           priceCurrency: terms.currency,
         } } : {}),
-        address: {
+        ...(identity.area ? { address: {
           '@type': 'PostalAddress',
-          addressLocality: listing.location,
-          ...(addressRegionFor(listing.location) ? { addressRegion: addressRegionFor(listing.location) } : {}),
+          addressLocality: identity.area,
+          ...(addressRegionFor(identity.area) ? { addressRegion: addressRegionFor(identity.area) } : {}),
           addressCountry: 'DO',
-        },
+        } } : {}),
       }
     : null
 
@@ -158,8 +171,7 @@ export default async function ListingPage({
               <li><Link href="/" className="underline">Home</Link></li>
               <li aria-hidden="true">/</li>
               <li><Link href="/search/" className="underline">Search</Link></li>
-              <li aria-hidden="true">/</li>
-              <li><Link href={`/search/?location=${encodeURIComponent(listing.location)}`} className="underline">{listing.location}</Link></li>
+              {identity.area && <><li aria-hidden="true">/</li><li><Link href={`/search/?location=${encodeURIComponent(identity.area)}`} className="underline">{identity.area}</Link></li></>}
               <li aria-hidden="true">/</li>
               <li>{heading}</li>
             </ol>

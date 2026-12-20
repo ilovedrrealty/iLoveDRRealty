@@ -11,7 +11,7 @@ const landing = 'apps/landing/src'
 const id = '00000000-0000-4000-8000-000000000005'
 const listing = {
   id, title: 'Synthetic residence', description: 'Synthetic source content', transaction: 'sale',
-  construction_status: 'completed', currency: 'DOP', price: '8437500.00', location: 'Synthetic location',
+  construction_status: 'completed', currency: 'DOP', price: '8437500.00', location: 'Cabarete', location_precision: 'area', status: 'active',
   images: [], share_image_url: null, bedrooms: 2, bathrooms: 2, area_sqft: 1200, tag: null, tags: [], updated_at: null,
 }
 
@@ -23,7 +23,7 @@ function load(file, imports = {}, fetch = () => { throw new Error('Unexpected re
   } })
   assert.deepEqual(diagnostics, [])
   vm.runInNewContext(outputText, {
-    module, exports: module.exports, URL, Date, fetch, process: { env: { NEXT_PUBLIC_API_URL: 'https://api.example.test/' } },
+    module, exports: module.exports, URL, Date, AbortSignal, fetch, process: { env: { NEXT_PUBLIC_API_URL: 'https://api.example.test/' } },
     require: name => {
       if (name === 'react/jsx-runtime') return require(name)
       assert.ok(Object.hasOwn(imports, name), name)
@@ -79,25 +79,28 @@ test('the listing route retains canonical URLs and ordinary currency while omitt
   function route(item) {
     return load('app/listing/[id]/page.tsx', {
       '../../../lib/listingExport': {},
-      '../../../lib/listingSeo': load('lib/listingSeo.ts'),
+      '../../../lib/listingSeo': load('lib/listingSeo.ts', { '../data/searchLocations': load('data/searchLocations.ts', { './searchData': load('data/searchData.ts', { '../design': load('design.ts') }) }) }),
       '../../../lib/seo': load('lib/seo.ts'),
       'next/link': { __esModule: true, default: () => null },
+      'next/navigation': { notFound: () => { throw new Error('Unexpected notFound for an active synthetic property') } },
       '../../../views/PropertyDetail': { __esModule: true, default: () => null },
     }, async () => ({ ok: true, json: async () => item }))
   }
   const context = { params: Promise.resolve({ id }) }
   const ordinary = route(listing)
   const metadata = await ordinary.generateMetadata(context)
-  assert.equal(metadata.title.absolute, 'Property for Sale in Synthetic, DR | 2 bd | RD$8,437,500')
+  assert.equal(metadata.title.absolute, 'Property for Sale in Cabarete, DR | 2 bd | RD$8,437,500')
   assert.ok(metadata.description.length <= 155)
   assert.ok(metadata.title.absolute.length <= 60)
   assert.equal(metadata.alternates.canonical, `https://ilovedrrealty.com/listing/${id}/`)
   const ordinaryHtml = renderToStaticMarkup(await ordinary.default(context))
   assert.match(ordinaryHtml, /"priceCurrency":"DOP"/)
-  assert.doesNotMatch(ordinaryHtml, /InStock|availability/)
+  const structured = Array.from(ordinaryHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g), ([, text]) => JSON.parse(text))
+  assert.ok(structured.length >= 1)
+  assert.doesNotMatch(JSON.stringify(structured), /InStock|availability/)
   for (const construction_status of ['pre_construction', 'Under-Construction']) {
     const development = route({ ...listing, construction_status })
-    assert.equal((await development.generateMetadata(context)).title.absolute, 'Property for Sale in Synthetic location, DR | 2 bd')
+    assert.equal((await development.generateMetadata(context)).title.absolute, 'Property for Sale in Cabarete, DR | 2 bd')
     const html = renderToStaticMarkup(await development.default(context))
     assert.doesNotMatch(html, /InStock|"offers"|8437500/)
   }

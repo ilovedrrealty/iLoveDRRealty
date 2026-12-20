@@ -8,6 +8,8 @@
     "image": "Property floor plan",
     "close": "Close floor plan"
   },
+  "load_error": {"heading": "Property details are temporarily unavailable", "description": "We could not load the current property details. Try again or browse current properties.", "retry": "Try again"},
+  "description_unlisted": "Contact our team for the current property description.",
   "not_found": "Property not found.",
   "loading": "Loading property…",
   "brochure": {

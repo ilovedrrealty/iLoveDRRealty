@@ -1,12 +1,17 @@
+import { normalizeLocation, SEARCH_CATALOG_LOCATIONS } from '../data/searchLocations'
+
 export type ListingSeoInput = {
   title?: string | null
   description?: string | null
   type?: string | null
   transaction?: string | null
   price?: number | string | null
+  price_per_month?: number | string | null
+  price_per_day?: number | string | null
   currency?: string | null
   construction_status?: string | null
   location?: string | null
+  location_precision?: string | null
   images?: string[] | null
   share_image_url?: string | null
   bedrooms?: number | null
@@ -17,7 +22,7 @@ const TITLE_MAX = 60
 const DESCRIPTION_MAX = 155
 
 function plainText(value: string | null | undefined): string {
-  return (value || '')
+  return (typeof value === 'string' ? value : '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -25,16 +30,54 @@ function plainText(value: string | null | undefined): string {
     .trim()
 }
 
+const TYPE_LABELS: Record<string, string> = { villa: 'Villa', apartment: 'Apartment', condo: 'Condo', land: 'Land', commercial: 'Commercial' }
+const BROAD_AREAS = new Map(SEARCH_CATALOG_LOCATIONS.map(area => [normalizeLocation(area), area]))
+
 function labelType(type?: string | null): string {
-  const raw = (type || 'Property').replace(/[_-]+/g, ' ').trim() || 'Property'
-  return raw.replace(/\p{L}[\p{L}\p{N}]*/gu, word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+  return typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_LABELS, type) ? TYPE_LABELS[type] : 'Property'
 }
 
-function salePrice(listing: ListingSeoInput): { currency: 'USD' | 'DOP'; price: number } | null {
-  const construction = listing.construction_status?.trim().toLowerCase().replace(/[\s-]+/g, '_')
-  const price = Number(listing.price)
-  if (construction === 'pre_construction' || construction === 'under_construction' || !Number.isFinite(price) || price <= 0) return null
-  return { price, currency: listing.currency?.toUpperCase() === 'DOP' ? 'DOP' : 'USD' }
+/** Only recognized broad areas and permitted labels may enter public SEO or share text. */
+export function listingPublicIdentity(listing: ListingSeoInput): { title: string; type: string; area: string | null; description: string | null } {
+  const type = labelType(listing.type)
+  const allowed = listing.location_precision === 'area' || listing.location_precision === 'exact'
+  const area = allowed && typeof listing.location === 'string' && listing.location.length <= 80
+    ? BROAD_AREAS.get(normalizeLocation(listing.location)) ?? null : null
+  const sourceTitle = area ? plainText(listing.title) : ''
+  const safeTitle = sourceTitle && !/[@<>]|(?:https?:|www\.)|\+?\d(?:[ ().-]*\d){7}/i.test(sourceTitle)
+    ? listingHeading(sourceTitle).slice(0, 140) : ''
+  return { title: safeTitle || type, type, area, description: area ? plainText(listing.description) || null : null }
+}
+
+type PublicRate = { basis: 'sale' | 'month' | 'day'; amount: number; currency: 'USD' | 'DOP' }
+
+function positiveAmount(value: unknown): number | null {
+  const text = typeof value === 'number' || typeof value === 'string' ? String(value) : ''
+  return /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(text) && Number(text) > 0 ? Number(text) : null
+}
+
+/** Native periods stay distinct. The legacy parent price never implies monthly rent. */
+export function listingPublicRates(listing: ListingSeoInput): PublicRate[] {
+  const currency = listing.currency
+  if (currency !== 'USD' && currency !== 'DOP') return []
+  if (!['sale', 'rent', 'both'].includes(listing.transaction ?? '')) return []
+  const construction = typeof listing.construction_status === 'string'
+    ? listing.construction_status.trim().toLowerCase().replace(/[\s-]+/g, '_') : ''
+  const variable = construction === 'pre_construction' || construction === 'under_construction'
+  const fields: [PublicRate['basis'], unknown][] = [
+    ['sale', listing.transaction !== 'rent' && !variable ? listing.price : null],
+    ['month', listing.transaction !== 'sale' ? listing.price_per_month : null],
+    ['day', listing.transaction !== 'sale' ? listing.price_per_day : null],
+  ]
+  return fields.flatMap(([basis, value]) => {
+    const amount = positiveAmount(value)
+    return amount === null ? [] : [{ basis, amount, currency }]
+  })
+}
+
+export function listingPriceLabel(listing: ListingSeoInput): string | null {
+  const rate = listingPublicRates(listing)[0]
+  return rate ? `${rate.currency === 'DOP' ? 'RD$' : 'US$'}${formatPrice(rate.amount)}${rate.basis === 'month' ? '/mo' : rate.basis === 'day' ? '/day' : ''}` : null
 }
 
 function formatPrice(price: number): string {
@@ -56,14 +99,13 @@ export function listingHeading(title: string): string {
 
 export function listingMetaTitle(listing: ListingSeoInput): string {
   const rent = listing.transaction === 'rent'
-  const type = labelType(listing.type)
-  const area = (listing.location || 'Dominican Republic').replace(/\s+/g, ' ').trim()
-  const terms = salePrice(listing)
-  const priceLabel = terms ? `${terms.currency === 'DOP' ? 'RD$' : 'US$'}${formatPrice(terms.price)}${rent ? '/mo' : ''}` : ''
+  const { type, area: publicArea } = listingPublicIdentity(listing)
+  const area = publicArea ?? 'Dominican Republic'
+  const priceLabel = listingPriceLabel(listing) ?? ''
   const beds = listing.bedrooms && listing.bedrooms > 0 ? `${listing.bedrooms} bd` : ''
   const tail = [beds, priceLabel].filter(Boolean).join(' | ')
   const suffix = tail ? ` | ${tail}` : ''
-  const verb = rent ? 'for Rent' : 'for Sale'
+  const verb = rent ? 'for Rent' : listing.transaction === 'both' ? 'for Sale or Rent' : listing.transaction === 'sale' ? 'for Sale' : 'Listing'
   const build = (name: string) => `${type} ${verb} in ${name}, DR${suffix}`
   let name = area
   let title = build(name)
@@ -91,15 +133,17 @@ function firstSentence(value: string | null | undefined): string {
 }
 
 export function listingMetaDescription(listing: ListingSeoInput): string {
-  const type = labelType(listing.type).toLowerCase()
-  const area = (listing.location || 'the Dominican Republic').replace(/\s+/g, ' ').trim()
+  const identity = listingPublicIdentity(listing)
+  const type = identity.type.toLowerCase()
+  const area = identity.area ?? 'the Dominican Republic'
   const beds = listing.bedrooms && listing.bedrooms > 0 ? `${listing.bedrooms} bed ` : ''
   const size = listing.area_sqft && listing.area_sqft > 0
     ? `${Math.round(listing.area_sqft).toLocaleString('en-US')} sq ft`
     : ''
-  const lead = `${beds}${type} in ${area}, Dominican Republic${size ? `, ${size}` : ''}.`
-  const sentence = firstSentence(listing.description)
-  const tail = ' Verified listing, bilingual support.'
+  const place = identity.area ? `${area}, Dominican Republic` : 'the Dominican Republic'
+  const lead = `${beds}${type} in ${place}${size ? `, ${size}` : ''}.`
+  const sentence = firstSentence(identity.description)
+  const tail = ' Ask our bilingual team for current details.'
   const full = `${lead}${sentence ? ` ${sentence}` : ''}${tail}`
   if (full.length <= DESCRIPTION_MAX) return full
   const budget = DESCRIPTION_MAX - lead.length - tail.length - 1
@@ -119,14 +163,15 @@ export function listingSourceWords(description: string | null | undefined): numb
 
 export function listingNoindex(listing: ListingSeoInput): boolean {
   const hasPhoto = (listing.images?.length ?? 0) > 0 || Boolean(listing.share_image_url)
-  return !hasPhoto || listingSourceWords(listing.description) < 100
+  const identity = listingPublicIdentity(listing)
+  return !identity.area || !hasPhoto || listingSourceWords(identity.description) < 100
 }
 
 export function listingSupportCopy(description: string | null | undefined): string[] {
   const source = plainText(description)
   const support = [
     'This property listing is published by I Love DR Realty. The team started in Cabarete, Dominican Republic, at El Kaoba Hotel & Residence, and helps buyers, sellers and renters in English and Spanish.',
-    'Every listing on the platform is reviewed by the admin team before it goes live. Prices are subject to change, so the team confirms the current details with you before you decide.',
+    'Ask our team to confirm the current listing details and supporting documents before you decide. Prices and availability are subject to change.',
     'Foreign buyers can generally purchase property in the Dominican Republic without residency. A purchase does not grant residence or extend a visitor stay. Americans can generally acquire Dominican real estate, subject to applicable law and the rights attached to the particular parcel.',
     'Law 16-95 establishes national treatment for foreign investment, subject to its exceptions and other applicable laws. Have independent counsel verify the title, access, zoning and coastal restrictions, and review the contract in English and Spanish before you pay a deposit.',
     'The general transfer charge is 3%. Budget separately for attorney fees, notary fees and registration, and read the closing costs guide before you rely on any example. The ROI calculator models rent, vacation rental and flip scenarios and shows a 5-year cash flow projection from the numbers you enter. It does not promise a return.',

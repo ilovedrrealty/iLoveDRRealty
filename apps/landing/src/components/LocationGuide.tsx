@@ -52,11 +52,11 @@ export default function LocationGuide({
                 <li key={item.id} className="overflow-hidden rounded-2xl border border-line bg-white">
                   <Link href={`/listing/${item.id}/`} className="block h-full">
                     {item.image ? (
-                      <img src={item.image} alt={`${item.type} in ${item.location}, Dominican Republic, photo ${index + 1}`} className="h-40 w-full object-cover" />
+                      <img src={item.image} alt={`${item.type}${item.location ? ` in ${item.location}` : ''}, Dominican Republic, photo ${index + 1}`} className="h-40 w-full object-cover" />
                     ) : null}
                     <div className="space-y-1 p-4">
                       <h3 className="text-lg font-semibold leading-snug">{item.title}</h3>
-                      <p className="text-sm text-ink2">{item.location}</p>
+                      <p className="text-sm text-ink2">{item.location ?? (lang === 'es' ? 'Ubicaci\u00f3n no publicada' : 'Location not published')}</p>
                       <p className="text-sm font-semibold text-ink">{[item.priceLabel, item.beds ? (lang === 'es' ? `${item.beds} hab.` : `${item.beds} bd`) : null].filter(Boolean).join(' · ')}</p>
                     </div>
                   </Link>

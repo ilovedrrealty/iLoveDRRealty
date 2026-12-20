@@ -160,13 +160,17 @@ function actualGenerators(collect) {
     }, { filename: file, timeout: 3000 })
     return module.exports
   }
-  const listingSeo = load('apps/landing/src/lib/listingSeo.ts', {})
+  const design = load('apps/landing/src/design.ts', {})
+  const searchData = load('apps/landing/src/data/searchData.ts', { '../design': design })
+  const searchLocations = load('apps/landing/src/data/searchLocations.ts', { './searchData': searchData })
+  const listingSeo = load('apps/landing/src/lib/listingSeo.ts', { '../data/searchLocations': searchLocations })
   const seo = load('apps/landing/src/lib/seo.ts', {})
   const listing = load('apps/landing/src/app/listing/[id]/page.tsx', {
     '../../../lib/listingExport': helper,
     '../../../lib/listingSeo': listingSeo,
     '../../../lib/seo': seo,
     'next/link': { __esModule: true, default: () => null },
+    'next/navigation': { notFound: () => { throw new Error('Unexpected notFound in static generator test') } },
     '../../../views/PropertyDetail': { __esModule: true, default: () => { throw new Error('Detail rendering is outside this generator test') } },
   })
   const sitemap = load('apps/landing/src/app/sitemap.ts', {

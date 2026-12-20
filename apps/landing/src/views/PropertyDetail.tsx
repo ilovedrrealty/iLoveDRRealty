@@ -45,6 +45,7 @@ import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { PAYPAL_ENABLED } from "../lib/features";
 import { viewingRequestUrl } from "../lib/viewingLink";
 import ViewingRequest from "../components/ViewingRequest";
+import { listingPriceLabel, listingPublicIdentity } from "../lib/listingSeo";
 
 // Empty while PAYPAL_ENABLED is off, which collapses every PayPal branch below
 // and falls the booking form back to a no-payment "Request to book".
@@ -467,14 +468,17 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
     setTimeout(() => { setCopied(false); setShareOpen(false); }, 1500);
   }
 
+  const publicIdentity = listingPublicIdentity(listing ?? {});
+  const publicLocationLabel = publicIdentity.area ?? "Dominican Republic";
+
   async function handleShareClick() {
     const url = canonicalUrl || (typeof window !== "undefined" ? window.location.href : "");
     const priceStr = listing
-      ? (listing.transaction === "rent" ? `${fmt(listing.price)}/mo` : fmt(listing.price))
+      ? (listingPriceLabel(listing) ?? t('brochure.price_unlisted'))
       : "";
     const shareData = {
-      title: listing?.title ?? "Property Listing",
-      text: listing ? `${listing.title} — ${priceStr} in ${listing.location}` : "",
+      title: publicIdentity.title,
+      text: listing ? `${publicIdentity.title} — ${priceStr} in ${publicLocationLabel}` : "",
       url,
     };
     if (typeof navigator !== "undefined" && navigator.share) {
@@ -503,6 +507,9 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
       </div>
     );
 
+  const hasPublicPoint = listing.location_precision === 'exact'
+    && typeof listing.latitude === 'number' && Number.isFinite(listing.latitude) && Math.abs(listing.latitude) <= 90
+    && typeof listing.longitude === 'number' && Number.isFinite(listing.longitude) && Math.abs(listing.longitude) <= 180;
   const safeTourUrl = listing.tour_3d_url ? safeUrl(listing.tour_3d_url) : null;
   const activeTourUrl = galleryTab === '3dtour' ? safeTourUrl : null;
   const viewingUrl = isInquiryPropertyContext(id, listing.id)
@@ -539,21 +546,21 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
             </button>
             {shareOpen && (() => {
               const shareUrl = canonicalUrl || (typeof window !== "undefined" ? window.location.href : "");
-              const priceStr = listing.transaction === "rent" ? `${fmt(listing.price)}/mo` : fmt(listing.price);
+              const priceStr = listingPriceLabel(listing) ?? t('brochure.price_unlisted');
               const waFacts = [
                 `💰 ${priceStr}`,
                 listing.bedrooms ? `🛏 ${listing.bedrooms} bd` : null,
                 listing.bathrooms ? `🛁 ${listing.bathrooms} ba` : null,
                 listing.area_sqft ? `📐 ${listing.area_sqft.toLocaleString()} ft²` : null,
               ].filter(Boolean).join(" · ");
-              const waText = encodeURIComponent(`🏝️ *${listing.title}*\n${waFacts}\n📍 ${listing.location}\n\n${shareUrl}`);
-              const region = listing.location.split(",")[0].trim();
+              const waText = encodeURIComponent(`🏝️ *${publicIdentity.title}*\n${waFacts}\n📍 ${publicLocationLabel}\n\n${shareUrl}`);
+              const region = publicLocationLabel.split(",")[0].trim();
               const regionTag = region.normalize("NFD").replace(/\p{Mn}/gu, "").replace(/[^a-zA-Z0-9]/g, "");
               const listedWord = listing.transaction === "rent" ? "for rent" : "on the market";
               const xText = encodeURIComponent(
-                `New ${listedWord} 🌊 ${priceStr}${listing.bedrooms ? ` · ${listing.bedrooms} bed` : ""} in ${listing.location}\n#DominicanRepublic${regionTag ? ` #${regionTag}RealEstate` : ""}`
+                `New ${listedWord} 🌊 ${priceStr}${listing.bedrooms ? ` · ${listing.bedrooms} bed` : ""} in ${publicLocationLabel}\n#DominicanRepublic${regionTag ? ` #${regionTag}RealEstate` : ""}`
               );
-              const smsText = `Thought you'd like this one 👀 — ${priceStr} in ${listing.location}\n${shareUrl}`;
+              const smsText = `Thought you'd like this one 👀 — ${priceStr} in ${publicLocationLabel}\n${shareUrl}`;
               const platforms = [
                 {
                   label: "Facebook",
@@ -646,13 +653,13 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
         </div>
         {heading ? null : (
           <h1 className="font-sans text-[clamp(26px,4vw,40px)] font-bold text-ink leading-[1.07] tracking-tight">
-            {listing.title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
+            {publicIdentity.title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
           </h1>
         )}
         <div className="flex flex-wrap items-center gap-3.5 text-ink2 text-[14px] mt-2">
           <span className="flex items-center gap-1.5">
             <MapPin size={15} />
-            {listing.location}
+            {publicLocationLabel}
           </span>
         </div>
       </div>
@@ -694,7 +701,7 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
                 aria-label={t('open_gallery_photo', { number: index + 1, total: imgs.length })}
                 style={{ backgroundImage: `url(${src})` }}
                 onClick={() => setLightboxIdx(index)}>
-                <img src={src} alt={`${listing.type || 'Property'} in ${listing.location}, Dominican Republic, photo ${index + 1}`} className="sr-only" />
+                <img src={src} alt={`${publicIdentity.type} in ${publicLocationLabel}, Dominican Republic, photo ${index + 1}`} className="sr-only" />
                 {remainingCount > 0 && (
                   <span className="absolute inset-0 grid place-items-center text-white text-[13px] font-semibold font-sans bg-ink/52">
                     {remainingCount !== 1 ? t('photo_more_plural', { count: remainingCount }) : t('photo_more', { count: remainingCount })}
@@ -747,9 +754,9 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
 
           {/* Description */}
           {(() => {
-            const fallback = `<p>Nestled along the pristine shores of ${listing.location.split(",")[0]}, this property is an architectural masterpiece that redefines Caribbean luxury — an extraordinary residence offering an unparalleled fusion of indoor-outdoor living in one of the DR's most sought-after destinations.</p>`
-            const localized = i18n.language === 'es' ? (listing.description_es || listing.description) : listing.description
-            const raw = localized ?? fallback
+            const localized = publicIdentity.area
+              ? (i18n.language === 'es' ? (listing.description_es || listing.description) : listing.description) : null
+            const raw = typeof localized === 'string' && localized.trim() ? localized : t('description_unlisted')
             const html = raw.trimStart().startsWith('<') ? raw : `<p>${raw}</p>`
             const safe = DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })
             return (
@@ -975,15 +982,15 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
             <h2 className="font-sans text-[22px] font-semibold text-ink mb-3.5">
               {t('sections.location')}
             </h2>
-            {listing.location_precision === 'hidden' ? <p className="text-sm text-ink2">{t('location.hidden')}</p> : <>
+            {!['area', 'exact'].includes(listing.location_precision ?? '') || (!publicIdentity.area && !hasPublicPoint) ? <p className="text-sm text-ink2">{t('location.hidden')}</p> : <>
               <div className="rounded-2xl overflow-hidden border border-line" style={{ height: 300 }}>
-                <PropertyMap locationName={listing.location} latitude={listing.latitude ?? null} longitude={listing.longitude ?? null} label={t('sections.location')} />
+                <PropertyMap locationName={publicLocationLabel} latitude={hasPublicPoint ? listing.latitude ?? null : null} longitude={hasPublicPoint ? listing.longitude ?? null : null} label={t('sections.location')} />
               </div>
               <div className="flex items-center justify-between mt-2">
                 <p className="text-[12.5px] text-ink2 leading-[1.55]">
-                  {t(listing.latitude != null && listing.longitude != null ? listing.location_verified ? 'location.reviewed' : 'location.saved' : 'location.approximate')}
+                  {t(hasPublicPoint ? listing.location_verified ? 'location.reviewed' : 'location.saved' : 'location.approximate')}
                 </p>
-                {listing.maps_url && <a href={listing.maps_url} target="_blank" rel="noopener noreferrer"
+                {listing.location_precision === 'exact' && listing.maps_url && <a href={listing.maps_url} target="_blank" rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-sea hover:underline">
                   {t('location.open_maps')} <ExternalLink size={12} />
                 </a>}
@@ -1429,7 +1436,7 @@ function PropertyDetailInner({ id: idProp, heading }: { id?: string; heading?: s
 
           {/* Submitter / Agent contact */}
           {viewingUrl && listing.status === 'active' && <ViewingRequest key={listing.id}
-            listingId={listing.id.toLowerCase()} title={listing.title} itineraryUrl={viewingUrl} />}
+            listingId={listing.id.toLowerCase()} title={publicIdentity.title} itineraryUrl={viewingUrl} />}
           {listing.status === 'active' && isInquiryPropertyContext(id, listing.id) && (
             <>
               <ListingBrochureDownload key={listing.id} listingId={listing.id} />
