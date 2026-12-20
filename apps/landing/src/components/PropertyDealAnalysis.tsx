@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLandingLanguage } from './I18nProvider'
 import { fetchListingById } from '../api/listings'
 import { propertyDealShareUrl, readPropertyDealFragment } from '../lib/propertyDealShare'
 import { applyDealPercentage, calculatePropertyDeal, changeDealCurrency, changeDealFinancing, createDealWorksheet, propertyDealComparisons, propertyFinancingComparisons, propertyDealMetricKeys, propertyDealContext,
@@ -9,6 +10,7 @@ import { applyDealPercentage, calculatePropertyDeal, changeDealCurrency, changeD
   type DealContext, type DealCurrency, type DealFinancing, type DealField, type DealScenario, type DealWorksheet } from '../lib/propertyDeal'
 
 export function PropertyDealAnalysis({ listingId }: { listingId: string }) {
+  const changeLanguage = useLandingLanguage()
   const { t, i18n } = useTranslation('property_deal')
   const [context, setContext] = useState<DealContext | null>(null)
   const [worksheet, setWorksheet] = useState<DealWorksheet | null>(null)
@@ -34,20 +36,20 @@ export function PropertyDealAnalysis({ listingId }: { listingId: string }) {
       const shared = readPropertyDealFragment(window.location.hash, listingId)
       setContext(value); setWorksheet(shared.state ?? createDealWorksheet(value))
       if (shared.invalid) setNotice('invalid_shared')
-      else if (shared.state) { setNotice('shared_restored'); if (shared.locale) void i18n.changeLanguage(shared.locale) }
+      else if (shared.state) { setNotice('shared_restored'); if (shared.locale) void changeLanguage(shared.locale) }
     }).catch(() => { if (!controller.signal.aborted) setError(true) })
     return () => { alive.current = false; controller.abort(); request.current?.abort() }
-  }, [listingId, i18n])
+  }, [listingId, changeLanguage])
   useEffect(() => {
     if (!context) return
     const restore = () => {
       const shared = readPropertyDealFragment(window.location.hash, listingId)
       if (shared.invalid) setNotice('invalid_shared')
-      else if (shared.state) { setWorksheet(shared.state); setNotice('shared_restored'); if (shared.locale) void i18n.changeLanguage(shared.locale) }
+      else if (shared.state) { setWorksheet(shared.state); setNotice('shared_restored'); if (shared.locale) void changeLanguage(shared.locale) }
     }
     window.addEventListener('hashchange', restore)
     return () => window.removeEventListener('hashchange', restore)
-  }, [context, listingId, i18n])
+  }, [context, listingId, changeLanguage])
   useEffect(() => { setManualLink('') }, [worksheet])
   const model = useMemo(() => worksheet ? calculatePropertyDeal(worksheet) : null, [worksheet])
   const comparisons = useMemo(() => worksheet ? propertyDealComparisons(worksheet) : [], [worksheet])

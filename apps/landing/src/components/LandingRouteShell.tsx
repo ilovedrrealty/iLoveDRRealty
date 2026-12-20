@@ -9,20 +9,22 @@ import Footer from './Footer'
 import GoogleAuthProvider from './GoogleAuthProvider'
 import LeadCaptureProvider from './LeadCaptureProvider'
 import I18nProvider from './I18nProvider'
+import { landingRouteLocale } from '../lib/landingLocale'
 import WebsiteSettingsProvider from './WebsiteSettingsProvider'
 import TrackingCapture from './TrackingCapture'
 import MeasurementPreferences from './MeasurementPreferences'
 
 export default function LandingRouteShell({ children, assistantEnabled }: { children: React.ReactNode; assistantEnabled: boolean }) {
   const pathname = usePathname()
+  const routeLocale = landingRouteLocale(pathname)
   if (!pathname || pathname.replace(/\/+$/, '') === '/newsletter') {
     // Keep action links outside measurement, chat, lead capture and OAuth.
-    return <I18nProvider>{children}</I18nProvider>
+    return <I18nProvider routeLocale={routeLocale}>{children}</I18nProvider>
   }
   return (
     <>
       <Suspense fallback={null}><TrackingCapture /></Suspense>
-      <I18nProvider>
+      <I18nProvider routeLocale={routeLocale}>
         <MeasurementPreferences />
         <WebsiteSettingsProvider>
           <GoogleAuthProvider>

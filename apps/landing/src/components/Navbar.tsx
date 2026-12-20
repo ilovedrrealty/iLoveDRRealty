@@ -11,6 +11,7 @@ import { getMe, logout } from '../api/auth'
 import { useTranslation } from 'react-i18next'
 import { isStandalonePage } from '../lib/constants'
 import { languagePair } from '../lib/seo'
+import { useLandingLanguage } from './I18nProvider'
 
 const _dashRaw = process.env.NEXT_PUBLIC_DASHBOARD_URL ?? 'https://app.ilovedrrealty.com'
 const DASHBOARD_URL = _dashRaw.startsWith('http') ? _dashRaw : `https://${_dashRaw}`
@@ -58,6 +59,7 @@ function Avatar({ me, size = 32 }: { me: Me; size?: number }) {
 }
 
 export function LanguageToggle() {
+  const changeLanguage = useLandingLanguage()
   const { i18n } = useTranslation()
   const pathname = usePathname() || '/'
   const go = useNav()
@@ -65,8 +67,7 @@ export function LanguageToggle() {
   const pair = languagePair(pathname)
 
   function pick(event: { preventDefault?: () => void } | undefined, lng: 'en' | 'es') {
-    i18n.changeLanguage(lng)
-    try { localStorage.setItem('ildr_lang', lng) } catch { /* Route switching still works without storage. */ }
+    void changeLanguage(lng)
     const article = pathname.match(/^\/(?:es\/)?article\/([^/]+)\/?$/)
     if (article) {
       event?.preventDefault?.()

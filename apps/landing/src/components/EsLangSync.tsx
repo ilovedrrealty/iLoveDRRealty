@@ -1,19 +1,11 @@
 'use client'
 import { useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useLandingLanguage } from './I18nProvider'
 
-// Dedicated language routes keep the client UI and stored preference aligned.
-// Existing Spanish routes default to es; the English article route passes en.
+// Dedicated routes are already rendered in their locale by the scoped provider.
+// Persist that choice through its React-state action, never a shared i18next store.
 export default function EsLangSync({ lang = 'es' }: { lang?: 'en' | 'es' }) {
-  const { i18n } = useTranslation()
-  useEffect(() => {
-    if (typeof document !== 'undefined') document.documentElement.lang = lang
-    if (!i18n.language.startsWith(lang)) i18n.changeLanguage(lang)
-    try {
-      localStorage.setItem('ildr_lang', lang)
-    } catch {
-      /* ignore */
-    }
-  }, [i18n, lang])
+  const changeLanguage = useLandingLanguage()
+  useEffect(() => { void changeLanguage(lang) }, [changeLanguage, lang])
   return null
 }

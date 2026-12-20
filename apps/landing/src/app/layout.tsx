@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const assistantEnabled = process.env.NEXT_PUBLIC_PUBLIC_ASSISTANT_ENABLED === 'true'
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en">
       <body>
         <LandingRouteShell assistantEnabled={assistantEnabled}>{children}</LandingRouteShell>
       </body>

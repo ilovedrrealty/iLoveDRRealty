@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useLandingLanguage } from '../components/I18nProvider'
 import { applyNewsletterAction, NEWSLETTER_CONSENT_TEXT, NewsletterRequestError, readNewsletterLink, type NewsletterAction } from '../api/newsletter'
 
 export default function NewsletterPreferences() {
+  const changeLanguage = useLandingLanguage()
   const { t, i18n } = useTranslation('blog')
   const tokenRef = useRef<string | null>(null)
   const initialized = useRef(false)
@@ -75,9 +77,9 @@ export default function NewsletterPreferences() {
     <main lang={language} className="min-h-screen bg-paper2 px-4 py-10 sm:py-16 font-sans">
       <div className="mx-auto max-w-md rounded-2xl border border-line bg-paper p-5 sm:p-8">
         <div className="mb-5 flex gap-4 text-sm text-sea" role="group" aria-label={t('newsletter.manage.language')}>
-          <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => { void i18n.changeLanguage('en') }}
+          <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => { void changeLanguage('en') }}
             className="min-h-11 cursor-pointer underline underline-offset-2 aria-pressed:font-bold">English</button>
-          <button type="button" lang="es" aria-pressed={language === 'es'} onClick={() => { void i18n.changeLanguage('es') }}
+          <button type="button" lang="es" aria-pressed={language === 'es'} onClick={() => { void changeLanguage('es') }}
             className="min-h-11 cursor-pointer underline underline-offset-2 aria-pressed:font-bold">Español</button>
         </div>
         <h1 className="mb-3 text-2xl font-bold text-ink">{t('newsletter.manage.heading')}</h1>

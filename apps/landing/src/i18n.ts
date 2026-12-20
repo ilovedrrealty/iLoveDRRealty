@@ -1,5 +1,4 @@
-import i18n from 'i18next'
-import { initReactI18next } from 'react-i18next'
+import { createInstance, type i18n } from 'i18next'
 
 import enCommon from './locales/en/common.json'
 import esCommon from './locales/es/common.json'
@@ -48,8 +47,10 @@ import esViewingRequest from './locales/es/viewing_request.json'
 import enPublicAssistant from './locales/en/public_assistant.json'
 import esPublicAssistant from './locales/es/public_assistant.json'
 
-i18n.use(initReactI18next).init({
-  resources: {
+export type LandingLocale = 'en' | 'es'
+export type LandingTranslations = Partial<Record<LandingLocale, Record<string, Record<string, string>>>>
+
+const resources = {
     en: {
       common: enCommon,
       landing: enLanding,
@@ -100,12 +101,30 @@ i18n.use(initReactI18next).init({
       viewing_request: esViewingRequest,
       public_assistant: esPublicAssistant,
     },
-  },
-  lng: 'en',
-  fallbackLng: 'en',
-  ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'property_deal', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals', 'viewing_request', 'public_assistant'],
-  defaultNS: 'common',
-  interpolation: { escapeValue: false },
-})
+  }
 
-export default i18n
+/** Each mounted provider owns its resource store; SSR requests never share language or CMS copy. */
+export function createLandingI18n(locale: LandingLocale, translations: LandingTranslations = {}): i18n {
+  const instance = createInstance()
+  void instance.init({
+    resources: structuredClone(resources),
+    lng: locale,
+    fallbackLng: 'en',
+    supportedLngs: ['en', 'es'],
+    initAsync: false,
+    ns: ['common', 'landing', 'home_showcase', 'auth', 'footer', 'search', 'buying', 'selling', 'contact', 'blog', 'team', 'calculator', 'property_deal', 'not_found', 'verify', 'property_detail', 'lead_capture', 'rentals', 'get_started', 'professionals', 'viewing_request', 'public_assistant'],
+    defaultNS: 'common',
+    interpolation: { escapeValue: false },
+    react: { useSuspense: false },
+  })
+  for (const language of ['en', 'es'] as const) {
+    for (const [namespace, entries] of Object.entries(translations?.[language] ?? {})) {
+      if (!Object.prototype.hasOwnProperty.call(resources[language], namespace)) continue
+      for (const [path, text] of Object.entries(entries ?? {})) {
+        if (typeof text !== 'string' || !path || path.split('.').some(part => ['__proto__', 'constructor', 'prototype'].includes(part))) continue
+        instance.addResource(language, namespace, path, text)
+      }
+    }
+  }
+  return instance
+}

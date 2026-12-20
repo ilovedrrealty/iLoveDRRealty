@@ -2,6 +2,7 @@
 import { useNav } from '../hooks/useNav'
 import { Suspense, createContext, useContext, useId, useState, useMemo, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useLandingLanguage } from '../components/I18nProvider'
 import { PropertyDealAnalysis } from '../components/PropertyDealAnalysis'
 import { useTranslation } from 'react-i18next'
 import { ROI_TAX_SOURCES, ROI_PAYBACK_SCALE_YEARS, ROI_PAYBACK_TICKS, calculateRoi, copyRoiLink, isRoiState, readRoiFragment, roiNetBar, roiSimplePaybackScale, roiWhatsAppUrl, type RoiLocale, type RoiState } from '../lib/roiCalculator'
@@ -133,6 +134,7 @@ function CalculatorRoute() {
 }
 
 function StandaloneCalculator() {
+  const changeLanguage = useLandingLanguage()
   const go = useNav()
   const { t, i18n } = useTranslation('calculator')
   const [scenario, setScenario] = useState<Scenario>('rent')
@@ -226,13 +228,13 @@ function StandaloneCalculator() {
       setRent(value.rent); setOccupancy(value.occupancy); setRentGrowth(value.rentGrowth); setPropTaxPct(value.propTaxPct)
       setMgmtPct(value.mgmtPct); setMaintPct(value.maintPct); setInsPct(value.insPct); setConfoturYrs(value.confoturYrs); setAppRate(value.appRate)
       setFlipHoldingMonths(value.flipHoldingMonths); setFlipResalePct(value.flipResalePct); setFlipSellingPct(value.flipSellingPct)
-      void i18n.changeLanguage(value.locale).then(() => {
+      void changeLanguage(value.locale).then(() => {
         if (alive.current && turn === revision) { setSharedReady(true); setExportStatus('export.restored') }
       }).catch(() => { if (alive.current && turn === revision) { setInvalidShared(true); setSharedReady(true) } })
     }
     restore(); window.addEventListener('hashchange', restore)
     return () => { alive.current = false; revision++; window.removeEventListener('hashchange', restore) }
-  }, [i18n])
+  }, [changeLanguage])
 
   const whatsapp = useMemo(() => model ? roiWhatsAppUrl(assumptions, i18n.getFixedT(locale, 'calculator')) : '', [model, assumptions, i18n, locale])
   const exportPdf = async () => {
