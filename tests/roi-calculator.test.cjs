@@ -84,6 +84,9 @@ for (const language of ['en', 'es']) {
         react: fixtureReact, '../hooks/useNav': { useNav: () => () => {} }, '../lib/roiCalculator': roi,
         'next/navigation': { useSearchParams: () => new URLSearchParams() },
         '../components/PropertyDealAnalysis': { PropertyDealAnalysis: () => { throw new Error('Property route selected in standalone fixture') } },
+        // These SSR label cases do not dispatch language actions. The real
+        // scoped provider is exercised by landing-i18n-isolation.test.cjs.
+        '../components/I18nProvider': { useLandingLanguage: () => async () => {} },
       }).default
       const html = renderToStaticMarkup(React.createElement(I18nextProvider, { i18n }, React.createElement(React.Fragment, null, React.createElement(Calculator), React.createElement(Calculator))))
       const expected = [

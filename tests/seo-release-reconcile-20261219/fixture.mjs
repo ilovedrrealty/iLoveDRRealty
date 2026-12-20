@@ -49,9 +49,10 @@ function mapFor(items){const mapped=items.filter(r=>r.service_area_ids.includes(
 
 let mapErrorResponses=0
 let propertySnapshot=0,locationSnapshot=0
+let settingsReads=0
 let stopping=false,refused=0,malformed=0,reads=0,non_get=0
 const requests=[]
-const professionalReads=[],detailReads=[]; const snapshot=()=>({refused,malformed,reads,non_get,requests,professional_reads:professionalReads,detail_reads:detailReads,map_error_responses:mapErrorResponses})
+const professionalReads=[],detailReads=[]; const snapshot=()=>({refused,malformed,reads,non_get,requests,settings_reads:settingsReads,professional_reads:professionalReads,detail_reads:detailReads,map_error_responses:mapErrorResponses})
 function json(res,status,value){const raw=Buffer.from(JSON.stringify(value));res.writeHead(status,{'Content-Type':'application/json','Content-Length':raw.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(raw)}
 function decimal(value){check(/^[0-9]{1,10}(?:\.[0-9]{1,8})?$/.test(value));const[w,f='']=value.split('.');return BigInt(w)*100000000n+BigInt(f.padEnd(8,'0'))}
 function matched(params){
@@ -85,7 +86,7 @@ const api=createServer(async(req,res)=>{try{
  reads++;check(reads<=2000)
  if(p==='/health'){json(res,200,{owned:true});return}
  if(p==='/auth/me'){if(origin==='http://127.0.0.1:4175')json(res,200,{id:professionalId(99),user_code:9100,email:'synthetic@example.invalid',role:'realtor',display_name:'Synthetic Realtor',email_verified:true,status:'active'});else json(res,401,{detail:'Not authenticated'});return}
- if(p==='/site/settings'){json(res,200,{version:0,settings:{translations:{en:{},es:{}}}});return}
+ if(p==='/site/settings'){settingsReads++;json(res,200,{version:0,settings:{translations:{en:{common:{'auth.signup':'OWNED Join EN'}},es:{common:{'auth.signup':'OWNED Registro ES'}}}}});return}
  if(p==='/site/editorial'||p.startsWith('/site/editorial/')){json(res,404,{detail:'Not found'});return}
  if(p==='/saved-homes/mine'){json(res,401,{detail:'Not authenticated'});return}
 

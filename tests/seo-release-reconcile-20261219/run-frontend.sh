@@ -93,7 +93,7 @@ run_node install 500 bridge env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp C
  node /usr/local/lib/node_modules/npm/bin/npm-cli.js ci --ignore-scripts --no-audit --no-fund --include=dev --include=optional
 run_node focused 300 none env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp CI=true \
  node --max-old-space-size=256 --test --test-concurrency=1 --test-reporter=tap \
- tests/seo-release-reconcile.test.cjs tests/listing-export.test.cjs tests/blog-articles.test.cjs tests/development-inventory-public.test.cjs \
+ tests/seo-release-reconcile.test.cjs tests/landing-i18n-isolation.test.cjs tests/newsletter.test.cjs tests/listing-export.test.cjs tests/blog-articles.test.cjs tests/development-inventory-public.test.cjs \
  tests/search-area-overview.test.cjs tests/search-map.test.cjs tests/public-search-dimensions.test.cjs tests/property-fact-filters.test.cjs tests/contact-actions.test.cjs \
  tests/signup-interests-viewing-request.test.cjs tests/signup-viewing-api.test.cjs tests/signup-international-phone.test.cjs tests/property-deal.test.cjs tests/roi-calculator.test.cjs tests/public-image-url.test.cjs \
  tests/professional-contact-channels.test.cjs tests/professionals-contract.test.cjs tests/directory-map.test.cjs tests/contact-export.test.cjs tests/project-creation-continuity.test.cjs

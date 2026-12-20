@@ -8,6 +8,7 @@ const ID='18e0b859-d0d9-4e38-bbe0-448d332735b2',INACTIVE='40000000-0000-4000-800
 const check=(v,r)=>{if(!v)throw Error(r)},emit=(k,v)=>writeSync(1,'RECONCILE_BROWSER_'+k+' '+JSON.stringify(v)+'\n')
 const contexts=[],closed=new Set(),journeys=[],screenshots=[],geometries=[],samples=[]
 const consented=new WeakSet()
+const cmsSignup={en:'OWNED Join EN',es:'OWNED Registro ES'}
 let facts,browser,page,stage='source',step='initial',unexpected=0,writes=0,pageErrors=0,externalNavigation=0,blocked=0
 const boundary=()=>({unexpected_requests:unexpected,writes,page_errors:pageErrors,external_navigation:externalNavigation,blocked_external_reads:blocked,unknown:samples})
 async function ledger(){const r=await fetch(API+'/__ci/ledger',{headers:{'X-Owned-Fixture':facts.nonce},signal:AbortSignal.timeout(3000)});check(r.status===200,'LEDGER');return r.json()}
@@ -21,9 +22,10 @@ async function capture(root,locale,width,view){
 }
 async function geometry(locale,width,view){const g=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));check(g.width===width&&g.scroll<=width+1,'PAGE_HORIZONTAL_CONTAINMENT');geometries.push({locale,width,view,...g})}
 async function consent(copy){if(consented.has(page.context()))return;const region=page.getByRole('region',{name:copy.tracking.heading,exact:true});await region.waitFor({state:'visible'});await region.getByRole('button',{name:copy.tracking.decline,exact:true}).click();consented.add(page.context())}
+async function navbarCMS(locale){await page.getByRole('button',{name:cmsSignup[locale],exact:true}).waitFor({state:'visible'})}
 async function contextFor(locale,width){
  const c=await browser.newContext({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390,timezoneId:'UTC',serviceWorkers:'block',acceptDownloads:true});contexts.push(c);c.setDefaultTimeout(16000);c.setDefaultNavigationTimeout(20000)
- c.on('page',p=>p.on('pageerror',e=>{pageErrors++;if(samples.length<8)samples.push({error:e.name,message:String(e.message).slice(0,200)})}))
+ c.on('page',p=>p.on('pageerror',e=>{pageErrors++;let path='[unowned]';try{const u=new URL(p.url());if([SITE,DASH].includes(u.origin))path=u.pathname}catch{}if(samples.length<8)samples.push({locale,width,stage,step,path,error:e.name,message:String(e.message).replace(/https?:\/\/[^\s"'<>]+/g,'[url]').slice(0,300)})}))
  await c.addInitScript(locale=>{if(['http://127.0.0.1:4176','http://127.0.0.1:4175'].includes(location.origin)){localStorage.setItem('ildr_lang',locale);Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true})}},locale)
  await c.route('**/*',async route=>{
   const r=route.request(),u=new URL(r.url()),m=r.method()
@@ -44,8 +46,9 @@ async function contextFor(locale,width){
 async function listMap(filters,start){return until(async()=>{const rows=(await ledger()).requests.slice(start),match=r=>Object.entries(filters).every(([k,v])=>JSON.stringify(r.query[k])===JSON.stringify([v]));const list=rows.findLast(r=>r.path==='/listings'&&match(r)),map=rows.findLast(r=>r.path==='/listings/map'&&match(r));if(!list||!map)return false;check(list.total===map.total&&JSON.stringify(list.ids)===JSON.stringify(map.ids),'LIST_MAP_PARITY');return{list,map}},'LIST_MAP_READY')}
 async function search(locale,width,c){
  step='search';const filters={seller_financing:'listed',gated_community:'listed',tax_exempt:'listed',construction_status:'pre_construction',baths:'2',min_area:'500',max_area:'2000',area_unit:'sqft'}
- const params=new URLSearchParams({...filters,purpose:'sale',type:'Villa',feature:'Oceanfront'}),start=(await ledger()).requests.length
+ const params=new URLSearchParams({...filters,purpose:'sale',type:'Villa',feature:'Oceanfront'}),initialLedger=await ledger(),start=initialLedger.requests.length
  await page.goto(SITE+'/search/?'+params,{waitUntil:'domcontentloaded'});await consent(c)
+ await navbarCMS(locale);check((await ledger()).settings_reads>initialLedger.settings_reads,'ACTUAL_CMS_READ_AND_SAME_LANGUAGE_COPY_UPDATE')
  const pair=await listMap(filters,start);check(pair.list.total===6&&pair.map.mapped_total===2&&pair.map.unmapped_total===4,'FULL_FILTER_MEMBERSHIP')
  if(width===390)await page.getByRole('button',{name:new RegExp('^'+c.search.filters+'(?: \\d+)?$')}).click()
  const panel=width===390?page.getByRole('dialog',{name:c.search.filters,exact:true}):page.getByRole('complementary',{name:c.search.filters,exact:true})
@@ -76,9 +79,29 @@ async function guide(locale,width,c){
  check((await page.locator('body').innerText()).includes('CONFOTUR'),'DR_GUIDE_VOCABULARY');await intro.locator('a[href="#buying-due-diligence"]').click();check(new URL(page.url()).hash==='#buying-due-diligence','GUIDE_ANCHOR_WORKS')
  await capture(intro,locale,width,'guide');await geometry(locale,width,'buying');return['complete_buyer_guide','guide_anchor_navigation','guide_geometry']
 }
-async function contact(width,c){
+async function contact(locale,width,c,allCopies){
  step='contact';await page.goto(SITE+'/contact/?type=sell',{waitUntil:'domcontentloaded'});await consent(c)
  await until(async()=>await page.locator('select').inputValue()==='Selling my property','SELLER_QUERY_ALIGNS_FORM_INTEREST')
+ await navbarCMS(locale)
+ const draftName='Owned retained contact draft',draftMessage='OWNED_CONTACT_DRAFT_REMAINS',contactURL=page.url()
+ await page.getByPlaceholder(c.contact.form.name_placeholder,{exact:true}).fill(draftName)
+ await page.locator('textarea').fill(draftMessage)
+ let currentLocale=locale
+ for(const target of [locale==='en'?'es':'en',locale]){
+  step='contact_language_'+target
+  const current=allCopies[currentLocale].landing,next=allCopies[target].landing
+  let languageLinks=page.getByRole('link',{name:target.toUpperCase(),exact:true})
+  if(width===390){await page.getByRole('button',{name:current.common.nav.open_menu,exact:true}).click();languageLinks=page.locator('#main-mobile-navigation').getByRole('link',{name:target.toUpperCase(),exact:true})}
+  await languageLinks.click()
+  await page.getByPlaceholder(next.contact.form.name_placeholder,{exact:true}).waitFor({state:'visible'})
+  await navbarCMS(target)
+  if(width===390)await page.getByRole('button',{name:next.common.nav.close_menu,exact:true}).click()
+  check(await page.getByPlaceholder(next.contact.form.name_placeholder,{exact:true}).inputValue()===draftName&&await page.locator('textarea').inputValue()===draftMessage&&await page.locator('select').inputValue()==='Selling my property','LANGUAGE_CHANGE_RETAINS_CONTACT_DRAFT')
+  check(await page.locator('input[type="checkbox"]').isChecked()===false&&page.url()===contactURL,'LANGUAGE_CHANGE_NO_CONSENT_OR_NAVIGATION')
+  currentLocale=target
+ }
+ await geometry(locale,width,'contact')
+ step='contact_actions'
  for(const id of ['whatsapp','call','directions']){
   const link=page.getByRole('link',{name:new RegExp('^'+c.contact.actions[id].action.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' · ')})
   check(await link.count()===1,'CONTACT_NAMED_ACTION');const href=await link.getAttribute('href')
@@ -87,7 +110,7 @@ async function contact(width,c){
   if(id==='directions'){const u=new URL(href);check(u.origin==='https://www.google.com'&&u.searchParams.get('query')==='Hotel Kaoba, Cabarete, Dominican Republic','CONTACT_MEETING_POINT')}
   await link.focus();check(await link.evaluate(e=>document.activeElement===e),'CONTACT_KEYBOARD_FOCUS')
  }
- check(page.url()===SITE+'/contact/?type=sell','CONTACT_NO_SEND_OR_NAVIGATION');return['seller_query_form_alignment','approved_contact_actions','contact_keyboard_without_send']
+ check(page.url()===SITE+'/contact/?type=sell','CONTACT_NO_SEND_OR_NAVIGATION');return['seller_query_form_alignment','contact_draft_language_retention','approved_contact_actions','contact_keyboard_without_send']
 }
 async function location(locale,c){
  step='seo_location';const path=locale==='es'?'/es/bienes-raices/cabarete/':'/real-estate/cabarete/'
@@ -136,13 +159,14 @@ async function seoRuntime(){
 try{
  check(process.platform==='linux'&&process.env.GITHUB_ACTIONS==='true'&&process.env.GITHUB_REPOSITORY==='ilovedrrealty/iLoveDRRealty','HOSTED_ONLY');facts=JSON.parse(await readFile('/browser-run/owned.json','utf8'));check(facts.scope==='owned-seo-release-reconcile-20261219','SOURCE')
  const seo=await seoRuntime();browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']})
- for(const locale of ['en','es']){const copies=JSON.parse(await readFile('/browser-run/'+locale+'.json','utf8'));for(const width of [390,1280]){
-  stage=locale+'_'+width;const context=await contextFor(locale,width);page=await context.newPage();const c=copies.landing
+ const allCopies=Object.fromEntries(await Promise.all(['en','es'].map(async locale=>[locale,JSON.parse(await readFile('/browser-run/'+locale+'.json','utf8'))])))
+ for(const locale of ['en','es']){const copies=allCopies[locale];for(const width of [390,1280]){
+  stage=locale+'_'+width;const errorBefore=pageErrors,context=await contextFor(locale,width);page=await context.newPage();const c=copies.landing
   await page.addLocatorHandler(page.getByRole('dialog',{name:c.lead_capture.heading,exact:true}),async dialog=>{await dialog.getByRole('button',{name:c.lead_capture.close,exact:true}).click()},{times:8})
-  const checks=[...await search(locale,width,c),...await guide(locale,width,c),...await contact(width,c),...await location(locale,c),...await directory(locale,width,copies.dashboard)]
-  journeys.push({locale,width,checks,form_submissions:0,real_messages:0});await context.close();closed.add(context);page=null;emit('JOURNEY',{locale,width,status:'PASS'})
+  const checks=[...await search(locale,width,c),...await guide(locale,width,c),...await contact(locale,width,c,allCopies),...await location(locale,c),...await directory(locale,width,copies.dashboard)]
+  journeys.push({locale,width,checks,cms_copy_updated:true,contact_draft_retained:true,form_submissions:0,real_messages:0});await context.close();closed.add(context);page=null;emit('JOURNEY',{locale,width,functional_checks:'PASS',checks_completed:checks.length,page_errors_seen:pageErrors-errorBefore})
  }}
- const end=await ledger();check(end.refused===0&&end.malformed===0&&end.non_get===0,'FIXTURE_STRICT_BOUNDARY');check(unexpected===0&&writes===0&&pageErrors===0&&externalNavigation===0,'BROWSER_STRICT_BOUNDARY');check(contexts.length===4&&closed.size===4&&journeys.length===4&&screenshots.length===8&&geometries.length===12,'FINITE_SCOPE')
+ const end=await ledger();check(end.refused===0&&end.malformed===0&&end.non_get===0,'FIXTURE_STRICT_BOUNDARY');check(unexpected===0&&writes===0&&pageErrors===0&&externalNavigation===0,'BROWSER_STRICT_BOUNDARY');check(contexts.length===4&&closed.size===4&&journeys.length===4&&screenshots.length===8&&geometries.length===16,'FINITE_SCOPE')
  const result={status:'PASS',frontend:facts.frontend,contexts:4,closed_contexts:4,journeys,screenshots,geometries,seo,SSR_Next:true,compiled_dashboard:true,native_backend_connected:false,real_provider_calls:0,visual_review_pending:true,boundary:boundary()}
  await writeFile('/synthetic-evidence/review.json',JSON.stringify(result),{flag:'wx',mode:0o600});emit('RESULT',result)
 }catch(e){emit('FAILURE',{stage,step,name:e.name,message:String(e.message).slice(0,700),boundary:boundary()});process.exitCode=1}

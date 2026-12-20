@@ -54,7 +54,7 @@ for name, version, digest in (
     assert json.loads((directory / 'package.json').read_bytes())['version'] == version
 for locale in ('en', 'es'):
     copy = {'landing': {name: json.loads((source / f'apps/landing/src/locales/{locale}/{name}.json').read_bytes())
-        for name in ('search', 'tracking', 'lead_capture', 'buying', 'contact')}}
+        for name in ('search', 'tracking', 'lead_capture', 'buying', 'contact', 'common')}}
     copy['dashboard'] = {'professionals': json.loads((source / f'apps/dashboard/src/locale/{locale}/professionals.json').read_bytes())}
     (target / f'{locale}.json').write_text(json.dumps(copy, ensure_ascii=False), encoding='utf-8')
 (target / 'owned.json').write_text(json.dumps({'scope': 'owned-seo-release-reconcile-20261219', 'nonce': nonce,

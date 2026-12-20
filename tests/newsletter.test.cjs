@@ -76,6 +76,7 @@ function interactive(file, api, browser = {}, language = 'en', overrides = {}) {
       const active = typeof language === 'string' ? language : language.value
       return { t: key => Object.hasOwn(overrides, key) ? overrides[key] : fixedT(active)(key), i18n: { language: active, changeLanguage: () => {} } }
     } },
+    '../components/I18nProvider': { useLandingLanguage: () => async next => { if (typeof language !== 'string') language.value = next } },
     '../api/newsletter': { ...load('api/newsletter.ts'), ...api },
   }, { window: browser }).default
   return {
@@ -494,6 +495,7 @@ test('action links stay outside third-party features and outside the sitemap', (
       './GoogleAuthProvider': { __esModule: true, default: forbidden },
       './LeadCaptureProvider': { __esModule: true, default: forbidden },
       './I18nProvider': { __esModule: true, default: Provider },
+      '../lib/landingLocale': load('lib/landingLocale.ts'),
       './WebsiteSettingsProvider': { __esModule: true, default: forbidden },
       './TrackingCapture': { __esModule: true, default: forbidden },
       './MeasurementPreferences': { __esModule: true, default: forbidden },
@@ -520,6 +522,7 @@ test('normal routes preserve the current assistant prop and exactly one OFF-only
       './GoogleAuthProvider': { __esModule: true, default: Provider },
       './LeadCaptureProvider': { __esModule: true, default: props => { assistant.push(props.assistantEnabled); return props.children } },
       './I18nProvider': { __esModule: true, default: Provider },
+      '../lib/landingLocale': load('lib/landingLocale.ts'),
       './WebsiteSettingsProvider': { __esModule: true, default: Provider },
       './TrackingCapture': { __esModule: true, default: () => null },
       './MeasurementPreferences': { __esModule: true, default: () => null },

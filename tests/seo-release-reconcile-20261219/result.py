@@ -23,11 +23,11 @@ def validate():
   result=rows[0];assert result['status']=='PASS' and result['frontend']==os.environ['GITHUB_SHA']
   pairs={(locale,width) for locale in ('en','es') for width in (390,1280)}
   assert result['contexts']==result['closed_contexts']==4 and len(result['journeys'])==4
-  checks={'search_facts_dimensions','list_map_parity','map_aggregate_fallback','pan_zoom_keyboard_local','coordinate_privacy','explicit_area_selection','complete_buyer_guide','guide_anchor_navigation','guide_geometry','seller_query_form_alignment','approved_contact_actions','contact_keyboard_without_send','SSR_canonical_hreflang','hydrated_Spanish_html','compiled_dashboard_contact_filter','draft_apply_list_map_parity','selected_public_CSV'}
+  checks={'search_facts_dimensions','list_map_parity','map_aggregate_fallback','pan_zoom_keyboard_local','coordinate_privacy','explicit_area_selection','complete_buyer_guide','guide_anchor_navigation','guide_geometry','seller_query_form_alignment','contact_draft_language_retention','approved_contact_actions','contact_keyboard_without_send','SSR_canonical_hreflang','hydrated_Spanish_html','compiled_dashboard_contact_filter','draft_apply_list_map_parity','selected_public_CSV'}
   assert {(r['locale'],r['width']) for r in result['journeys']}==pairs
-  for row in result['journeys']:assert set(row['checks'])==checks and len(row['checks'])==len(checks) and row['form_submissions']==row['real_messages']==0
+  for row in result['journeys']:assert set(row['checks'])==checks and len(row['checks'])==len(checks) and row['cms_copy_updated'] is True and row['contact_draft_retained'] is True and row['form_submissions']==row['real_messages']==0
   assert len(result['screenshots'])==8 and {(r['locale'],r['width'],r['view']) for r in result['screenshots']}=={(locale,width,view) for locale,width in pairs for view in ('map','guide')}
-  assert len(result['geometries'])==12 and {(r['locale'],r['width'],r['view']) for r in result['geometries']}=={(locale,width,view) for locale,width in pairs for view in ('search','buying','directory')}
+  assert len(result['geometries'])==16 and {(r['locale'],r['width'],r['view']) for r in result['geometries']}=={(locale,width,view) for locale,width in pairs for view in ('search','buying','contact','directory')}
   for row in result['geometries']:assert row['scroll']<=row['width']+1
   seo=result['seo'];assert seo['spanish_initial_html_lang'] in ('en','es')
   assert set(seo['freshness'])=={'property','location_en','location_es'}

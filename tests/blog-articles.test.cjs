@@ -250,8 +250,8 @@ test('actual route functions agree on static paths, localized metadata, canonica
 test('the actual language toggle navigates article URLs to the selected language and preserves ordinary-page behavior', () => {
   for (const pathname of ['/article/can-canadians-buy/', '/es/article/living-cabarete-sosua/', '/team/']) {
     for (const selected of ['en', 'es']) {
-      for (const storageAvailable of [true, false]) {
-        const pushed = [], changed = [], saved = []
+      {
+        const pushed = [], changed = []
         const nav = sourceModule(path.join(app, 'hooks/useNav.ts'), {
           'next/navigation': { useRouter: () => ({ push: value => pushed.push(value) }) },
         })
@@ -263,17 +263,14 @@ test('the actual language toggle navigates article URLs to the selected language
           '../hooks/useNav': nav, '../design': design, react: React,
           'lucide-react': {}, '../api/auth': {}, '../lib/constants': {},
           '../lib/seo': sourceModule(path.join(app, 'lib/seo.ts')),
-          'react-i18next': { useTranslation: () => ({ i18n: { language: selected === 'en' ? 'es' : 'en', changeLanguage: value => changed.push(value) } }) },
-        }, { process: { env: {} }, localStorage: { setItem: (...args) => {
-          saved.push(args)
-          if (!storageAvailable) throw new Error('Synthetic unavailable preference storage')
-        } } })
+          './I18nProvider': { useLandingLanguage: () => async value => { changed.push(value) } },
+          'react-i18next': { useTranslation: () => ({ i18n: { language: selected === 'en' ? 'es' : 'en', changeLanguage: () => assert.fail('Navigation must use the scoped React language action') } }) },
+        }, { process: { env: {} } })
         const toggle = Navbar.LanguageToggle()
         const button = nodes(toggle).find(n => (n.type === 'a' || n.type === 'button') && visibleText(n) === selected.toUpperCase())
         assert.ok(button)
         button.props.onClick()
         assert.deepEqual(changed, [selected])
-        assert.deepEqual(saved, [['ildr_lang', selected]])
         const match = pathname.match(/^\/(?:es\/)?article\/([^/]+)\/?$/)
         assert.deepEqual(pushed, match ? [`/${selected === 'es' ? 'es/article' : 'article'}/${match[1]}`] : [])
       }
@@ -281,15 +278,14 @@ test('the actual language toggle navigates article URLs to the selected language
   }
 })
 
-test('the actual route-language synchronizer aligns navigation labels with an explicit English or default Spanish article', () => {
+test('the actual route-language synchronizer delegates an explicit English or default Spanish article to the scoped provider', () => {
   for (const lang of ['en', 'es']) {
-    const changed = [], saved = []
+    const changed = []
     const Sync = sourceModule(path.join(app, 'components/EsLangSync.tsx'), {
       react: { useEffect: effect => effect() },
-      'react-i18next': { useTranslation: () => ({ i18n: { language: lang === 'en' ? 'es' : 'en', changeLanguage: value => changed.push(value) } }) },
-    }, { localStorage: { setItem: (...args) => saved.push(args) } }).default
+      './I18nProvider': { useLandingLanguage: () => async value => { changed.push(value) } },
+    }).default
     assert.equal(Sync(lang === 'en' ? { lang } : {}), null)
     assert.deepEqual(changed, [lang])
-    assert.deepEqual(saved, [['ildr_lang', lang]])
   }
 })
