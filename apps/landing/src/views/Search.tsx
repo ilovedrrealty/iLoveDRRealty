@@ -15,6 +15,7 @@ import { emptySearchFacts, validSearchFacts, type SearchFacts } from '../data/se
 import { FEATURES } from '../data/searchData'
 import { defaultSearchFilters, readSearchFilters, writeSearchFilters, type SearchFilters } from '../data/searchFilters'
 import { parseSpatialSearch, serializeSpatialSearch, type SpatialSearch } from '../data/spatialSearch'
+import { AREA_VERSION, AREA_ASSOCIATION_VERSION, readCanonicalAreaQuery } from '../lib/canonicalAreas'
 import { useTranslation } from 'react-i18next'
 
 type TagTone = 'sand' | 'coral' | 'sea' | 'gold' | 'green'
@@ -186,7 +187,10 @@ export default function Search() {
   const queryString = searchParams.toString()
   const [filters, setFilters] = useState(() => readSearchFilters(new URLSearchParams(queryString)))
   const filtersRef = useRef(filters)
-  const { page, purpose, types, locations, minPrice, maxPrice, beds, dimensions, dimensionsInvalid, facts, factsInvalid, minROI, rentalPeriod, sort, spatial, spatialInvalid } = filters
+  const { page, purpose, types, locations, minPrice, maxPrice, beds, dimensions, dimensionsInvalid, facts, factsInvalid, minROI, rentalPeriod, sort, spatial, spatialInvalid, areaId, areaMatch, areaInvalid: storedAreaInvalid } = filters
+  const routeArea = readCanonicalAreaQuery(new URLSearchParams(queryString)), canonicalArea = routeArea.area
+  const canonicalRouteReady = storedAreaInvalid === routeArea.invalid && areaId === (canonicalArea?.id ?? null) && areaMatch === routeArea.matchMode
+  const areaInvalid = storedAreaInvalid || routeArea.invalid
   const amenities = useMemo(() => new Set(filters.amenities), [filters.amenities])
   const [listingResult, setListingResult] = useState<{ scope: string; page: ListingsPage | null } | null>(null)
   const [alsoLike, setAlsoLike] = useState<Listing[]>([])
@@ -244,7 +248,7 @@ export default function Search() {
     const validated = encoded && parseSpatialSearch(encoded)
     if (value && !validated) return
     setHovered(null)
-    changeFilters({ spatial: validated || null, spatialInvalid: false })
+    changeFilters({ spatial: validated || null, spatialInvalid: false, areaId: null, areaInvalid: false })
   }
   const setPage = (value: number | ((previous: number) => number)) =>
     changeFilters({ page: typeof value === 'function' ? value(filtersRef.current.page) : value }, false)
@@ -287,7 +291,7 @@ export default function Search() {
     return () => { document.body.style.overflow = previous }
   }, [filtersOpen])
 
-  const requestQuery = spatialInvalid || dimensionsInvalid || factsInvalid ? null : JSON.stringify({
+  const requestQuery = !canonicalRouteReady || spatialInvalid || dimensionsInvalid || factsInvalid || areaInvalid ? null : JSON.stringify({
     page, pageSize: PAGE_SIZE, purpose,
     types: types.length ? types : undefined,
     locations: locations.length ? locations : undefined,
@@ -303,11 +307,15 @@ export default function Search() {
     ...facts,
     sort, priceCurrency: 'USD', usdToDop: dopRate, rentalPeriod,
     spatial: spatial ? serializeSpatialSearch(spatial) : undefined,
+    area: canonicalArea ? { id: canonicalArea.id, parentId: canonicalArea.parentId, level: canonicalArea.level } : undefined,
+    areaVersion: canonicalArea ? AREA_VERSION : undefined,
+    areaMatch: canonicalArea ? routeArea.matchMode : undefined,
+    areaAssociationVersion: canonicalArea && routeArea.matchMode ? AREA_ASSOCIATION_VERSION : undefined,
   })
   const activeResult = requestQuery && listingResult?.scope === requestQuery ? listingResult : null
   const listings = activeResult?.page?.items ?? EMPTY_LISTINGS
   const total = activeResult?.page?.total ?? 0
-  const loading = !spatialInvalid && !dimensionsInvalid && !factsInvalid && !activeResult
+  const loading = !spatialInvalid && !dimensionsInvalid && !factsInvalid && !areaInvalid && (!canonicalRouteReady || !activeResult)
   const error = activeResult?.page === null
   const mapScope = requestQuery ? JSON.stringify({ ...JSON.parse(requestQuery), page: undefined, pageSize: undefined, sort: undefined }) : ''
   const currentMap = mapScope && mapResult.scope === mapScope
@@ -341,7 +349,7 @@ export default function Search() {
 
   const suggestionLocations = JSON.stringify(locations)
   const suggestionFacts = JSON.stringify(facts)
-  const hasSpatialSelection = Boolean(spatial || spatialInvalid)
+  const hasSpatialSelection = Boolean(spatial || spatialInvalid || canonicalArea || areaInvalid)
   useEffect(() => {
     if (hasSpatialSelection || !listings.length) { setAlsoLike(EMPTY_LISTINGS); return }
     const controller = new AbortController()
@@ -369,6 +377,7 @@ export default function Search() {
   const locationLabel = locations.length > 2 ? t('selected_locations', { count: locations.length }) : locations.length ? locations.join(', ') : null
   const spatialLabel = spatial?.kind === 'radius' ? t('spatial.active_radius', { km: spatial.km })
     : spatial?.kind === 'polygon' ? t('spatial.active_polygon') : null
+  const canonicalLabel = canonicalArea ? t('canonical_area.active', { name: canonicalArea.name }) : null
   const chips: { label: string; clear: () => void }[] = []
   if (!factsInvalid) {
     for (const key of ['sellerFinancing', 'gatedCommunity', 'taxBenefit'] as const) {
@@ -377,6 +386,7 @@ export default function Search() {
     if (facts.constructionStatus) chips.push({ label: t('facts.constructionStatus') + ': ' + t('facts.' + facts.constructionStatus), clear: () => setFacts({ ...facts, constructionStatus: '' }) })
   }
   if (spatialLabel) chips.push({ label: spatialLabel, clear: () => setSpatial(null) })
+  if (canonicalLabel) chips.push({ label: canonicalLabel, clear: () => changeFilters({ areaId: null, areaInvalid: false }) })
   if (purpose !== 'sale') chips.push({ label: purpose === 'rent' ? t('chips.rent') : t('chips.investment'), clear: () => setPurpose('sale') })
   types.forEach(type => chips.push({ label: t(`sidebar.type_${type.toLowerCase()}`), clear: () => setTypes(types.filter(value => value !== type)) }))
   if (beds !== 'any') chips.push({ label: t('chip_beds', { beds }), clear: () => setBeds('any') })
@@ -407,12 +417,12 @@ export default function Search() {
       <SearchFilterSidebar {...filterProps} />
 
       {/* ===== CENTER: RESULTS ===== */}
-      <main className="min-w-0">
+      <main className="min-w-0" data-canonical-area={canonicalArea?.id ?? ''} data-area-results-state={areaInvalid ? 'invalid' : error ? 'error' : loading ? 'loading' : 'ready'}>
         <div className="flex items-start justify-between flex-wrap gap-3 mb-3.5">
           <h2 className="font-sans text-5 sm:text-6.5 font-semibold text-ink leading-[1.1] m-0">
-            {t('results_count', { count: total })}{' '}
+            {canonicalArea && (loading || error) ? t(error ? 'canonical_area.unavailable' : 'canonical_area.loading') : areaInvalid ? t('canonical_area.invalid_url') : t('results_count', { count: total })}{' '}
             <span className="text-dim text-3.25 sm:text-3.75 font-sans font-normal">
-              {spatialLabel || (locationLabel ? t('location_in', { region: locationLabel }) : t('location_across'))}
+              {canonicalLabel || spatialLabel || (locationLabel ? t('location_in', { region: locationLabel }) : t('location_across'))}
             </span>
           </h2>
           <div className="flex items-center gap-2 flex-wrap">
@@ -465,8 +475,11 @@ export default function Search() {
           </div>
         )}
 
-        {excludedUnlocated > 0 && <p role="status" className="mb-4 text-sm text-dim">{t('spatial.excluded', { count: excludedUnlocated })}</p>}
-        {factsInvalid ? (
+        {canonicalArea ? <p data-testid="canonical-area-coverage" className="mb-4 text-sm text-dim">{t(routeArea.matchMode ? 'canonical_area.recorded_coverage' : 'canonical_area.coverage')} {t('canonical_area.version_note')}</p> : null}
+        {excludedUnlocated > 0 && !canonicalArea && <p role="status" className="mb-4 text-sm text-dim">{t('spatial.excluded', { count: excludedUnlocated })}</p>}
+        {areaInvalid ? (
+          <div role="alert" className="p-8 text-center border border-line rounded-2xl"><p>{t('canonical_area.invalid_url')}</p><button type="button" onClick={() => changeFilters({ areaId: null, areaInvalid: false })} className="mt-3 rounded-full bg-coral px-5 py-2 text-white">{t('canonical_area.clear')}</button></div>
+        ) : factsInvalid ? (
           <div role="alert" className="p-8 text-center border border-line rounded-2xl">
             <p>{t('facts.invalid_url')}</p>
             <button type="button" onClick={() => setFacts(emptySearchFacts())} className="mt-3 rounded-full border border-line px-4 py-2 text-sm font-semibold">{t('facts.clear')}</button>
@@ -483,7 +496,7 @@ export default function Search() {
           </div>
         ) : error ? (
           <div role="alert" className="p-8 text-center border border-line rounded-2xl">
-            <p>{t(spatial ? 'spatial.unavailable' : 'load_error')}</p>
+            <p>{t(canonicalArea ? 'canonical_area.unavailable' : spatial ? 'spatial.unavailable' : 'load_error')}</p>
             <button onClick={() => setRetry(value => value + 1)} className="mt-3 rounded-full bg-coral text-white px-5 py-2">{t('retry')}</button>
           </div>
         ) : loading ? (
@@ -535,7 +548,7 @@ export default function Search() {
         currency={currency}
         dopRate={dopRate}
         locations={locations}
-        locationLabel={spatialLabel || locationLabel}
+        locationLabel={canonicalLabel || spatialLabel || locationLabel}
         spatial={spatial}
         onSpatialChange={setSpatial}
         expanded={mapExpanded}

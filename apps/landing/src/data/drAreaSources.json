@@ -1,0 +1,98 @@
+{
+  "version": "codab-dom-v1-20261218-e20b2d75b52a",
+  "dataset": "https://data.humdata.org/dataset/cod-ab-dom",
+  "publisher": "Oficina Nacional de Estadística (source); OCHA Field Information Services Section / HDX (COD-AB publisher)",
+  "license": "CC BY3.0 IGO",
+  "licenseURL": "https://creativecommons.org/licenses/by/3.0/igo/legalcode",
+  "rawZipSha256": "e20b2d75b52ab7fbcf45b72f96430ef52c18f9fd6320d1e7198f9cf11a21df3c",
+  "metadataSha256": "5667e4ab9720feede83261f6d1baa3bd06284fea4ee283f975970ab18bd08edc",
+  "createdYear": 2017,
+  "validFrom": "2021-06-29",
+  "resourceUpdated": "2026-12-18",
+  "caution": {
+    "en": "Generalized exploration map derived from boundaries created2017, valid2021 and reviewed2026. It is not a cadastral survey or a claim of current legal boundaries. Counts use the full pinned source geometry on the server.",
+    "es": "Mapa de exploración generalizado a partir de límites creados en2017, válidos en2021 y revisados en2026. No es un levantamiento catastral ni afirma límites legales actuales. Los conteos usan la geometría completa fijada en el servidor."
+  },
+  "display": {
+    "2": {
+      "features": 32,
+      "originalPoints": 220333,
+      "displayPoints": 12028,
+      "components": 136,
+      "holes": 0,
+      "bytes": 278511,
+      "sha256": "45c6c123eddd5d0d665fc6248f4743bbbe9b0c25b9020d9f425fbcc445cd3b34"
+    },
+    "3": {
+      "features": 155,
+      "originalPoints": 445900,
+      "displayPoints": 21737,
+      "components": 264,
+      "holes": 3,
+      "bytes": 514196,
+      "sha256": "5ae39b9b7a830e1eebfa2a7733bd58ec6601772c9f54f9a3f4163674f0aeadec"
+    },
+    "4": {
+      "features": 386,
+      "originalPoints": 718447,
+      "displayPoints": 33493,
+      "components": 524,
+      "holes": 8,
+      "bytes": 810698,
+      "sha256": "712a4dcad7962f363826ef81c3780be135859ca91ddc9e03faab94352a4522b8"
+    }
+  },
+  "tourismProposalSha256": "b73c572fdc861b73602f6ed09be171fb83bd04d81e43c4a762cbf8d49a62b031",
+  "populationNote": "Existing ONE2022 province figures remain unchanged. No municipal/local population is inferred.",
+  "localDemographics": {
+    "sourceYear": 2022,
+    "sourceEdition": 2024,
+    "supplementSha256": "e25771122017c7d14d008600ed5cf7cea4d3a50b64acab4a633f96840411b205",
+    "sourceMethod": "Full indexed first-party ONE table visible in web search. Direct web PDF open failed; PDF bytes/page screenshot not read here. Separate indexed ONE basic report confirms municipality56982. No current-year estimate or boundary-population equivalence is claimed.",
+    "rows": [
+      {
+        "area_id": "DOM.003.002.007",
+        "source_area_name": "Municipio Sosúa",
+        "scope": "municipality",
+        "population": 56982,
+        "population_year": 2022,
+        "source_edition": 2024,
+        "source_url": "https://www.one.gob.do/media/g5ip2eb5/municipio-en-cifras-sos%C3%BAa.pdf#page=1",
+        "municipality_confirmation_url": "https://www.one.gob.do/media/mm1jqoas/informe-b%C3%A1sico-xcnpv-web.pdf#page=39"
+      },
+      {
+        "area_id": "DOM.003.002.007.001",
+        "source_area_name": "Sosúa",
+        "scope": "municipal_seat_area",
+        "population": 36035,
+        "population_year": 2022,
+        "source_edition": 2024,
+        "source_url": "https://www.one.gob.do/media/g5ip2eb5/municipio-en-cifras-sos%C3%BAa.pdf#page=1",
+        "municipality_confirmation_url": null
+      },
+      {
+        "area_id": "DOM.003.002.007.002",
+        "source_area_name": "Cabarete (D.M.)",
+        "scope": "municipal_district",
+        "population": 16148,
+        "population_year": 2022,
+        "source_edition": 2024,
+        "source_url": "https://www.one.gob.do/media/g5ip2eb5/municipio-en-cifras-sos%C3%BAa.pdf#page=1",
+        "municipality_confirmation_url": null
+      },
+      {
+        "area_id": "DOM.003.002.007.003",
+        "source_area_name": "Sabaneta de Yásica (D.M.)",
+        "scope": "municipal_district",
+        "population": 4799,
+        "population_year": 2022,
+        "source_edition": 2024,
+        "source_url": "https://www.one.gob.do/media/g5ip2eb5/municipio-en-cifras-sos%C3%BAa.pdf#page=1",
+        "municipality_confirmation_url": null
+      }
+    ],
+    "note": "UI-only supplement; canonical IDs, geometry version and count membership do not change. Other unknown local population stays unknown."
+  },
+  "upstreamSource": "https://www.one.gob.do/informaciones-cartograficas/shapefiles",
+  "derivedNotice": "Display-only geometry generalized by iLoveDRRealty at0.001degree tolerance; full canonical source geometry is retained by the separate API. Attribution does not imply endorsement."
+}

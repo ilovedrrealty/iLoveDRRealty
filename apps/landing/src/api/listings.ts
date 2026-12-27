@@ -1,6 +1,7 @@
 import { dimensionApiParams, type AreaUnit } from '../data/searchDimensions'
 import { factApiParams, type SearchFacts } from '../data/searchFacts'
 import client from './axios'
+import { AREA_MATCH, AREA_ASSOCIATION_VERSION, type AreaMatch } from '../lib/canonicalAreas'
 import type { Listing } from '../data/listings'
 import type { ListingMapData, MapBounds } from '../data/searchMap'
 import type { ListingRoomTour } from '../data/listingRoomTour'
@@ -163,6 +164,10 @@ function mapApiListing(l: ApiListing): Listing {
 }
 
 export interface ListingsQuery extends Partial<SearchFacts> {
+  area?: { id: string; parentId: string | null; level: 2 | 3 | 4 }
+  areaVersion?: string
+  areaMatch?: AreaMatch
+  areaAssociationVersion?: string
   page?: number
   pageSize?: number
   purpose?: 'sale' | 'rent' | 'investment'
@@ -210,6 +215,7 @@ export interface ListingsPage {
 }
 
 interface ApiListingPage {
+  applied_area?: unknown
   items: ApiListing[]
   total: number
   page: number
@@ -225,7 +231,26 @@ function spatialCoverage(spatial: string | undefined, excluded: unknown): number
   throw new Error('The property search API did not apply the requested map area')
 }
 
+function verifyAreaRequest(q: ListingsQuery): void {
+  const hasMode = q.areaMatch !== undefined || q.areaAssociationVersion !== undefined
+  if (!q.area && q.areaVersion === undefined && !hasMode) return
+  if (!q.area || typeof q.areaVersion !== 'string' || !q.areaVersion || q.spatial
+    || (hasMode && (q.areaMatch !== AREA_MATCH || q.areaAssociationVersion !== AREA_ASSOCIATION_VERSION))) throw new Error('AREA_SCOPE_UNAVAILABLE')
+}
+
+/** Area responses must prove the exact scope; old servers cannot silently return national results. */
+function verifyAreaScope(q: ListingsQuery, value: unknown): void {
+  verifyAreaRequest(q)
+  if (!q.area) return
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('AREA_SCOPE_UNAVAILABLE')
+  const row = value as Record<string, unknown>
+  const keys = q.areaMatch ? 'association_version,id,level,match_mode,parent_id,version' : 'id,level,parent_id,version'
+  if (Object.keys(row).sort().join(',') !== keys || row.id !== q.area.id || row.version !== q.areaVersion || row.parent_id !== q.area.parentId || row.level !== q.area.level
+    || (q.areaMatch && (row.match_mode !== q.areaMatch || row.association_version !== q.areaAssociationVersion))) throw new Error('AREA_SCOPE_UNAVAILABLE')
+}
+
 export async function fetchListings(q: ListingsQuery = {}): Promise<ListingsPage> {
+  verifyAreaRequest(q)
   const res = await client.get<ApiListingPage>('/listings', {
     signal: q.signal,
     params: {
@@ -250,8 +275,14 @@ export async function fetchListings(q: ListingsQuery = {}): Promise<ListingsPage
       usd_to_dop: q.usdToDop,
       rental_period: q.rentalPeriod,
       spatial: q.spatial,
+      area_id: q.area?.id,
+      area_version: q.areaVersion,
+      area_match: q.areaMatch,
+      area_association_version: q.areaAssociationVersion,
     },
   })
+  verifyAreaScope(q, res.data.applied_area)
+  if (q.area && (typeof res.data.total !== 'number' || !Number.isSafeInteger(res.data.total) || res.data.total < 0)) throw new Error('AREA_SCOPE_UNAVAILABLE')
   return {
     items: res.data.items.map(mapApiListing),
     total: res.data.total,
@@ -259,13 +290,14 @@ export async function fetchListings(q: ListingsQuery = {}): Promise<ListingsPage
     pageSize: res.data.page_size,
     medianPrice: res.data.median_price,
     avgRoi: res.data.avg_roi,
-    spatialExcludedUnlocated: spatialCoverage(q.spatial, res.data.spatial_excluded_unlocated),
+    spatialExcludedUnlocated: spatialCoverage(q.spatial ?? q.area?.id, res.data.spatial_excluded_unlocated),
   }
 }
 
 /** Reuses the card-search filter contract; map results never inherit its page. */
 export async function fetchListingMap(q: ListingsQuery, bounds?: MapBounds | null): Promise<ListingMapData> {
-  const res = await client.get<ListingMapData>('/listings/map', {
+  verifyAreaRequest(q)
+  const res = await client.get<ListingMapData & { applied_area?: unknown }>('/listings/map', {
     signal: q.signal,
     params: {
       purpose: q.purpose, type: q.type, types: q.types?.map(type => type.toLowerCase()),
@@ -274,12 +306,14 @@ export async function fetchListingMap(q: ListingsQuery, bounds?: MapBounds | nul
       ...factApiParams(q),
       beds: q.beds, min_roi: q.minRoi, features: q.features, exclude_ids: q.excludeIds,
       price_currency: q.priceCurrency, usd_to_dop: q.usdToDop, rental_period: q.rentalPeriod, spatial: q.spatial,
+      area_id: q.area?.id, area_version: q.areaVersion, area_match: q.areaMatch, area_association_version: q.areaAssociationVersion,
       ...bounds,
     },
   })
+  verifyAreaScope(q, res.data.applied_area)
   return {
     ...res.data,
-    spatial_excluded_unlocated: spatialCoverage(q.spatial, res.data.spatial_excluded_unlocated),
+    spatial_excluded_unlocated: spatialCoverage(q.spatial ?? q.area?.id, res.data.spatial_excluded_unlocated),
     items: res.data.items.map(item => ({ ...item, price: item.price == null ? null : Number(item.price) })),
   }
 }

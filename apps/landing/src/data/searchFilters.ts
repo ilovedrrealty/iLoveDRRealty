@@ -2,6 +2,7 @@ import { readSearchDimensions, writeSearchDimensions, type SearchDimensions } fr
 import { readSearchFacts, writeSearchFacts, type SearchFacts } from './searchFacts'
 import { FEATURES } from './searchData'
 import { parseSpatialSearch, serializeSpatialSearch, type SpatialSearch } from './spatialSearch'
+import { AREA_VERSION, AREA_MATCH, AREA_ASSOCIATION_VERSION, type AreaMatch, areaById, readCanonicalAreaQuery } from '../lib/canonicalAreas'
 
 export const PROPERTY_TYPES = ['Villa', 'Apartment', 'Condo', 'Land', 'Commercial']
 export type SearchPurpose = 'sale' | 'rent' | 'investment'
@@ -24,6 +25,9 @@ export interface SearchFilters {
   page: number
   spatial: SpatialSearch | null
   spatialInvalid: boolean
+  areaId: string | null
+  areaInvalid: boolean
+  areaMatch?: AreaMatch
 }
 
 const nonnegative = (value: string | null, fallback: number) => {
@@ -43,6 +47,7 @@ export function readSearchFilters(params: URLSearchParams): SearchFilters {
   const beds = params.get('beds') ?? 'any'
   const spatialValues = params.getAll('spatial')
   const spatial = spatialValues.length === 1 ? parseSpatialSearch(spatialValues[0]) : null
+  const canonical = readCanonicalAreaQuery(params)
   return {
     ...readSearchDimensions(params),
     ...readSearchFacts(params),
@@ -59,6 +64,9 @@ export function readSearchFilters(params: URLSearchParams): SearchFilters {
     page: Math.max(1, Math.min(1_000_000, Math.floor(nonnegative(params.get('page'), 1)))),
     spatial,
     spatialInvalid: spatialValues.length > 0 && !spatial,
+    areaId: canonical.area?.id ?? null,
+    areaInvalid: canonical.invalid,
+    ...(canonical.matchMode ? { areaMatch: canonical.matchMode } : {}),
   }
 }
 
@@ -82,6 +90,14 @@ export function writeSearchFilters(filters: SearchFilters, current = new URLSear
     params.delete('spatial')
     const spatial = filters.spatial && serializeSpatialSearch(filters.spatial)
     if (spatial) params.set('spatial', spatial)
+  }
+  if (!filters.areaInvalid) {
+    for (const key of [...params.keys()]) if (/^area_(?:id|version|match|association_version)(?:\[|$)/.test(key)) params.delete(key)
+    const area = areaById(filters.areaId)
+    if (area) {
+      params.set('area_id', area.id); params.set('area_version', AREA_VERSION)
+      if (filters.areaMatch === AREA_MATCH) { params.set('area_match', AREA_MATCH); params.set('area_association_version', AREA_ASSOCIATION_VERSION) }
+    }
   }
   return params
 }

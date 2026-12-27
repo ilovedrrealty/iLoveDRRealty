@@ -237,5 +237,15 @@
     "invalid_url": "Este enlace contiene un filtro del inmueble no válido o repetido. Corrígelo en Filtros o bórralo abajo.",
     "apply": "Aplicar datos del inmueble",
     "clear": "Borrar datos del inmueble"
+  },
+  "canonical_area": {
+    "active": "en {{name}} · área administrativa del mapa",
+    "loading": "Consultando resultados del área…",
+    "unavailable": "Los resultados del área solicitada no están disponibles. No se muestran resultados nacionales como sustituto.",
+    "invalid_url": "Este enlace contiene un área administrativa desconocida, repetida o incompatible, o la combina con un área dibujada.",
+    "clear": "Quitar área administrativa",
+    "coverage": "Solo pueden coincidir anuncios con ubicación pública verificada. Las ubicaciones desconocidas o privadas no se asignan a una provincia o área local.",
+    "recorded_coverage": "Incluye anuncios por su área registrada en este territorio y sus subdivisiones, o una ubicación pública revisada dentro del límite. Las ubicaciones exactas solo aparecen cuando son públicas. No se asignan áreas no reconocidas.",
+    "version_note": "El mapa de exploración generalizado usa una versión de límites históricos; no es un levantamiento catastral. Los resultados se actualizan al abrirlos."
   }
 }

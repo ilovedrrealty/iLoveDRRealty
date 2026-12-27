@@ -237,5 +237,15 @@
     "invalid_url": "This link has an invalid or repeated property-fact filter. Correct it in Filters or clear it below.",
     "apply": "Apply property facts",
     "clear": "Clear property facts"
+  },
+  "canonical_area": {
+    "active": "in {{name}} · administrative map area",
+    "loading": "Checking area results…",
+    "unavailable": "The requested area results are unavailable. No country-wide fallback is shown.",
+    "invalid_url": "This link has an unknown, repeated or unsupported administrative area, or mixes it with a drawn map area.",
+    "clear": "Clear administrative area",
+    "coverage": "Only listings with verified public map locations can match this area. Unknown or private locations are not assigned to a province or local area.",
+    "recorded_coverage": "Includes listings by their recorded area in this territory and its subdivisions, or a reviewed public map location within its boundary. Exact map locations appear only when public. Unrecognized area labels are not assigned.",
+    "version_note": "The generalized exploration map uses a versioned historical boundary source; it is not a cadastral survey. Results refresh when opened."
   }
 }
