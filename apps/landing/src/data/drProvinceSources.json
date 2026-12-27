@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "countryISO3": "DOM",
+  "territorialUnits": {
+    "total": 32,
+    "provinces": 31,
+    "nationalDistricts": 1
+  },
+  "population": {
+    "publisher": "Oficina Nacional de Estadística (ONE)",
+    "url": "https://www.one.gob.do/media/vw4cxetq/informe-general-xcnpv-version-digital.pdf#page=33",
+    "table": "Cuadro4",
+    "referenceYear": 2022,
+    "extraction": "Public web-search indexed primary-report table; direct official HTTP fetch blocked. All32 rows manually transcribed and total crosschecked.",
+    "crosscheckURL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=65",
+    "edition": "Informe General, VolumeI",
+    "countryTotal": 10773983,
+    "basicEditionMixed": false,
+    "basicEditionTotalNotUsed": 10771504
+  },
+  "area": {
+    "publisher": "Oficina Nacional de Estadística (ONE)",
+    "document": "X Censo2022 Informe General regional province cards",
+    "referenceYear": 2022,
+    "pages": [
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64
+    ],
+    "url": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf",
+    "precision": "Province card areas as published to0.01km²; not rounded Cuadro5 or geometry-derived areas.",
+    "extraction": "Manually transcribed public web-search indexed primary-report tables; direct HTTP unavailable.",
+    "regionLabelCorrection": "Page58 indexed title says CibaoNoreste, but its actual province group is CibaoNoroeste confirmed by Cuadro5p71 and official region codebook.",
+    "areaSumKm2": 48195.89,
+    "geometryDerived": false
+  },
+  "region": {
+    "publisher": "INFOTEP",
+    "referenceYear": 2026,
+    "url": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8",
+    "basis": "Ley345-22; all32 province memberships match ONE General2022 regional cards and10 totals.",
+    "framework": "Ley345-22",
+    "statisticReferenceYear": 2022,
+    "provinceRegionValuesMatchAll32": true,
+    "tenRegionalPopulationTotalsMatch": true,
+    "totals": [
+      {
+        "region": "Cibao Norte",
+        "provinceCodes": [
+          "09",
+          "18",
+          "25"
+        ],
+        "population2022": 1654092,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=67",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Cibao Sur",
+        "provinceCodes": [
+          "13",
+          "24",
+          "28"
+        ],
+        "population2022": 800908,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=69",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Cibao Nordeste",
+        "provinceCodes": [
+          "06",
+          "14",
+          "19",
+          "20"
+        ],
+        "population2022": 675895,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=70",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Cibao Noroeste",
+        "provinceCodes": [
+          "05",
+          "15",
+          "26",
+          "27"
+        ],
+        "population2022": 447033,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=71",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Valdesia",
+        "provinceCodes": [
+          "17",
+          "21",
+          "31"
+        ],
+        "population2022": 967282,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=72",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Enriquillo",
+        "provinceCodes": [
+          "03",
+          "04",
+          "10",
+          "16"
+        ],
+        "population2022": 404665,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=73",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "El Valle",
+        "provinceCodes": [
+          "02",
+          "07",
+          "22"
+        ],
+        "population2022": 549490,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=74",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Yuma",
+        "provinceCodes": [
+          "08",
+          "11",
+          "12"
+        ],
+        "population2022": 833143,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=76",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Higuamo",
+        "provinceCodes": [
+          "23",
+          "29",
+          "30"
+        ],
+        "population2022": 642777,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=77",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      },
+      {
+        "region": "Ozama",
+        "provinceCodes": [
+          "01",
+          "32"
+        ],
+        "population2022": 3798698,
+        "sumMatchesPublishedGeneralTotal": true,
+        "generalReportTable5URL": "https://www.one.gob.do/media/xebmyq12/informe-general-xcnpv.pdf#page=67",
+        "membershipCrosscheckURL": "https://infotep.gob.do/wp-content/uploads/2026/04/Informe-de-Gestion-y-Seguimiento-al-Plan-Estrategico-enero-marzo-2026.pdf#page=8"
+      }
+    ],
+    "azuaNote": "Azua is grouped in El Valle under Ley345-22/ONE2022 General. Older Decreto710-04 sources use a different grouping."
+  },
+  "capital": {
+    "publisher": "ONE",
+    "definition": "Common administrative-seat municipality label, with source year per profile.",
+    "referenceYears": [
+      2019,
+      2020,
+      2021
+    ],
+    "currentLegalDesignationVerified": false,
+    "sources": [
+      "https://www.one.gob.do/media/bp0fwcsm/cartograf%C3%ADadivisi%C3%B3nterritorial2019.pdf#page=156",
+      "https://www.one.gob.do/media/bp0fwcsm/cartograf%C3%ADadivisi%C3%B3nterritorial2019.pdf#page=262",
+      "https://www.one.gob.do/media/bp0fwcsm/cartograf%C3%ADadivisi%C3%B3nterritorial2019.pdf#page=394",
+      "https://www.one.gob.do/media/bp0fwcsm/cartograf%C3%ADadivisi%C3%B3nterritorial2019.pdf#page=78",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=108",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=230",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=264",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=468",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=53",
+      "https://www.one.gob.do/media/s5gdl00n/divisi%C3%B3n-territorial-2020-t.pdf#page=88",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=126",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=153",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=162",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=178",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=187",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=210",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=223",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=254",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=27",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=286",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=297",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=319",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=342",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=36",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=371",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=409",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=420",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=431",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=444",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=464",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=474",
+      "https://www.one.gob.do/media/zsrmjfzp/divisi%C3%B3n-territorial-2021.pdf#page=82"
+    ]
+  },
+  "coastal": {
+    "publisher": "Ministerio de Salud Publica / COE",
+    "referenceYear": 2025,
+    "url": "https://repositorio.msp.gob.do/bitstream/handle/123456789/2366/MISPAS_PCS_PPP_662025_2306.pdf?isAllowed=y&sequence=3#page=40",
+    "table": "Anexo6",
+    "scope": "16 provinces plus Distrito Nacional. False means exclusion from this complete2025 inventory; null is reserved for unavailable source data.",
+    "members": 17,
+    "inventoryExclusions": 15,
+    "parcelOrHazardAssessment": false
+  },
+  "density": {
+    "referenceYear": 2022,
+    "derived": true,
+    "method": "ONE General2022 population divided by ONE General2022 province area; rounded half-up to0.1people/km2.",
+    "publishedRoundedDensityColumnUsed": false
+  },
+  "geometry": {
+    "publisher": "geoBoundaries",
+    "source": "Natural Earth",
+    "representedYear": 2022,
+    "boundaryID": "DOM-ADM1-93820187",
+    "snapshot": "1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc",
+    "metadataURL": "https://www.geoboundaries.org/api/current/gbOpen/DOM/ADM1/",
+    "assetURL": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DOM/ADM1/geoBoundaries-DOM-ADM1_simplified.geojson",
+    "license": "Public Domain",
+    "licenseURL": "https://www.naturalearthdata.com/about/terms-of-use/",
+    "rawMetadataSHA256": "0914e23a9287b55ebc9be04da931bc93a6d7299c69c00c0610564646a9efe35b",
+    "rawGeometrySHA256": "544e946d4ad579a9d4c756d06654f21cbf794bd1128d9c71afeffd3cf59dc690",
+    "derivedGeometrySHA256": "7f5d75c4b85b6cfe330cc04eb6594ab8ebd4a16d75f806c1f0847f19633d55c9",
+    "sourcePropertiesRemoved": true,
+    "displayNamesFromONEByISO": true,
+    "generalizedNotCadastral": true,
+    "geometryCoordinatesUnmodified": true
+  },
+  "derivedAssets": {
+    "drProvinceProfiles.ts": {
+      "bytes": 31125,
+      "sha256": "6581897ce2c4b897435aa813386cf2a8e92e00690f0c216d84b000fdc6795694"
+    },
+    "drProvinceBoundaries.json": {
+      "bytes": 72521,
+      "sha256": "7f5d75c4b85b6cfe330cc04eb6594ab8ebd4a16d75f806c1f0847f19633d55c9"
+    },
+    "publicResearchFactsSHA256": "74be6161ebf66ea6d90e42f56ed00a045c2a619c4d01ef501bfb73e8da38c481"
+  },
+  "extraction": {
+    "officialPDFRawBytesArchived": false,
+    "method": "Manual transcription of public web-search-indexed primary ONE tables and profiles; original official PDF HTTP fetch was blocked. Primary document URLs, pages, editions and reference years are retained.",
+    "boundaryRawAssetIndependentlyDownloaded": true,
+    "competitorCodeImagesOrProseCopied": false
+  },
+  "limitations": [
+    "No tourism score, property price, yield, live inventory or current demographic estimate is inferred.",
+    "Population/area/region refer to2022; administrative seats use their explicitly dated2019-2021 ONE references; coastal inventory is2025.",
+    "Generalized NaturalEarth2022 geometry is not cadastral or exact shoreline geometry. Statistical areas are from ONE, not computed from polygons.",
+    "Official primary PDF data were read through public indexed source tables; direct ONE HTTP requests were blocked. No official PDF raw-byte archive is claimed.",
+    "Raw boundary sourceNames may contain historical/truncated/encoding labels. Display names follow the explicit ONE-code crosswalk; sourceBoundaryName is research metadata only.",
+    "Coastal classification describes province-scale coastline membership and does not establish hazard severity, beach access, developability or parcel distance.",
+    "Capital labels use source common municipality/cabecera names. Distrito Nacional is a special national district, not a32nd province.",
+    "Basic and General census editions differ. Only General-edition population values are used; ten region totals and the country total reconcile exactly."
+  ]
+}

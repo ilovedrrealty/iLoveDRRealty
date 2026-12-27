@@ -10,6 +10,7 @@ const BASE = 'https://ilovedrrealty.com'
 const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const exploreLanguages = { en: `${BASE}/explore/`, es: `${BASE}/es/explore/`, 'x-default': `${BASE}/explore/` }
   const locationPages: MetadataRoute.Sitemap = LOCATION_ROUTES.flatMap(route => {
     const languages = { en: `${BASE}${route.en}`, es: `${BASE}${route.es}`, 'x-default': `${BASE}${route.en}` }
     return [
@@ -35,6 +36,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
     },
     { url: `${BASE}/search/`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
+    { url: `${BASE}/explore/`, changeFrequency: 'monthly', priority: 0.7, alternates: { languages: exploreLanguages } },
+    { url: `${BASE}/es/explore/`, changeFrequency: 'monthly', priority: 0.7, alternates: { languages: exploreLanguages } },
     { url: `${BASE}/buying/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/selling/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${BASE}/calculator/`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },

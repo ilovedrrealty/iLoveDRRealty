@@ -69,7 +69,15 @@ export function LanguageToggle() {
   function pick(event: { preventDefault?: () => void } | undefined, lng: 'en' | 'es') {
     void changeLanguage(lng)
     const article = pathname.match(/^\/(?:es\/)?article\/([^/]+)\/?$/)
-    if (article) {
+    if (/^\/(?:es\/)?explore\/?$/.test(pathname)) {
+      event?.preventDefault?.()
+      const query = new URLSearchParams(window.location.search)
+      const provinces = query.getAll('province')
+      const params: Record<string, string> = {}
+      const province = provinces[0]
+      if (provinces.length === 1 && typeof province === 'string' && /^DO-(?:0[1-9]|[12][0-9]|3[0-2])$/.test(province)) params.province = province
+      go(lng === 'es' ? 'es/explore/' : 'explore/', undefined, params)
+    } else if (article) {
       event?.preventDefault?.()
       go(lng === 'es' ? 'es/article' : 'article', article[1])
     } else if (!pair) {
@@ -138,7 +146,7 @@ function ResourcesNavigation({ active, mobile = false, onNavigate, label }: {
   mobile?: boolean
   onNavigate?: () => void
 }) {
-  const { t } = useTranslation('common')
+  const { t, i18n } = useTranslation('common')
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -154,6 +162,7 @@ function ResourcesNavigation({ active, mobile = false, onNavigate, label }: {
   }, [open, mobile])
 
   const links = [
+    { href: i18n.language.startsWith('es') ? '/es/explore/' : '/explore/', label: t('resources.explore') },
     { href: '/blog/', label: t('resources.articles') },
     { href: '/professionals/', label: t('resources.professionals') },
     { href: '/buying/#buyer-guide', label: t('resources.buying_guide') },
@@ -260,7 +269,7 @@ export default function Navbar() {
         <nav aria-label={t('nav.main_navigation')} className="hidden min-[1280px]:flex flex-none gap-1 items-center">
           {navigation.map(([key, label]) => {
             const active = current === key
-            if (key === 'blog') return <ResourcesNavigation key={key} active={active || current === 'calculator'} label={label} />
+            if (key === 'blog') return <ResourcesNavigation key={key} active={active || current === 'calculator' || /^\/(?:es\/)?explore\/?$/.test(pathname || '')} label={label} />
             return (
               <Link
                 key={key}
@@ -348,7 +357,7 @@ export default function Navbar() {
         <nav id="main-mobile-navigation" aria-label={t('nav.main_navigation')} className="min-[1280px]:hidden bg-white border-t border-line px-4 py-3 flex flex-col max-h-[calc(100dvh-6rem)] overflow-y-auto">
           {navigation.map(([key, label]) => {
             const active = current === key
-            if (key === 'blog') return <ResourcesNavigation key={key} active={active || current === 'calculator'} mobile label={label} onNavigate={() => setOpen(false)} />
+            if (key === 'blog') return <ResourcesNavigation key={key} active={active || current === 'calculator' || /^\/(?:es\/)?explore\/?$/.test(pathname || '')} mobile label={label} onNavigate={() => setOpen(false)} />
             return (
               <Link
                 key={key}

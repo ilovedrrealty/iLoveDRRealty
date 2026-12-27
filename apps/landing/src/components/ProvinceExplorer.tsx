@@ -1,0 +1,365 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { PROVINCE_PROFILES, type ProvinceProfile } from '../data/drProvinceProfiles'
+import boundaries from '../data/drProvinceBoundaries.json'
+import sources from '../data/drProvinceSources.json'
+import { buildProvinceMap, constrainExplorerView, EXPLORER_HEIGHT, EXPLORER_WIDTH, explorerMetricValue, explorerRank,
+  filterProvinces, focusProvince, INITIAL_EXPLORER_VIEW, panExplorer, provinceExplorerPath, provincePropertyAreaPath,
+  provinceShareUrl, provinceWhatsAppUrl, readProvinceQuery, zoomExplorer,
+  type CoastalFilter, type ExplorerLocale, type ExplorerMetric, type ExplorerView } from '../lib/provinceExplorerGeometry'
+
+const profiles = PROVINCE_PROFILES
+const shapes = buildProvinceMap(boundaries, profiles.map(profile => profile.iso))
+const regions = [...new Set(profiles.map(profile => profile.region))].sort((a, b) => a.localeCompare(b, 'es'))
+const regionColors = ['#527e95', '#779991', '#4c8293', '#8d8faa', '#6d9dba', '#9a947b', '#648e7a', '#827e9c', '#4c9c9b', '#9e877f']
+const bands = ['#e6eff2', '#b8d8df', '#79b6c5', '#39869b', '#174e69']
+const control = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink shadow-sm hover:border-sea motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-not-allowed disabled:opacity-45'
+
+const copy = {
+  en: {
+    eyebrow: 'A closer look at the Dominican Republic', title: 'A place for your next chapter.',
+    intro: 'Explore 31 provinces and the Distrito Nacional. Compare geography, people and scale, then take a closer look at the places that interest you.',
+    snapshot: '2022 statistical snapshot', mapped: '32 territories', public: 'Explore without signing in',
+    layers: 'Choose a map view', geography: 'Regions', population: 'Population', density: 'Density', area: 'Area',
+    search: 'Find a province or region', placeholder: 'Try Puerto Plata, Samaná or Cibao…', region: 'Region', allRegions: 'All regions',
+    coast: 'Coastal classification', allCoasts: 'All territories', coastal: 'Listed as coastal', inland: 'Not in the coastal inventory',
+    clearFilters: 'Clear filters', results: 'territories shown', noResults: 'No territories match these filters. Try a different name or clear the filters.',
+    map: 'Interactive province map', mapHelp: 'Drag to pan or use the controls. On the map, arrow keys pan, + / − zoom and Home resets. Focus a province and press Enter to open its profile.',
+    zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset map', north: 'Pan north', south: 'Pan south', east: 'Pan east', west: 'Pan west',
+    zoom: 'Zoom', regionalLegend: 'Official regional grouping', numericLegend: 'Relative bands across the full 2022 dataset',
+    mapFailed: 'The map geometry is unavailable. You can still explore every territory using the list below.',
+    choose: 'Choose a province', chooseHelp: 'Select a shape on the map or a name below to open its sourced profile.',
+    selected: 'Selected', district: 'National district', province: 'Province', seat: 'Administrative seat', unknown: 'Not recorded',
+    people: 'people', perKm: 'people / km²', census: 'Census population', areaFact: 'Reported area', densityFact: 'Derived density',
+    rank: 'National position', rankNote: 'Positions compare all 32 territories in this dataset. Equal values share a position; filtering does not change it.',
+    densityNote: 'Density is population divided by reported area, rounded to one decimal. It is not a current estimate.',
+    coastalYes: 'Included in the 2025 coastal inventory', coastalNo: 'Not included in the 2025 coastal inventory', coastalUnknown: 'Coastal classification not recorded',
+    coastalNote: 'This is a province-scale classification, not a statement about a particular property or beach access.',
+    focus: 'Zoom to this province', clearSelection: 'Clear selection', outside: 'This selection is outside your current filters.',
+    factsSources: 'Facts & sources', source: 'Source', regionSource: 'Regional framework', boundarySource: 'Boundary source',
+    boundaryNote: 'Generalized boundaries are for exploration. Reported areas come from ONE, not measurements of these shapes.',
+    editions: 'Population and area: ONE General Census 2022. Administrative seats and coastal classification retain their separate source years.',
+    list: 'Explore the territories', name: 'Name', selectedLink: 'The province link was not recognized. Choose a territory below.',
+    shareTitle: 'Share this province', share: 'Share', copy: 'Copy link', whatsapp: 'Open WhatsApp', link: 'Public province link',
+    copied: 'Province link copied.', shared: 'The device share dialog completed.', pending: 'Waiting for your device…', canceled: 'Sharing was canceled. Your link is still available below.',
+    manual: 'Use the public link below to copy or share manually.', failed: 'The link could not be copied or shared. Use the public link below.',
+    properties: 'Explore property options', sale: 'For sale in this map area', rent: 'Rentals in this map area',
+    propertyNote: 'These searches use the province’s bounding rectangle, which can include neighboring areas. Only listings with public map coordinates can match this area filter.',
+    professionals: 'Find property professionals', professionalAction: 'Sign in to the professionals directory',
+    professionalNote: 'After signing in, use the directory’s own service and location filters. This province selection does not imply directory coverage.',
+    languages: 'Language', sourceYear: 'Source year', returnMap: 'Back to the map',
+    preview: 'Province preview', previewHint: 'Select to open the full sourced profile.',
+  },
+  es: {
+    eyebrow: 'República Dominicana, en perspectiva', title: 'Un lugar para tu próxima etapa.',
+    intro: 'Explora las 31 provincias y el Distrito Nacional. Compara su geografía, población y escala para conocer mejor las zonas que te interesan.',
+    snapshot: 'Datos estadísticos de 2022', mapped: '32 territorios', public: 'Explora sin iniciar sesión',
+    layers: 'Elige una vista del mapa', geography: 'Regiones', population: 'Población', density: 'Densidad', area: 'Superficie',
+    search: 'Busca una provincia o región', placeholder: 'Prueba Puerto Plata, Samaná o Cibao…', region: 'Región', allRegions: 'Todas las regiones',
+    coast: 'Clasificación costera', allCoasts: 'Todos los territorios', coastal: 'Incluidos en el inventario costero', inland: 'Fuera del inventario costero',
+    clearFilters: 'Quitar filtros', results: 'territorios visibles', noResults: 'No hay territorios con estos filtros. Prueba otro nombre o quita los filtros.',
+    map: 'Mapa interactivo de provincias', mapHelp: 'Arrastra para mover el mapa o utiliza los controles. Con el mapa enfocado, las flechas lo mueven, + / − cambian el zoom e Inicio restablece la vista. Enfoca una provincia y pulsa Entrar para abrir su ficha.',
+    zoomIn: 'Acercar', zoomOut: 'Alejar', reset: 'Restablecer mapa', north: 'Mover al norte', south: 'Mover al sur', east: 'Mover al este', west: 'Mover al oeste',
+    zoom: 'Zoom', regionalLegend: 'Agrupación regional oficial', numericLegend: 'Bandas relativas del conjunto completo de 2022',
+    mapFailed: 'La geometría del mapa no está disponible. Puedes explorar todos los territorios en la lista inferior.',
+    choose: 'Elige una provincia', chooseHelp: 'Selecciona una zona del mapa o un nombre de la lista para abrir su ficha con fuentes.',
+    selected: 'Seleccionada', district: 'Distrito nacional', province: 'Provincia', seat: 'Cabecera administrativa', unknown: 'Sin dato',
+    people: 'habitantes', perKm: 'habitantes / km²', census: 'Población censada', areaFact: 'Superficie publicada', densityFact: 'Densidad calculada',
+    rank: 'Posición nacional', rankNote: 'Las posiciones comparan los 32 territorios de este conjunto. Los valores iguales comparten posición; los filtros no la cambian.',
+    densityNote: 'La densidad es la población dividida entre la superficie publicada, redondeada a un decimal. No es una estimación actual.',
+    coastalYes: 'Incluida en el inventario costero de 2025', coastalNo: 'No incluida en el inventario costero de 2025', coastalUnknown: 'Clasificación costera sin dato',
+    coastalNote: 'Es una clasificación territorial; no describe un inmueble concreto ni garantiza acceso a una playa.',
+    focus: 'Acercar a esta provincia', clearSelection: 'Quitar selección', outside: 'Esta selección está fuera de los filtros actuales.',
+    factsSources: 'Datos y fuentes', source: 'Fuente', regionSource: 'Marco regional', boundarySource: 'Fuente de los límites',
+    boundaryNote: 'Los límites generalizados sirven para explorar. Las superficies publicadas proceden de la ONE, no de medir estas formas.',
+    editions: 'Población y superficie: Informe General del Censo ONE 2022. Las cabeceras y la clasificación costera conservan sus propios años de referencia.',
+    list: 'Explora los territorios', name: 'Nombre', selectedLink: 'No se reconoció el enlace de provincia. Elige un territorio de la lista.',
+    shareTitle: 'Comparte esta provincia', share: 'Compartir', copy: 'Copiar enlace', whatsapp: 'Abrir WhatsApp', link: 'Enlace público de provincia',
+    copied: 'Enlace de provincia copiado.', shared: 'Se completó el diálogo para compartir del dispositivo.', pending: 'Esperando al dispositivo…', canceled: 'Se canceló la acción. El enlace sigue disponible abajo.',
+    manual: 'Utiliza el enlace público de abajo para copiarlo o compartirlo manualmente.', failed: 'No se pudo copiar o compartir. Utiliza el enlace público de abajo.',
+    properties: 'Explora opciones inmobiliarias', sale: 'En venta en esta área del mapa', rent: 'Alquileres en esta área del mapa',
+    propertyNote: 'Estas búsquedas utilizan el rectángulo que contiene la provincia y pueden incluir zonas vecinas. Solo pueden coincidir anuncios con coordenadas públicas.',
+    professionals: 'Encuentra profesionales inmobiliarios', professionalAction: 'Entrar al directorio de profesionales',
+    professionalNote: 'Después de iniciar sesión, utiliza los filtros de servicio y ubicación del directorio. Seleccionar una provincia aquí no implica que haya cobertura en ella.',
+    languages: 'Idioma', sourceYear: 'Año de referencia', returnMap: 'Volver al mapa',
+    preview: 'Vista previa de la provincia', previewHint: 'Selecciona para abrir la ficha completa con fuentes.',
+  },
+} as const
+
+type Pointer = { x: number; y: number }
+type Gesture = { view: ExplorerView; point: Pointer; distance: number | null; moved: boolean; iso: string | null }
+
+export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale }) {
+  const text = copy[locale], uid = useId(), mapTitle = `${uid}-map`, mapHelp = `${uid}-help`, profileId = `${uid}-profile`
+  const [selected, setSelected] = useState<string | null>(null), [hovered, setHovered] = useState<string | null>(null)
+  const [focusPreview, setFocusPreview] = useState<string | null>(null)
+  const [previewPoint, setPreviewPoint] = useState<Pointer | null>(null), [previewPosition, setPreviewPosition] = useState<Pointer | null>(null)
+  const [focused, setFocused] = useState<string>('DO-01'), [metric, setMetric] = useState<ExplorerMetric>('geography')
+  const [query, setQuery] = useState(''), [region, setRegion] = useState(''), [coastal, setCoastal] = useState<CoastalFilter>('all')
+  const [view, setView] = useState<ExplorerView>({ ...INITIAL_EXPLORER_VIEW }), [dragging, setDragging] = useState(false)
+  const [invalidLink, setInvalidLink] = useState(false), [message, setMessage] = useState<string | null>(null), [sharing, setSharing] = useState(false)
+  const svg = useRef<SVGSVGElement | null>(null), pointers = useRef(new Map<number, Pointer>()), gesture = useRef<Gesture | null>(null)
+  const previewCard = useRef<HTMLDivElement | null>(null), previewId = `${uid}-preview`
+  const currentView = useRef(view), busyShare = useRef(false), mounted = useRef(true), activeSelection = useRef(selected), activeLocale = useRef(locale)
+  activeSelection.current = selected; activeLocale.current = locale
+  const visible = useMemo(() => filterProvinces(profiles, query, region, coastal), [query, region, coastal])
+  const visibleIds = useMemo(() => new Set(visible.map(profile => profile.iso as string)), [visible])
+  const profile = profiles.find(item => item.iso === selected) ?? null, shape = shapes?.find(item => item.iso === selected)
+  const previewIso = hovered ?? focusPreview
+  const hover = !dragging && previewIso && visibleIds.has(previewIso) ? profiles.find(item => item.iso === previewIso) : undefined
+  const hoverShape = hover ? shapes?.find(item => item.iso === hover.iso) : null
+  const selectedShape = selected && visibleIds.has(selected) ? shapes?.find(item => item.iso === selected) : null
+  const hoverCenter = hoverShape ? { x: hoverShape.box.x + hoverShape.box.width / 2, y: hoverShape.box.y + hoverShape.box.height / 2 } : null
+  const number = (value: number, digits = 0) => new Intl.NumberFormat(locale === 'es' ? 'es-DO' : 'en-US', { maximumFractionDigits: digits }).format(value)
+  const metricText = (item: ProvinceProfile) => {
+    const value = explorerMetricValue(item, metric)
+    return metric === 'geography' ? item.region : value === null ? text.unknown : number(value, metric === 'population' ? 0 : metric === 'area' ? 2 : 1)
+      + (metric === 'area' ? ' km²' : metric === 'density' ? ` ${text.perKm}` : ` ${text.people}`)
+  }
+  const values = profiles.map(item => explorerMetricValue(item, metric)).filter((value): value is number => value !== null).sort((a, b) => a - b)
+  const thresholds = [1, 2, 3, 4].map(part => values[Math.max(0, Math.ceil(values.length * part / 5) - 1)] ?? 0)
+  const fill = (item: ProvinceProfile) => metric === 'geography' ? regionColors[regions.indexOf(item.region) % regionColors.length]
+    : bands[thresholds.filter(limit => (explorerMetricValue(item, metric) ?? -1) > limit).length]
+  const rows = [...visible].sort((a, b) => metric === 'geography' ? a.name.localeCompare(b.name, locale)
+    : (explorerMetricValue(b, metric) ?? -1) - (explorerMetricValue(a, metric) ?? -1) || a.name.localeCompare(b.name, locale))
+  const shareUrl = selected ? provinceShareUrl(selected, locale) : null
+  const whatsapp = selected ? provinceWhatsAppUrl(selected, locale) : null
+  const sale = shape ? provincePropertyAreaPath(shape, 'sale') : null, rent = shape ? provincePropertyAreaPath(shape, 'rent') : null
+
+  useEffect(() => {
+    mounted.current = true
+    const read = () => { const parsed = readProvinceQuery(window.location.search); activeSelection.current = parsed.iso; setSelected(parsed.iso); setInvalidLink(parsed.invalid); setMessage(null) }
+    read(); window.addEventListener('popstate', read)
+    return () => { mounted.current = false; pointers.current.clear(); gesture.current = null; window.removeEventListener('popstate', read) }
+  }, [locale])
+  useEffect(() => { if (!visibleIds.has(focused)) setFocused(visible[0]?.iso ?? 'DO-01') }, [visibleIds, focused, visible])
+  useEffect(() => {
+    if (hovered && !visibleIds.has(hovered)) setHovered(null)
+    if (focusPreview && !visibleIds.has(focusPreview)) setFocusPreview(null)
+  }, [visibleIds, hovered, focusPreview])
+  useEffect(() => {
+    if (!hover || !svg.current || !previewCard.current) { setPreviewPosition(null); return }
+    const map = svg.current.getBoundingClientRect(), card = previewCard.current.getBoundingClientRect()
+    const right = Math.max(12, map.width - card.width - 12), bottom = Math.max(12, map.height - card.height - 12)
+    setPreviewPosition(previewPoint ? { x: Math.max(12, Math.min(right, previewPoint.x + 18)), y: Math.max(12, Math.min(bottom, previewPoint.y + 18)) }
+      : { x: 12, y: bottom })
+  }, [hover, metric, locale, previewPoint])
+
+  function applyView(next: ExplorerView) { currentView.current = constrainExplorerView(next); setView(currentView.current) }
+  function choose(iso: string | null) {
+    if (iso !== null && !profiles.some(item => item.iso === iso)) return
+    const path = provinceExplorerPath(iso, locale)
+    if (!path) return
+    activeSelection.current = iso; setSelected(iso); if (iso) setFocused(iso)
+    if (iso === null) { setHovered(null); setFocusPreview(null); setPreviewPoint(null) }
+    setInvalidLink(false); setMessage(null)
+    window.history.replaceState(window.history.state, '', path)
+  }
+  function clearFilters() { setQuery(''); setRegion(''); setCoastal('all') }
+  function point(event: ReactPointerEvent<SVGSVGElement>): Pointer | null {
+    const box = event.currentTarget.getBoundingClientRect()
+    return box.width > 0 && box.height > 0 ? { x: (event.clientX - box.left) / box.width * EXPLORER_WIDTH,
+      y: (event.clientY - box.top) / box.height * EXPLORER_HEIGHT } : null
+  }
+  function down(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0 || pointers.current.size >= 2) return
+    const p = point(event); if (!p) return
+    setHovered(null); setFocusPreview(null); setPreviewPoint(null)
+    const iso = (event.target as Element).closest('[data-province-iso]')?.getAttribute('data-province-iso') ?? null
+    pointers.current.set(event.pointerId, p)
+    const [a, b] = [...pointers.current.values()]
+    gesture.current = b ? { view: currentView.current, point: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, distance: Math.hypot(a.x - b.x, a.y - b.y), moved: true, iso: null }
+      : { view: currentView.current, point: p, distance: null, moved: false, iso: iso && visibleIds.has(iso) ? iso : null }
+    event.currentTarget.setPointerCapture(event.pointerId); setDragging(true)
+  }
+  function move(event: ReactPointerEvent<SVGSVGElement>) {
+    if (!pointers.current.has(event.pointerId) || !gesture.current) return
+    const p = point(event); if (!p) return
+    pointers.current.set(event.pointerId, p)
+    const start = gesture.current, [a, b] = [...pointers.current.values()]
+    if (b && start.distance !== null && start.distance > 0) {
+      const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      applyView(panExplorer(zoomExplorer(start.view, Math.hypot(a.x - b.x, a.y - b.y) / start.distance, start.point), center.x - start.point.x, center.y - start.point.y))
+    } else {
+      const dx = p.x - start.point.x, dy = p.y - start.point.y
+      if (Math.hypot(dx, dy) > 5) start.moved = true
+      if (start.moved) applyView(panExplorer(start.view, dx, dy))
+    }
+  }
+  function end(event: ReactPointerEvent<SVGSVGElement>, canceled = false) {
+    if (!pointers.current.has(event.pointerId)) return
+    const start = gesture.current
+    pointers.current.delete(event.pointerId)
+    if (!canceled && pointers.current.size === 0 && start && !start.moved && start.iso) choose(start.iso)
+    const remaining = [...pointers.current.values()][0]
+    gesture.current = remaining ? { view: currentView.current, point: remaining, distance: null, moved: true, iso: null } : null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    setDragging(pointers.current.size > 0)
+  }
+  function previewAt(event: ReactPointerEvent<SVGPathElement>) {
+    if (event.pointerType === 'touch' || dragging || pointers.current.size > 0) return
+    const box = svg.current?.getBoundingClientRect()
+    if (!box) return
+    setPreviewPoint({ x: event.clientX - box.left, y: event.clientY - box.top })
+  }
+  async function share(native: boolean) {
+    if (!selected || !shareUrl || busyShare.current) return
+    const iso = selected, language = locale
+    busyShare.current = true; setSharing(true); setMessage(null)
+    try {
+      if (native && typeof navigator.share === 'function') await navigator.share({ title: profile?.name ?? text.shareTitle, url: shareUrl })
+      else if (!native && navigator.clipboard?.writeText) await navigator.clipboard.writeText(shareUrl)
+      else { setMessage(text.manual); return }
+      if (mounted.current && activeSelection.current === iso && activeLocale.current === language) setMessage(native ? text.shared : text.copied)
+    } catch (error) {
+      if (mounted.current && activeSelection.current === iso && activeLocale.current === language)
+        setMessage(error && typeof error === 'object' && 'name' in error && error.name === 'AbortError' ? text.canceled : text.failed)
+    } finally { busyShare.current = false; if (mounted.current) setSharing(false) }
+  }
+
+  return <main className="bg-paper2 pb-14 text-ink" data-province-explorer data-locale={locale}>
+    <header className="relative overflow-hidden bg-ink text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(48,143,152,0.38),transparent_65%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-12 h-96 w-96 rounded-full border border-white/10" />
+      <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+        <nav aria-label={text.languages} className="mb-6 flex justify-end gap-2 text-sm font-semibold">
+          <Link href={provinceExplorerPath(selected, 'en') ?? '/explore/'} hrefLang="en" aria-current={locale === 'en' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">English</Link>
+          <Link href={provinceExplorerPath(selected, 'es') ?? '/es/explore/'} hrefLang="es" aria-current={locale === 'es' ? 'page' : undefined} className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Español</Link>
+        </nav>
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ffd7ca]">{text.eyebrow}</p>
+        <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{text.title}</h1>
+        <p className="mt-5 max-w-3xl leading-relaxed text-white/85">{text.intro}</p>
+        <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">{[text.mapped, text.snapshot, text.public].map(label => <span key={label} className="rounded-full border border-white/20 bg-white/5 px-3 py-2">{label}</span>)}</div>
+      </div>
+    </header>
+
+    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <section aria-label={text.layers} className="flex flex-wrap gap-2">
+        {(['geography', 'population', 'density', 'area'] as const).map(layer => <button type="button" key={layer} data-province-metric={layer} aria-pressed={metric === layer} onClick={() => setMetric(layer)}
+          className={`${control} ${metric === layer ? '!border-ink !bg-ink !text-white' : ''}`}>{text[layer]}</button>)}
+      </section>
+      <form className="mt-4 grid items-end gap-3 rounded-2xl border border-line bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_1fr_1fr_auto]" onSubmit={event => event.preventDefault()}>
+        <label className="block text-xs font-semibold" htmlFor={`${uid}-search`}>{text.search}<input id={`${uid}-search`} data-testid="province-search" value={query} maxLength={120} placeholder={text.placeholder} onChange={event => setQuery(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm font-normal outline-offset-2 focus-visible:outline-coral" /></label>
+        <label className="block text-xs font-semibold" htmlFor={`${uid}-region`}>{text.region}<select id={`${uid}-region`} data-testid="province-region" value={region} onChange={event => setRegion(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm font-normal focus-visible:outline-coral"><option value="">{text.allRegions}</option>{regions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="block text-xs font-semibold" htmlFor={`${uid}-coast`}>{text.coast}<select id={`${uid}-coast`} data-testid="province-coast" value={coastal} onChange={event => setCoastal(event.target.value as CoastalFilter)} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm font-normal focus-visible:outline-coral"><option value="all">{text.allCoasts}</option><option value="coastal">{text.coastal}</option><option value="inland">{text.inland}</option></select></label>
+        <button type="button" className={control} onClick={clearFilters} disabled={!query && !region && coastal === 'all'}>{text.clearFilters}</button>
+      </form>
+      <p role="status" className="my-4 min-h-6 text-sm font-medium text-ink2" data-testid="province-status">{invalidLink ? text.selectedLink : `${number(visible.length)} ${text.results}${profile ? ` · ${text.selected}: ${profile.name}` : ''}`}</p>
+
+      <div className="grid min-w-0 gap-5 lg:grid-cols-12">
+        <section className="min-w-0 self-start lg:col-span-8" aria-labelledby={mapTitle}>
+          <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <h2 id={mapTitle} className="font-semibold">{text.map}</h2><span className="rounded-full bg-paper2 px-3 py-1 text-xs font-semibold">{text.zoom} {number(view.scale, 1)}×</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 px-3 py-3" role="group" aria-label={text.map}>
+              <button type="button" className={control} aria-label={text.zoomIn} disabled={view.scale >= 12} onClick={() => applyView(zoomExplorer(currentView.current, 1.35))}>+</button>
+              <button type="button" className={control} aria-label={text.zoomOut} disabled={view.scale <= 1} onClick={() => applyView(zoomExplorer(currentView.current, 1 / 1.35))}>−</button>
+              <button type="button" className={control} onClick={() => applyView({ ...INITIAL_EXPLORER_VIEW })}>{text.reset}</button>
+              {(['north', 'south', 'west', 'east'] as const).map(direction => <button type="button" key={direction} className={control} aria-label={text[direction]} onClick={() => applyView(panExplorer(currentView.current, direction === 'east' ? -90 : direction === 'west' ? 90 : 0, direction === 'south' ? -75 : direction === 'north' ? 75 : 0))}><span aria-hidden="true">{{ north: '↑', south: '↓', west: '←', east: '→' }[direction]}</span></button>)}
+            </div>
+            {shapes ? <div className="relative isolate overflow-hidden bg-[#edf3f5]" style={{ aspectRatio: `${EXPLORER_WIDTH} / ${EXPLORER_HEIGHT}` }}>
+              <svg ref={svg} data-testid="province-map" data-hovered-province={hovered ?? ''} data-focused-province={focusPreview ?? ''} data-selected-province={selected ?? ''} className={`h-full w-full outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`} viewBox={`0 0 ${EXPLORER_WIDTH} ${EXPLORER_HEIGHT}`} role="group" tabIndex={0} aria-labelledby={mapTitle} aria-describedby={mapHelp}
+                style={{ touchAction: 'none', userSelect: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
+                onLostPointerCapture={event => { if (pointers.current.has(event.pointerId)) end(event, true) }}
+                onKeyDown={event => { if (event.target !== event.currentTarget) return
+                  const moves: Record<string, [number, number]> = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 75], ArrowDown: [0, -75] }
+                  if (moves[event.key]) { event.preventDefault(); applyView(panExplorer(currentView.current, ...moves[event.key])) }
+                  else if (['+', '=', '-', '_'].includes(event.key)) { event.preventDefault(); applyView(zoomExplorer(currentView.current, ['+', '='].includes(event.key) ? 1.35 : 1 / 1.35)) }
+                  else if (event.key === 'Home') { event.preventDefault(); applyView({ ...INITIAL_EXPLORER_VIEW }) }
+                }}>
+                <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
+                  {shapes.map(item => { const data = profiles.find(value => value.iso === item.iso)!, enabled = visibleIds.has(item.iso)
+                    return <path key={item.iso} data-province-iso={item.iso} d={item.path} fill={enabled ? selected === item.iso && metric === 'geography' ? '#fff0d8' : fill(data) : '#d5dfe3'} fillRule="evenodd" vectorEffect="non-scaling-stroke" stroke={selected === item.iso ? '#dc6149' : '#ffffff'} strokeWidth={selected === item.iso ? 3 : hovered === item.iso ? 2 : 0.8}
+                      role="button" aria-label={`${data.name} · ${metricText(data)}`} aria-pressed={selected === item.iso} aria-disabled={!enabled} aria-controls={profileId} tabIndex={enabled && focused === item.iso ? 0 : -1}
+                      aria-describedby={hover?.iso === item.iso ? previewId : undefined}
+                      className={`outline-none focus-visible:stroke-[#dc6149] focus-visible:[stroke-width:3px] ${enabled ? 'cursor-pointer hover:brightness-95 motion-safe:transition-[fill,stroke]' : 'pointer-events-none'}`}
+                      onPointerEnter={event => { if (enabled && event.pointerType !== 'touch' && pointers.current.size === 0) { setHovered(item.iso); previewAt(event) } }}
+                      onPointerMove={event => { if (enabled && event.pointerType !== 'touch' && !dragging && pointers.current.size === 0) { setHovered(item.iso); previewAt(event) } }} onPointerLeave={() => setHovered(current => current === item.iso ? null : current)}
+                      onFocus={event => { if (enabled) { setFocused(item.iso); if (event.currentTarget.matches(':focus-visible')) { setFocusPreview(item.iso); setPreviewPoint(null) } } }}
+                      onBlur={() => setFocusPreview(current => current === item.iso ? null : current)}
+                      onClick={event => { if (enabled && event.detail === 0) choose(item.iso) }}
+                      onKeyDown={event => { if (!enabled) return
+                        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(item.iso) }
+                        else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+                          event.preventDefault(); const ids = visible.map(value => value.iso), at = ids.indexOf(item.iso as typeof ids[number])
+                          const next = event.key === 'Home' ? ids[0] : event.key === 'End' ? ids.at(-1) : ids[(at + (['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1) + ids.length) % ids.length]
+                          if (next) { setFocused(next); svg.current?.querySelector<SVGPathElement>(`[data-province-iso="${next}"]`)?.focus() }
+                        }
+                      }}><title>{`${data.name}: ${metricText(data)}`}</title></path>
+                  })}
+                  {selectedShape ? <path data-testid="province-selected-highlight" data-highlight-iso={selectedShape.iso} d={selectedShape.path} fill="none" stroke="#e10f1f" strokeWidth={4} fillRule="evenodd" vectorEffect="non-scaling-stroke"
+                    aria-hidden="true" focusable="false" pointerEvents="none" style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 4px rgba(242,190,113,.9)) drop-shadow(0 0 7px rgba(225,15,31,.45))' }} /> : null}
+                  {hover && hoverShape && hoverCenter ? <g data-testid="province-preview-layer" aria-hidden="true" focusable="false" pointerEvents="none" style={{ pointerEvents: 'none' }}>
+                    <path data-testid="province-hover-preview" data-highlight-iso={hover.iso} data-preview-scale="1.23" d={hoverShape.path}
+                      transform={`translate(${hoverCenter.x} ${hoverCenter.y}) scale(1.23) translate(${-hoverCenter.x} ${-hoverCenter.y})`}
+                      fill={metric === 'geography' ? '#e10f1f' : fill(hover)} fillRule="evenodd" vectorEffect="non-scaling-stroke" stroke="#ffe1a1" strokeWidth={3.5}
+                      aria-hidden="true" focusable="false" pointerEvents="none" className="motion-reduce:transform-none"
+                      style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 8px rgba(225,15,31,.55)) drop-shadow(0 8px 10px rgba(6,24,49,.32))' }} />
+                  </g> : null}
+                </g>
+              </svg>
+              {hover ? <div ref={previewCard} id={previewId} role="tooltip" aria-label={`${text.preview}: ${hover.name}`} data-testid="province-hover-card" data-preview-iso={hover.iso} data-preview-kind={hovered ? 'pointer' : 'focus'}
+                className="pointer-events-none absolute z-10 rounded-xl border border-white/25 bg-ink/95 px-3 py-2.5 text-white shadow-xl backdrop-blur-sm"
+                style={{ pointerEvents: 'none', width: 'min(272px, calc(100% - 24px))', left: previewPosition?.x ?? 12, top: previewPosition?.y, bottom: previewPosition ? undefined : 12 }}>
+                <strong data-testid="province-preview-name" className="block text-sm">{hover.name}</strong><p className="mt-0.5 text-[11px] text-white/85">{hover.region}{metric !== 'geography' ? ` · ${text[metric]}: ${metricText(hover)}` : ''}</p>
+                <dl className="mt-2 grid grid-cols-2 gap-3 text-[10px] leading-snug">
+                  <div><dt className="text-white/70">{text.census} · {hover.populationYear}</dt><dd className="mt-0.5 text-xs font-semibold">{number(hover.population)} {text.people}</dd></div>
+                  <div><dt className="text-white/70">{text.areaFact} · {hover.areaYear}</dt><dd className="mt-0.5 text-xs font-semibold">{number(hover.areaKm2, 2)} km²</dd></div>
+                </dl><p className="mt-2 text-[10px] text-white/70">{text.previewHint}</p>
+              </div> : null}
+            </div> : <p role="alert" className="p-5 text-sm leading-relaxed">{text.mapFailed}</p>}
+            <div className="border-t border-line p-4">
+              <p id={mapHelp} className="text-xs leading-relaxed text-ink2">{text.mapHelp}</p>
+              {metric === 'geography' ? <details className="mt-3 text-xs"><summary className="min-h-8 cursor-pointer font-semibold">{text.regionalLegend}</summary><ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{regions.map((value, index) => <li key={value} className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: regionColors[index % regionColors.length] }} />{value}</li>)}</ul></details>
+                : <div className="mt-3"><p className="text-xs font-semibold">{text.numericLegend}</p><div className="mt-2 flex h-2.5 overflow-hidden rounded-full" aria-hidden="true">{bands.map(color => <span key={color} className="flex-1" style={{ background: color }} />)}</div><div className="mt-1 flex justify-between text-xs text-ink2"><span>{number(values[0] ?? 0, metric === 'population' ? 0 : 1)}</span><span>{number(values.at(-1) ?? 0, metric === 'population' ? 0 : 1)}</span></div></div>}
+            </div>
+          </div>
+        </section>
+
+        <aside id={profileId} data-testid="province-profile" className="min-w-0 lg:col-span-4 lg:row-span-2" aria-label={text.factsSources}>
+          <div className="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-28">
+            {profile ? <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span className="rounded-full bg-[#edf5f5] px-3 py-1.5 text-[#23666b]">{profile.iso === 'DO-01' ? text.district : text.province}</span><span className="text-ink2">{profile.iso}</span></div>
+              <h2 className="mt-4 text-3xl font-semibold tracking-tight" data-testid="province-selected-name">{profile.name}</h2><p className="mt-2 text-sm font-medium text-ink2">{profile.region}</p>
+              {!visibleIds.has(profile.iso) ? <p className="mt-3 rounded-xl bg-paper2 p-3 text-xs leading-relaxed">{text.outside} <button type="button" onClick={clearFilters} className="font-semibold text-sea underline">{text.clearFilters}</button></p> : null}
+              <dl className="mt-5 grid gap-3">
+                {([{ metric: 'population', label: text.census, value: profile.population, year: profile.populationYear, url: profile.sources.population, unit: text.people, digits: 0 },
+                  { metric: 'area', label: text.areaFact, value: profile.areaKm2, year: profile.areaYear, url: profile.sources.area, unit: 'km²', digits: 2 },
+                  { metric: 'density', label: text.densityFact, value: profile.densityPerKm2, year: 2022, url: profile.sources.population, unit: text.perKm, digits: 1 }] as const).map(fact => <div key={fact.metric} className="rounded-2xl border border-line bg-paper p-3.5">
+                  <dt className="flex justify-between gap-2 text-xs font-semibold text-ink2"><span>{fact.label}</span><a href={fact.url} target="_blank" rel="noopener noreferrer" className="text-sea underline">{fact.year} ↗</a></dt>
+                  <dd className="mt-1.5 text-2xl font-semibold tracking-tight">{number(fact.value, fact.digits)} <span className="text-xs font-normal tracking-normal text-ink2">{fact.unit}</span></dd>
+                  <dd className="mt-1 text-xs text-ink2">{text.rank}: #{explorerRank(profiles, profile.iso, fact.metric)} / 32</dd>
+                </div>)}
+                <div className="border-b border-line py-2"><dt className="text-xs font-semibold text-ink2">{text.seat}</dt><dd className="mt-1 text-sm">{profile.capital ?? text.unknown}{profile.capitalYear && profile.sources.capital ? <> · <a href={profile.sources.capital} target="_blank" rel="noopener noreferrer" className="text-sea underline">{profile.capitalYear} ↗</a></> : null}</dd></div>
+              </dl>
+              <p className="mt-3 text-xs leading-relaxed text-ink2">{text.rankNote}</p><p className="mt-2 text-xs leading-relaxed text-ink2">{text.densityNote}</p>
+              <div className="mt-4 rounded-xl border border-line p-3 text-xs leading-relaxed"><p className="font-semibold">{profile.coastal === null ? text.coastalUnknown : profile.coastal ? text.coastalYes : text.coastalNo}{profile.sources.coastal ? <> · <a href={profile.sources.coastal} target="_blank" rel="noopener noreferrer" className="text-sea underline">{text.source} ↗</a></> : null}</p><p className="mt-1.5 text-ink2">{text.coastalNote}</p></div>
+              <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={control} disabled={!shape} onClick={() => { if (shape) applyView(focusProvince(shape)) }}>{text.focus}</button><button type="button" className={control} onClick={() => choose(null)}>{text.clearSelection}</button></div>
+
+              <section className="mt-6 border-t border-line pt-5" aria-label={text.shareTitle} aria-busy={sharing}>
+                <h3 className="font-semibold">{text.shareTitle}</h3><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={control} disabled={sharing} onClick={() => { void share(false) }}>{text.copy}</button><button type="button" className={control} disabled={sharing} onClick={() => { void share(true) }}>{text.share}</button>{whatsapp ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={control}>{text.whatsapp} ↗</a> : null}</div>
+                <p role="status" aria-live="polite" data-testid="province-share-status" className="mt-2 min-h-5 text-xs font-medium leading-relaxed text-ink2">{sharing ? text.pending : message}</p>
+                <label className="mt-3 block text-xs font-semibold" htmlFor={`${uid}-share`}>{text.link}<input id={`${uid}-share`} readOnly value={shareUrl ?? ''} className="mt-2 min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-xs font-normal" onFocus={event => event.currentTarget.select()} /></label>
+              </section>
+              <section className="mt-6 border-t border-line pt-5" aria-label={text.properties}><h3 className="font-semibold">{text.properties}</h3><div className="mt-3 grid gap-2">{sale ? <Link href={sale} className={`${control} !border-coral !bg-coral !text-white`}>{text.sale} ↗</Link> : null}{rent ? <Link href={rent} className={control}>{text.rent} ↗</Link> : null}</div><p className="mt-2 text-xs leading-relaxed text-ink2">{text.propertyNote}</p></section>
+              <section className="mt-5 border-t border-line pt-5" aria-label={text.professionals}><h3 className="font-semibold">{text.professionals}</h3><Link href="/login/?directory=professionals" className={`${control} mt-3 w-full`}>{text.professionalAction} ↗</Link><p className="mt-2 text-xs leading-relaxed text-ink2">{text.professionalNote}</p></section>
+              <a href={profile.sources.region} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex min-h-11 items-center text-xs font-semibold text-sea underline">{text.regionSource} ↗</a>
+            </> : <div className="py-9"><div aria-hidden="true" className="mb-6 grid h-14 w-14 place-items-center rounded-2xl border border-line bg-paper2 text-2xl text-sea">⌖</div><h2 className="text-2xl font-semibold">{text.choose}</h2><p className="mt-3 text-sm leading-relaxed text-ink2">{text.chooseHelp}</p></div>}
+          </div>
+        </aside>
+
+        <section className="min-w-0 rounded-3xl border border-line bg-white p-4 shadow-sm sm:p-5 lg:col-span-8" aria-label={text.list}>
+          <h2 className="text-lg font-semibold">{text.list}</h2>
+          {rows.length ? <ul className="mt-3 grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{rows.map(item => <li key={item.iso}><button type="button" data-province-list={item.iso} aria-controls={profileId} aria-pressed={selected === item.iso} onClick={() => choose(item.iso)} className={`flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral motion-safe:transition-colors ${selected === item.iso ? 'border-coral bg-[#fff1eb]' : 'border-line bg-paper hover:border-sea'}`}>
+            <span><span className="block text-sm font-semibold">{item.name}</span><span className="mt-1 block text-xs text-ink2">{metricText(item)}</span></span><span className="shrink-0 text-xs font-bold text-sea">{metric === 'geography' ? '↗' : `#${explorerRank(profiles, item.iso, metric)}`}</span>
+          </button></li>)}</ul> : <p className="mt-4 rounded-xl bg-paper2 p-4 text-sm leading-relaxed">{text.noResults}</p>}
+          {metric !== 'geography' ? <p className="mt-3 text-xs leading-relaxed text-ink2">{text.rankNote}</p> : null}
+        </section>
+      </div>
+      <footer className="mt-7 rounded-2xl border border-line bg-white p-5 text-xs leading-relaxed text-ink2"><h2 className="font-semibold text-ink">{text.factsSources}</h2><p className="mt-2">{text.editions}</p><p className="mt-2">{text.boundaryNote}</p><div className="mt-3 flex flex-wrap gap-4"><a href={sources.population.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-sea underline">ONE · 2022 ↗</a><a href={sources.geometry.metadataURL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-sea underline">{text.boundarySource} · {sources.geometry.representedYear} ↗</a><a href={sources.geometry.licenseURL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-sea underline">Natural Earth · Public Domain ↗</a></div></footer>
+    </div>
+  </main>
+}

@@ -15,6 +15,7 @@ export function canonicalPath(path: string): string {
 
 export function languagePair(pathname: string): { en: string; es: string } | null {
   const path = canonicalPath(pathname.split('?')[0] || '/')
+  if (path === '/explore/' || path === '/es/explore/') return { en: '/explore/', es: '/es/explore/' }
   if (path === '/' || path === '/es/bienes-raices-republica-dominicana/') {
     return { en: '/', es: '/es/bienes-raices-republica-dominicana/' }
   }
