@@ -10,7 +10,7 @@ import areaSources from '../data/drAreaSources.json'
 import ProvinceInventoryPopover from './ProvinceInventoryPopover'
 import ProvinceLocalMap from './ProvinceLocalMap'
 import { AREA_VERSION, areaById, canonicalAreaPath, explorerAreaPath, provinceArea, readExplorerAreaQuery, type CanonicalArea } from '../lib/canonicalAreas'
-import { visibleAreaLabels } from '../lib/provinceLocalGeometry'
+import { areaLabelAnchor, visibleAreaLabels } from '../lib/provinceLocalGeometry'
 import { buildProvinceMap, constrainExplorerView, EXPLORER_HEIGHT, EXPLORER_WIDTH, explorerMetricValue, explorerRank,
   filterProvinces, focusProvince, INITIAL_EXPLORER_VIEW, panExplorer, provinceExplorerPath,
   provinceShareUrl, provinceWhatsAppUrl, zoomExplorer,
@@ -102,6 +102,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   const text = copy[locale], uid = useId(), mapTitle = `${uid}-map`, mapHelp = `${uid}-help`, profileId = `${uid}-profile`
   const [selected, setSelected] = useState<string | null>(null), [hovered, setHovered] = useState<string | null>(null)
   const [activeArea, setActiveArea] = useState<CanonicalArea | null>(null), [mapWidth, setMapWidth] = useState(800)
+  const countryHeight = mapWidth < 320 ? 1200 : mapWidth < 640 ? 1000 : EXPLORER_HEIGHT
   const [navigationRevision, setNavigationRevision] = useState(0), [focusLocal, setFocusLocal] = useState(false)
   const [focusPreview, setFocusPreview] = useState<string | null>(null)
   const [previewPoint, setPreviewPoint] = useState<Pointer | null>(null), [previewPosition, setPreviewPosition] = useState<Pointer | null>(null)
@@ -142,7 +143,8 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   const selectedCanonical = activeArea ?? provinceArea(selected)
   const sale = selectedCanonical ? canonicalAreaPath(selectedCanonical, 'sale') : null, rent = selectedCanonical ? canonicalAreaPath(selectedCanonical, 'rent') : null
   const labelNames = useMemo(() => new Map(profiles.map(item => [item.iso as string, item.iso === 'DO-01' ? 'Santo Domingo (capital)' : item.name])), [])
-  const mapLabels = useMemo(() => visibleAreaLabels((shapes ?? []).filter(item => visibleIds.has(item.iso)).map(item => ({ id: item.iso, path: item.path, box: item.box, label: { x: item.box.x + item.box.width / 2, y: item.box.y + item.box.height / 2 } })), labelNames, view, mapWidth, ['DO-01']), [visibleIds, labelNames, view, mapWidth])
+  const labelShapes = useMemo(() => (shapes ?? []).map(item => ({ id: item.iso, path: item.path, box: item.box, label: areaLabelAnchor(item) })), [shapes])
+  const mapLabels = useMemo(() => visibleAreaLabels(labelShapes.filter(item => visibleIds.has(item.id)), labelNames, view, mapWidth, ['DO-01'], countryHeight), [labelShapes, visibleIds, labelNames, view, mapWidth, countryHeight])
 
   const inlinePreview = mapWidth < 640
 
@@ -206,7 +208,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   function point(event: ReactPointerEvent<SVGSVGElement>): Pointer | null {
     const box = event.currentTarget.getBoundingClientRect()
     return box.width > 0 && box.height > 0 ? { x: (event.clientX - box.left) / box.width * EXPLORER_WIDTH,
-      y: (event.clientY - box.top) / box.height * EXPLORER_HEIGHT } : null
+      y: (event.clientY - box.top) / box.height * countryHeight } : null
   }
   function down(event: ReactPointerEvent<SVGSVGElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0 || pointers.current.size >= 2) return
@@ -316,7 +318,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
               {(['north', 'south', 'west', 'east'] as const).map(direction => <button type="button" key={direction} className={control} aria-label={text[direction]} onClick={() => applyView(panExplorer(currentView.current, direction === 'east' ? -90 : direction === 'west' ? 90 : 0, direction === 'south' ? -75 : direction === 'north' ? 75 : 0))}><span aria-hidden="true">{{ north: '↑', south: '↓', west: '←', east: '→' }[direction]}</span></button>)}
             </div>
             {shapes ? <div className="relative isolate overflow-hidden bg-[#edf3f5]" onPointerLeave={() => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); if (!previewEngaged.current) setHovered(null) }}>
-              <svg ref={svg} data-testid="province-map" data-hovered-province={hovered ?? ''} data-focused-province={focusPreview ?? ''} data-selected-province={selected ?? ''} className={`block h-auto w-full outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`} viewBox={`0 0 ${EXPLORER_WIDTH} ${EXPLORER_HEIGHT}`} role="group" tabIndex={0} aria-labelledby={mapTitle} aria-describedby={mapHelp}
+              <svg ref={svg} data-testid="province-map" data-hovered-province={hovered ?? ''} data-focused-province={focusPreview ?? ''} data-selected-province={selected ?? ''} className={`block h-auto w-full outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`} viewBox={`0 0 ${EXPLORER_WIDTH} ${countryHeight}`} role="group" tabIndex={0} aria-labelledby={mapTitle} aria-describedby={mapHelp}
                 style={{ touchAction: 'none', userSelect: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
                 onLostPointerCapture={event => { if (pointers.current.has(event.pointerId)) end(event, true) }}
                 onKeyDown={event => { if (event.target !== event.currentTarget) return
@@ -356,7 +358,12 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
                       aria-hidden="true" focusable="false" pointerEvents="none" className="motion-reduce:transform-none"
                       style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 8px rgba(225,15,31,.55)) drop-shadow(0 8px 10px rgba(6,24,49,.32))' }} />
                   </g> : null}
-                  {mapLabels.map(label => <g key={label.id} aria-hidden="true" pointerEvents="none"><text x={label.point.x} y={label.point.y} textAnchor="middle" dominantBaseline="middle" fontSize={label.fontSize} fontWeight={label.id === 'DO-01' ? 700 : 600} fill={label.id === 'DO-01' ? '#ffe1a1' : '#fff'} stroke="#122c3c" strokeWidth={label.fontSize / 7} paintOrder="stroke" data-testid={label.id === 'DO-01' ? 'national-capital-label' : undefined}>{labelNames.get(label.id)}</text>{label.id === 'DO-01' ? <circle cx={label.point.x} cy={label.point.y - label.fontSize} r={label.fontSize / 4} fill="#ffd290" stroke="#962b27" strokeWidth={label.fontSize / 10} /> : null}</g>)}
+                  {mapLabels.map(label => <g key={label.id} data-province-label={label.id} data-label-name={label.name} aria-hidden="true" pointerEvents="none">
+                    <title>{label.name}</title>
+                    {Math.hypot(label.point.x - label.anchor.x, label.point.y - label.anchor.y) > label.fontSize * 0.75 ? <line x1={label.anchor.x} y1={label.anchor.y} x2={label.point.x} y2={label.point.y} stroke="#456679" strokeWidth={1} vectorEffect="non-scaling-stroke" /> : null}
+                    <text data-label-text x={label.point.x} y={label.point.y} textAnchor="middle" dominantBaseline="middle" fontSize={label.fontSize} fontWeight={label.id === 'DO-01' ? 700 : 600} fill={label.id === 'DO-01' ? '#ffe1a1' : '#fff'} stroke="#122c3c" strokeWidth={label.fontSize / 7} paintOrder="stroke" data-testid={label.id === 'DO-01' ? 'national-capital-label' : undefined}>{label.lines.map((line, index) => <tspan key={index} x={label.point.x} dy={index ? label.fontSize * 1.25 : -(label.lines.length - 1) * label.fontSize * 0.625}>{line}{index < label.lines.length - 1 ? ' ' : ''}</tspan>)}</text>
+                    {label.id === 'DO-01' ? <circle cx={label.anchor.x} cy={label.anchor.y} r={label.fontSize / 4} fill="#ffd290" stroke="#962b27" strokeWidth={label.fontSize / 10} /> : null}
+                  </g>)}
                 </g>
               </svg>
               {hover ? <div ref={previewCard} id={previewId} role="region" aria-label={`${text.preview}: ${hover.name}`} data-testid="province-hover-card" data-preview-iso={hover.iso} data-preview-kind={hovered ? 'pointer' : 'focus'}

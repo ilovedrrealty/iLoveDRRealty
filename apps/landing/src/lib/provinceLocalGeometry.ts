@@ -97,14 +97,73 @@ export function localPan(view: LocalView, dx: number, dy: number): LocalView {
   if (![dx, dy].every(Number.isFinite)) return view
   return { ...view, x: Math.max(-120000, Math.min(120000, view.x + dx)), y: Math.max(-74400, Math.min(74400, view.y + dy)) }
 }
-export function visibleAreaLabels(shapes: readonly AreaShape[], names: ReadonlyMap<string, string>, view: LocalView, pixelWidth: number, priority: readonly string[] = []): readonly { id: string; point: Point; fontSize: number }[] {
-  const unit = Math.max(0.2, pixelWidth / WIDTH), fontSize = 12 / (unit * view.scale), used: { x: number; y: number; width: number; height: number }[] = [], result = []
-  for (const shape of [...shapes].sort((a, b) => Number(priority.includes(b.id)) - Number(priority.includes(a.id)) || b.box.width * b.box.height - a.box.width * a.box.height)) {
-    const name = names.get(shape.id) ?? '', width = Math.min(190, name.length * 6.1), height = 16
-    const x = (shape.label.x * view.scale + view.x) * unit, y = (shape.label.y * view.scale + view.y) * unit
-    const box = { x: x - width / 2, y: y - height / 2, width, height }
-    if (!name || box.x < 6 || box.y < 6 || box.x + width > pixelWidth - 6 || box.y + height > HEIGHT * unit - 6 || used.some(p => box.x < p.x + p.width + 6 && box.x + width + 6 > p.x && box.y < p.y + p.height + 4 && box.y + height + 4 > p.y)) continue
-    used.push(box); result.push({ id: shape.id, point: shape.label, fontSize })
+/** Interior anchors from the already validated local SVG path, never property points. */
+export function areaLabelAnchor(shape: Pick<AreaShape, 'path' | 'box'>): Point {
+  const rings = [...shape.path.matchAll(/M([^Z]+)Z/g)].map(match => [...match[0].matchAll(/[ML](-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map(point => ({ x: Number(point[1]), y: Number(point[2]) }))).filter(ring => ring.length >= 4)
+  if (!rings.length) return { x: shape.box.x + shape.box.width / 2, y: shape.box.y + shape.box.height / 2 }
+  const area = (ring: readonly Point[]) => Math.abs(ring.reduce((sum, point, i) => i ? sum + ring[i - 1].x * point.y - point.x * ring[i - 1].y : sum, 0))
+  const outer = rings.reduce((largest, ring) => area(ring) > area(largest) ? ring : largest)
+  const inside = (point: Point) => { let result = false; for (let i = 0, previous = outer.length - 1; i < outer.length; previous = i++) { const a = outer[i], b = outer[previous]; if ((a.y > point.y) !== (b.y > point.y) && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) result = !result } return result }
+  return interiorLabel([outer, ...rings.filter(ring => ring !== outer && inside(ring[0]))])
+}
+type LabelBox = Readonly<{ x: number; y: number; width: number; height: number }>
+export type AreaMapLabel = Readonly<{ id: string; name: string; lines: readonly string[]; point: Point; anchor: Point; fontSize: number; box: LabelBox }>
+const compactNames: Readonly<Record<string, string>> = {
+  'María Trinidad Sánchez': 'M. T. Sánchez', 'Monseñor Nouel': 'M. Nouel',
+  'Santiago Rodríguez': 'S. Rodríguez', 'Hermanas Mirabal': 'Hnas. Mirabal',
+  'San Pedro de Macorís': 'S. P. de Macorís',
+}
+function labelLines(name: string, compact: boolean): readonly string[] {
+  if (name === 'Santo Domingo (capital)') return ['Santo Domingo', 'capital · DN']
+  const display = (compactNames[name] ?? name).replace(/ \(D\.M\.\)$/, ''), limit = compact ? 14 : 19
+  if (display.length <= limit) return [display]
+  const words = display.split(' '), candidates = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])
+  return candidates.sort((a, b) => Math.max(...a.map(s => s.length)) - Math.max(...b.map(s => s.length)))[0] ?? [display]
+}
+const boxesOverlap = (a: LabelBox, b: LabelBox) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+/**
+ * Place every on-screen area label. Crowded names move to a nearby callout;
+ * collision avoidance never silently removes a province. All layout is in CSS
+ * pixels, then converted back into map coordinates for the existing pan/zoom.
+ */
+export function visibleAreaLabels(shapes: readonly AreaShape[], names: ReadonlyMap<string, string>, view: LocalView, pixelWidth: number, priority: readonly string[] = [], displayHeight = HEIGHT): readonly AreaMapLabel[] {
+  if (![pixelWidth, view.x, view.y, view.scale, displayHeight].every(Number.isFinite) || pixelWidth <= 0 || view.scale <= 0 || displayHeight <= 0 || displayHeight > 1200) return []
+  const unit = Math.max(0.2, pixelWidth / WIDTH), canvasHeight = displayHeight * unit, compact = pixelWidth < 640
+  const cssFont = compact ? 10 : 12, margin = 5, used: LabelBox[] = [], result: AreaMapLabel[] = []
+  const entries = shapes.filter(shape => names.get(shape.id)).map(shape => { const lines = labelLines(names.get(shape.id)!, compact); return { shape, footprint: Math.max(...lines.map(line => line.length)) * (lines.length === 1 ? 1 : 1.9), x: (shape.label.x * view.scale + view.x) * unit, y: (shape.label.y * view.scale + view.y) * unit } })
+    .filter(item => item.x >= 0 && item.x <= pixelWidth && item.y >= 0 && item.y <= canvasHeight)
+    .sort((a, b) => Number(priority.includes(b.shape.id)) - Number(priority.includes(a.shape.id)) || b.footprint - a.footprint || a.shape.box.width * a.shape.box.height - b.shape.box.width * b.shape.box.height || a.shape.id.localeCompare(b.shape.id))
+  for (const { shape, x, y } of entries) {
+    const name = names.get(shape.id)!, lines = labelLines(name, compact)
+    // Conservative glyph/halo padding is independently checked against real SVG text.
+    const width = Math.min(pixelWidth - margin * 2, Math.max(...lines.map(line => line.length)) * cssFont * 0.68 + 12)
+    const height = cssFont * (lines.length === 1 ? 1.5 : 2.8) + 6
+    const boxAt = (cx: number, cy: number): LabelBox => ({ x: cx - width / 2, y: cy - height / 2, width, height })
+    const inFrame = (box: LabelBox) => box.x >= margin && box.y >= margin && box.x + box.width <= pixelWidth - margin && box.y + box.height <= canvasHeight - margin
+    const available = (box: LabelBox) => inFrame(box) && !used.some(previous => boxesOverlap(box, previous))
+    let chosen: LabelBox | null = null
+    // Try the true area anchor first, followed by bounded nearby offsets.
+    const offsets: Point[] = [{ x: 0, y: 0 }]
+    for (const distance of [16, 28, 42, 58, 78, 100, 128, 160]) for (let step = 0; step < 16; step++) {
+      const angle = step * Math.PI / 8
+      offsets.push({ x: Math.cos(angle) * distance, y: Math.sin(angle) * distance })
+    }
+    for (const offset of offsets) {
+      const candidate = boxAt(x + offset.x, y + offset.y)
+      if (available(candidate)) { chosen = candidate; break }
+    }
+    // Narrow screens can require water-side callouts farther from the shape.
+    if (!chosen) {
+      let nearest = Infinity
+      for (let cy = margin + height / 2; cy <= canvasHeight - margin - height / 2; cy += 5) for (let cx = margin + width / 2; cx <= pixelWidth - margin - width / 2; cx += 5) {
+        const distance = (cx - x) ** 2 + (cy - y) ** 2
+        if (distance < nearest) { const candidate = boxAt(cx, cy); if (available(candidate)) { chosen = candidate; nearest = distance } }
+      }
+    }
+    // On unusually tiny canvases retain the name instead of deleting it.
+    chosen ??= boxAt(Math.max(margin + width / 2, Math.min(pixelWidth - margin - width / 2, x)), Math.max(margin + height / 2, Math.min(canvasHeight - margin - height / 2, y)))
+    used.push(chosen)
+    result.push({ id: shape.id, name, lines, anchor: shape.label, point: { x: ((chosen.x + width / 2) / unit - view.x) / view.scale, y: ((chosen.y + height / 2) / unit - view.y) / view.scale }, fontSize: cssFont / (unit * view.scale), box: chosen })
   }
   return result
 }
