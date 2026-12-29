@@ -10,7 +10,7 @@ import areaSources from '../data/drAreaSources.json'
 import ProvinceInventoryPopover from './ProvinceInventoryPopover'
 import ProvinceLocalMap from './ProvinceLocalMap'
 import { AREA_VERSION, areaById, canonicalAreaPath, explorerAreaPath, provinceArea, readExplorerAreaQuery, type CanonicalArea } from '../lib/canonicalAreas'
-import { areaLabelAnchor, visibleAreaLabels } from '../lib/provinceLocalGeometry'
+import { areaLabelAnchor, countryAreaLabels, countryLabelVariants, countryLabelMeasurementKey, type CountryLabelFootprints } from '../lib/provinceLocalGeometry'
 import { buildProvinceMap, constrainExplorerView, EXPLORER_HEIGHT, EXPLORER_WIDTH, explorerMetricValue, explorerRank,
   filterProvinces, focusProvince, INITIAL_EXPLORER_VIEW, panExplorer, provinceExplorerPath,
   provinceShareUrl, provinceWhatsAppUrl, zoomExplorer,
@@ -22,6 +22,7 @@ const shapes = countryDisplay.version === AREA_VERSION ? buildProvinceMap(countr
 const regions = [...new Set(profiles.map(profile => profile.region))].sort((a, b) => a.localeCompare(b, 'es'))
 const regionColors = ['#527e95', '#779991', '#4c8293', '#8d8faa', '#6d9dba', '#9a947b', '#648e7a', '#827e9c', '#4c9c9b', '#9e877f']
 const bands = ['#e6eff2', '#b8d8df', '#79b6c5', '#39869b', '#174e69']
+const EMPTY_COUNTRY_FOOTPRINTS: CountryLabelFootprints = new Map()
 const control = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink shadow-sm hover:border-sea motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral disabled:cursor-not-allowed disabled:opacity-45'
 
 const copy = {
@@ -37,6 +38,10 @@ const copy = {
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset map', north: 'Pan north', south: 'Pan south', east: 'Pan east', west: 'Pan west',
     zoom: 'Zoom', regionalLegend: 'Official regional grouping', numericLegend: 'Relative bands across the full 2022 dataset',
     mapFailed: 'The map geometry is unavailable. You can still explore every territory using the list below.',
+    labelsPreparing: 'Preparing map labels…',
+    labelsUnavailable: 'The names could not all be placed clearly in this view. Zoom in or filter the map for a closer look. Every territory remains available in the list below.',
+    mapViewport: 'Scrollable province map', wideMapHelp: 'This labeled map is wider than the screen. Drag to explore it, or focus the map frame and use the arrow keys to scroll. Home returns to the start.',
+    capitalLegend: 'Gold DN: Santo Domingo, the national capital (Distrito Nacional). Santo Domingo province is a separate territory.',
     choose: 'Choose a province', chooseHelp: 'Select a shape on the map or a name below to open its sourced profile.',
     selected: 'Selected', district: 'National district', province: 'Province', seat: 'Administrative seat', unknown: 'Not recorded',
     people: 'people', perKm: 'people / km²', census: 'Census population', areaFact: 'Reported area', densityFact: 'Derived density',
@@ -71,6 +76,10 @@ const copy = {
     zoomIn: 'Acercar', zoomOut: 'Alejar', reset: 'Restablecer mapa', north: 'Mover al norte', south: 'Mover al sur', east: 'Mover al este', west: 'Mover al oeste',
     zoom: 'Zoom', regionalLegend: 'Agrupación regional oficial', numericLegend: 'Bandas relativas del conjunto completo de 2022',
     mapFailed: 'La geometría del mapa no está disponible. Puedes explorar todos los territorios en la lista inferior.',
+    labelsPreparing: 'Preparando los nombres del mapa…',
+    labelsUnavailable: 'No se han podido colocar todos los nombres con claridad en esta vista. Acerca el mapa o aplica filtros para ver más detalle. Todos los territorios siguen disponibles en la lista inferior.',
+    mapViewport: 'Mapa de provincias desplazable', wideMapHelp: 'Este mapa rotulado es más ancho que la pantalla. Arrastra para explorarlo o enfoca el marco y usa las flechas para desplazarte. Inicio vuelve al comienzo.',
+    capitalLegend: 'DN dorado: Santo Domingo, la capital nacional (Distrito Nacional). La provincia Santo Domingo es un territorio distinto.',
     choose: 'Elige una provincia', chooseHelp: 'Selecciona una zona del mapa o un nombre de la lista para abrir su ficha con fuentes.',
     selected: 'Seleccionada', district: 'Distrito nacional', province: 'Provincia', seat: 'Cabecera administrativa', unknown: 'Sin dato',
     people: 'habitantes', perKm: 'habitantes / km²', census: 'Población censada', areaFact: 'Superficie publicada', densityFact: 'Densidad calculada',
@@ -96,13 +105,14 @@ const copy = {
 } as const
 
 type Pointer = { x: number; y: number }
-type Gesture = { view: ExplorerView; point: Pointer; distance: number | null; moved: boolean; iso: string | null }
+type Gesture = { view: ExplorerView; point: Pointer; distance: number | null; moved: boolean; iso: string | null; scroll?: { x: number; y: number; client: Pointer; unit: number } }
 
 export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale }) {
-  const text = copy[locale], uid = useId(), mapTitle = `${uid}-map`, mapHelp = `${uid}-help`, profileId = `${uid}-profile`
+  const text = copy[locale], uid = useId(), mapTitle = `${uid}-map`, mapHelp = `${uid}-help`, labelHelp = `${uid}-labels`, viewportHelp = `${uid}-scroll`, profileId = `${uid}-profile`
   const [selected, setSelected] = useState<string | null>(null), [hovered, setHovered] = useState<string | null>(null)
-  const [activeArea, setActiveArea] = useState<CanonicalArea | null>(null), [mapWidth, setMapWidth] = useState(800)
-  const countryHeight = mapWidth < 320 ? 1200 : mapWidth < 640 ? 1000 : EXPLORER_HEIGHT
+  const [activeArea, setActiveArea] = useState<CanonicalArea | null>(null), [viewportWidth, setViewportWidth] = useState(800)
+  const wideCountry = viewportWidth < 800, mapWidth = wideCountry ? 1120 : viewportWidth
+  const countryHeight = EXPLORER_HEIGHT
   const [navigationRevision, setNavigationRevision] = useState(0), [focusLocal, setFocusLocal] = useState(false)
   const [focusPreview, setFocusPreview] = useState<string | null>(null)
   const [previewPoint, setPreviewPoint] = useState<Pointer | null>(null), [previewPosition, setPreviewPosition] = useState<Pointer | null>(null)
@@ -111,6 +121,9 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   const [view, setView] = useState<ExplorerView>({ ...INITIAL_EXPLORER_VIEW }), [dragging, setDragging] = useState(false)
   const [invalidLink, setInvalidLink] = useState(false), [message, setMessage] = useState<string | null>(null), [sharing, setSharing] = useState(false)
   const svg = useRef<SVGSVGElement | null>(null), pointers = useRef(new Map<number, Pointer>()), gesture = useRef<Gesture | null>(null)
+  const mapViewport = useRef<HTMLDivElement | null>(null), clientPointers = useRef(new Map<number, Pointer>())
+  const countryMeasurementSvg = useRef<SVGSVGElement | null>(null)
+  const [countryMeasurements, setCountryMeasurements] = useState<{ context: string; status: 'ready' | 'failed'; signature: string; footprints: CountryLabelFootprints } | null>(null)
   const previewCard = useRef<HTMLDivElement | null>(null), previewId = `${uid}-preview`
   const hoverTimer = useRef<number | null>(null), previewEngaged = useRef(false), activeShareURL = useRef<string | null>(null)
   const previewPointer = useRef(false), previewFocus = useRef(false)
@@ -144,9 +157,71 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   const sale = selectedCanonical ? canonicalAreaPath(selectedCanonical, 'sale') : null, rent = selectedCanonical ? canonicalAreaPath(selectedCanonical, 'rent') : null
   const labelNames = useMemo(() => new Map(profiles.map(item => [item.iso as string, item.iso === 'DO-01' ? 'Santo Domingo (capital)' : item.name])), [])
   const labelShapes = useMemo(() => (shapes ?? []).map(item => ({ id: item.iso, path: item.path, box: item.box, label: areaLabelAnchor(item) })), [shapes])
-  const mapLabels = useMemo(() => visibleAreaLabels(labelShapes.filter(item => visibleIds.has(item.id)), labelNames, view, mapWidth, ['DO-01'], countryHeight), [labelShapes, visibleIds, labelNames, view, mapWidth, countryHeight])
+  const labelFontCss = mapWidth < 640 ? 10 : 12, measurementScale = mapWidth / EXPLORER_WIDTH * view.scale
+  const measurementContext = JSON.stringify([mapWidth, view.scale, labelFontCss, locale])
+  const measurementVariants = useMemo(() => {
+    const variants = new Map<string, { key: string; lines: readonly string[]; weight: 600 | 700 }>()
+    for (const [id, name] of labelNames) for (const variant of countryLabelVariants(name)) {
+      const weight = id === 'DO-01' ? 700 : 600, key = countryLabelMeasurementKey(variant.lines, labelFontCss, weight)
+      variants.set(key, { key, lines: variant.lines, weight })
+    }
+    return [...variants.values()]
+  }, [labelNames, labelFontCss])
+  const countryMeasurementPhase = countryMeasurements?.context === measurementContext ? countryMeasurements.status : 'pending'
+  const countryMeasurementsReady = countryMeasurementPhase === 'ready'
+  const countryFootprints = countryMeasurements?.context === measurementContext && countryMeasurements.status === 'ready' ? countryMeasurements.footprints : EMPTY_COUNTRY_FOOTPRINTS
+  const labelLayout = useMemo(() => countryAreaLabels(labelShapes.filter(item => visibleIds.has(item.id)), labelNames, view, mapWidth, countryHeight, ['DO-01'], countryFootprints), [labelShapes, visibleIds, labelNames, view, mapWidth, countryHeight, countryFootprints])
+  const mapLabels = labelLayout.labels
+  const labelStatus = countryMeasurementsReady ? labelLayout.status : countryMeasurementPhase === 'failed' ? 'invalid' : 'measuring'
 
-  const inlinePreview = mapWidth < 640
+  useEffect(() => {
+    const root = countryMeasurementSvg.current
+    if (!root) return
+    let canceled = false, frame: number | null = null
+    const failed = () => setCountryMeasurements({ context: measurementContext, status: 'failed', signature: '', footprints: EMPTY_COUNTRY_FOOTPRINTS })
+    const measure = () => {
+      frame = null
+      if (canceled || document.fonts.status === 'loading') return
+      try {
+      const nodes = [...root.querySelectorAll<SVGTextElement>('text[data-country-measure-key]')]
+      const footprints = new Map<string, { x: number; y: number; width: number; height: number }>(), styles: string[][] = []
+      if (nodes.length !== measurementVariants.length) { failed(); return }
+      for (const node of nodes) {
+        const key = node.getAttribute('data-country-measure-key'), matrix = node.getScreenCTM()
+        if (!key || !matrix || !measurementVariants.some(variant => variant.key === key)) { failed(); return }
+        const css = getComputedStyle(node), unit = Math.hypot(matrix.a, matrix.b), origin = new DOMPoint(0, 0).matrixTransform(matrix), rect = node.getBoundingClientRect()
+        const stroke = css.stroke === 'none' ? 0 : parseFloat(css.strokeWidth) * unit
+        const box = { x: rect.left - origin.x - stroke / 2, y: rect.top - origin.y - stroke / 2, width: rect.width + stroke, height: rect.height + stroke }
+        if (![unit, stroke, ...Object.values(box)].every(Number.isFinite) || unit <= 0 || stroke < 0 || box.width <= 0 || box.height <= 0
+          || Math.abs(parseFloat(css.fontSize) * unit - labelFontCss) > .05) { failed(); return }
+        footprints.set(key, box)
+        styles.push([key, css.fontFamily, css.fontWeight, css.fontStyle, css.fontStretch, css.fontVariant, css.fontFeatureSettings, css.fontKerning, css.letterSpacing, css.wordSpacing])
+      }
+      if (footprints.size !== measurementVariants.length) { failed(); return }
+      const signature = JSON.stringify([measurementContext, styles, [...footprints]])
+      setCountryMeasurements(previous => previous?.context === measurementContext && previous.status === 'ready' && previous.signature === signature ? previous : { context: measurementContext, status: 'ready', signature, footprints })
+      } catch { failed() }
+    }
+    const schedule = () => { if (!canceled) { if (frame !== null) cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) } }
+    const invalidate = () => { if (!canceled) { setCountryMeasurements(null); void document.fonts.ready.then(schedule) } }
+    setCountryMeasurements(null)
+    document.fonts.addEventListener('loading', invalidate)
+    document.fonts.addEventListener('loadingdone', invalidate)
+    document.fonts.addEventListener('loadingerror', invalidate)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(invalidate)
+    for (const node of root.querySelectorAll<SVGTextElement>('text[data-country-measure-key]')) observer?.observe(node)
+    void document.fonts.ready.then(schedule)
+    return () => {
+      canceled = true
+      if (frame !== null) cancelAnimationFrame(frame)
+      observer?.disconnect()
+      document.fonts.removeEventListener('loading', invalidate)
+      document.fonts.removeEventListener('loadingdone', invalidate)
+      document.fonts.removeEventListener('loadingerror', invalidate)
+    }
+  }, [measurementContext, measurementVariants, labelFontCss])
+
+  const inlinePreview = viewportWidth < 640
 
   useEffect(() => {
     mounted.current = true
@@ -156,7 +231,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
       setNavigationRevision(value => value + 1); setFocusLocal(false)
     }
     read(); window.addEventListener('popstate', read)
-    return () => { mounted.current = false; pointers.current.clear(); gesture.current = null; if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); window.removeEventListener('popstate', read) }
+    return () => { mounted.current = false; pointers.current.clear(); clientPointers.current.clear(); gesture.current = null; if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); window.removeEventListener('popstate', read) }
   }, [locale])
   useEffect(() => { if (!visibleIds.has(focused)) setFocused(visible[0]?.iso ?? 'DO-01') }, [visibleIds, focused, visible])
   useEffect(() => {
@@ -165,28 +240,38 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   }, [visibleIds, hovered, focusPreview])
   useEffect(() => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current) }, [visibleIds])
   useEffect(() => {
-    if (inlinePreview || !hover || !svg.current || !previewCard.current) { setPreviewPosition(null); return }
+    if (inlinePreview || !hover || !mapViewport.current || !previewCard.current) { setPreviewPosition(null); return }
     const place = () => {
-      if (!svg.current || !previewCard.current) return
-      const map = svg.current.getBoundingClientRect(), card = previewCard.current.getBoundingClientRect()
+      if (!mapViewport.current || !previewCard.current) return
+      const map = mapViewport.current.getBoundingClientRect(), card = previewCard.current.getBoundingClientRect()
       const right = Math.max(12, map.width - card.width - 12), bottom = Math.max(12, map.height - card.height - 12)
       const next = previewPoint ? { x: Math.max(12, Math.min(right, previewPoint.x + 18)), y: Math.max(12, Math.min(bottom, previewPoint.y + 18)) } : { x: 12, y: bottom }
       setPreviewPosition(previous => previous?.x === next.x && previous.y === next.y ? previous : next)
     }
     place()
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(place); observer.observe(svg.current); observer.observe(previewCard.current)
+    const observer = new ResizeObserver(place); observer.observe(mapViewport.current); observer.observe(previewCard.current)
     return () => observer.disconnect()
   }, [hover, metric, locale, previewPoint, inlinePreview])
   useEffect(() => {
-    const node = svg.current
+    const node = mapViewport.current
     if (!node || typeof ResizeObserver === 'undefined') return
-    const update = () => setMapWidth(node.getBoundingClientRect().width || 800)
+    const update = () => { const width = node.getBoundingClientRect().width; setViewportWidth(Math.min(node.clientWidth || width, width) || 800) }
     update(); const observer = new ResizeObserver(update); observer.observe(node)
     return () => observer.disconnect()
   }, [showLocal])
 
   function applyView(next: ExplorerView) { currentView.current = constrainExplorerView(next); setView(currentView.current) }
+  function resetMap() { applyView({ ...INITIAL_EXPLORER_VIEW }); mapViewport.current?.scrollTo({ left: 0, top: 0, behavior: 'auto' }) }
+  function panMap(dx: number, dy: number) {
+    const before = currentView.current
+    if (wideCountry && mapViewport.current && svg.current) {
+      const unit = svg.current.getBoundingClientRect().width / EXPLORER_WIDTH
+      const left = mapViewport.current.scrollLeft, top = mapViewport.current.scrollTop
+      mapViewport.current.scrollBy({ left: -dx * unit, top: -dy * unit, behavior: 'auto' })
+      if (before.scale > 1) applyView(panExplorer(before, dx + (mapViewport.current.scrollLeft - left) / unit, dy + (mapViewport.current.scrollTop - top) / unit))
+    } else applyView(panExplorer(before, dx, dy))
+  }
   function choose(iso: string | null) {
     if (iso !== null && !profiles.some(item => item.iso === iso)) return
     openArea(provinceArea(iso))
@@ -198,7 +283,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
     setActiveArea(area); setHovered(null); setFocusPreview(null); setPreviewPoint(null); previewEngaged.current = false; previewPointer.current = false; previewFocus.current = false
     setNavigationRevision(value => value + 1); setFocusLocal(Boolean(area))
     if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current)
-    pointers.current.clear(); gesture.current = null; setDragging(false)
+    pointers.current.clear(); clientPointers.current.clear(); gesture.current = null; setDragging(false)
     const target = shapes?.find(item => item.iso === iso)
     applyView(target ? focusProvince(target) : { ...INITIAL_EXPLORER_VIEW })
     setInvalidLink(false); setMessage(null)
@@ -215,39 +300,55 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
     const p = point(event); if (!p) return
     setHovered(null); setFocusPreview(null); setPreviewPoint(null)
     const iso = (event.target as Element).closest('[data-province-iso]')?.getAttribute('data-province-iso') ?? null
+    clientPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     pointers.current.set(event.pointerId, p)
+    if (wideCountry) {
+      const box = event.currentTarget.getBoundingClientRect()
+      for (const [id, client] of clientPointers.current) pointers.current.set(id, { x: (client.x - box.left) / box.width * EXPLORER_WIDTH, y: (client.y - box.top) / box.height * countryHeight })
+    }
     const [a, b] = [...pointers.current.values()]
     gesture.current = b ? { view: currentView.current, point: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, distance: Math.hypot(a.x - b.x, a.y - b.y), moved: true, iso: null }
-      : { view: currentView.current, point: p, distance: null, moved: false, iso: iso && visibleIds.has(iso) ? iso : null }
+      : { view: currentView.current, point: p, distance: null, moved: false, iso: iso && visibleIds.has(iso) ? iso : null,
+        ...(wideCountry && mapViewport.current ? { scroll: { x: mapViewport.current.scrollLeft, y: mapViewport.current.scrollTop, client: { x: event.clientX, y: event.clientY }, unit: event.currentTarget.getBoundingClientRect().width / EXPLORER_WIDTH } } : {}) }
     event.currentTarget.setPointerCapture(event.pointerId); setDragging(true)
   }
   function move(event: ReactPointerEvent<SVGSVGElement>) {
     if (!pointers.current.has(event.pointerId) || !gesture.current) return
     const p = point(event); if (!p) return
+    clientPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     pointers.current.set(event.pointerId, p)
     const start = gesture.current, [a, b] = [...pointers.current.values()]
     if (b && start.distance !== null && start.distance > 0) {
       const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
       applyView(panExplorer(zoomExplorer(start.view, Math.hypot(a.x - b.x, a.y - b.y) / start.distance, start.point), center.x - start.point.x, center.y - start.point.y))
     } else {
-      const dx = p.x - start.point.x, dy = p.y - start.point.y
+      const dx = start.scroll ? (event.clientX - start.scroll.client.x) / start.scroll.unit : p.x - start.point.x
+      const dy = start.scroll ? (event.clientY - start.scroll.client.y) / start.scroll.unit : p.y - start.point.y
       if (Math.hypot(dx, dy) > 5) start.moved = true
-      if (start.moved) applyView(panExplorer(start.view, dx, dy))
+      if (start.moved) {
+        if (start.scroll && mapViewport.current) {
+          mapViewport.current.scrollLeft = start.scroll.x - dx * start.scroll.unit
+          mapViewport.current.scrollTop = start.scroll.y - dy * start.scroll.unit
+          if (start.view.scale > 1) applyView(panExplorer(start.view, dx + (mapViewport.current.scrollLeft - start.scroll.x) / start.scroll.unit, dy + (mapViewport.current.scrollTop - start.scroll.y) / start.scroll.unit))
+        } else applyView(panExplorer(start.view, dx, dy))
+      }
     }
   }
   function end(event: ReactPointerEvent<SVGSVGElement>, canceled = false) {
     if (!pointers.current.has(event.pointerId)) return
     const start = gesture.current
     pointers.current.delete(event.pointerId)
+    clientPointers.current.delete(event.pointerId)
     if (!canceled && pointers.current.size === 0 && start && !start.moved && start.iso) choose(start.iso)
-    const remaining = [...pointers.current.values()][0]
-    gesture.current = remaining ? { view: currentView.current, point: remaining, distance: null, moved: true, iso: null } : null
+    const remainingEntry = [...pointers.current.entries()][0], remaining = remainingEntry?.[1], client = remainingEntry && clientPointers.current.get(remainingEntry[0])
+    gesture.current = remaining ? { view: currentView.current, point: remaining, distance: null, moved: true, iso: null,
+      ...(wideCountry && mapViewport.current && client ? { scroll: { x: mapViewport.current.scrollLeft, y: mapViewport.current.scrollTop, client, unit: event.currentTarget.getBoundingClientRect().width / EXPLORER_WIDTH } } : {}) } : null
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
     setDragging(pointers.current.size > 0)
   }
   function previewAt(event: ReactPointerEvent<SVGPathElement>) {
     if (event.pointerType === 'touch' || dragging || pointers.current.size > 0) return
-    const box = svg.current?.getBoundingClientRect()
+    const box = mapViewport.current?.getBoundingClientRect()
     if (!box) return
     setPreviewPoint({ x: event.clientX - box.left, y: event.clientY - box.top })
   }
@@ -256,7 +357,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
     if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current)
     if (!hovered || hovered === iso) { setHovered(iso); if (hovered !== iso) previewAt(event) }
     else { const x = event.clientX, y = event.clientY; hoverTimer.current = window.setTimeout(() => {
-      const box = svg.current?.getBoundingClientRect()
+      const box = mapViewport.current?.getBoundingClientRect()
       if (!previewEngaged.current && box) { setHovered(iso); setPreviewPoint({ x: x - box.left, y: y - box.top }) }
     }, 160) }
   }
@@ -276,6 +377,17 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
   }
 
   return <main className="bg-paper2 pb-14 text-ink" data-province-explorer data-locale={locale}>
+    <svg ref={countryMeasurementSvg} aria-hidden="true" focusable="false" width={1} height={1}
+      style={{ position: 'absolute', left: 0, top: 0, width: 1, height: 1, opacity: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+      <g transform={`scale(${measurementScale})`}>
+        {measurementVariants.map(variant => {
+          const fontSize = labelFontCss / measurementScale
+          return <text key={variant.key} data-country-measure-key={variant.key} x={0} y={0} textAnchor="middle" dominantBaseline="middle" fontSize={fontSize} fontWeight={variant.weight} fill="#fff" stroke="#122c3c" strokeWidth={fontSize / 7} paintOrder="stroke">
+            {variant.lines.map((line, index) => <tspan key={index} x={0} dy={index ? fontSize * 1.25 : -(variant.lines.length - 1) * fontSize * 0.625}>{line}{index < variant.lines.length - 1 ? ' ' : ''}</tspan>)}
+          </text>
+        })}
+      </g>
+    </svg>
     <header className="relative overflow-hidden bg-ink text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(48,143,152,0.38),transparent_65%)]" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 top-12 h-96 w-96 rounded-full border border-white/10" />
@@ -304,8 +416,8 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
       </form>
       <p role="status" className="my-4 min-h-6 text-sm font-medium text-ink2" data-testid="province-status">{invalidLink ? text.selectedLink : `${number(visible.length)} ${text.results}${profile ? ` · ${text.selected}: ${profile.name}` : ''}`}</p>
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-12">
-        <section className="min-w-0 self-start lg:col-span-8" aria-labelledby={mapTitle}>
+      <div className="grid min-w-0 gap-5 xl:grid-cols-12">
+        <section className="min-w-0 self-start xl:col-span-8" aria-labelledby={mapTitle}>
           <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
               <h2 id={mapTitle} className="font-semibold">{showLocal && activeArea ? `${text.map} · ${activeArea.name}` : text.map}</h2><span className="rounded-full bg-paper2 px-3 py-1 text-xs font-semibold">{showLocal ? locale === 'es' ? 'Límites de referencia2021' : 'Boundary reference2021' : <>{text.zoom} {number(view.scale, 1)}×</>}</span>
@@ -314,18 +426,28 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
             <div className="flex flex-wrap gap-1.5 px-3 py-3" role="group" aria-label={text.map}>
               <button type="button" className={control} aria-label={text.zoomIn} disabled={view.scale >= 12} onClick={() => applyView(zoomExplorer(currentView.current, 1.35))}>+</button>
               <button type="button" className={control} aria-label={text.zoomOut} disabled={view.scale <= 1} onClick={() => applyView(zoomExplorer(currentView.current, 1 / 1.35))}>−</button>
-              <button type="button" className={control} onClick={() => applyView({ ...INITIAL_EXPLORER_VIEW })}>{text.reset}</button>
-              {(['north', 'south', 'west', 'east'] as const).map(direction => <button type="button" key={direction} className={control} aria-label={text[direction]} onClick={() => applyView(panExplorer(currentView.current, direction === 'east' ? -90 : direction === 'west' ? 90 : 0, direction === 'south' ? -75 : direction === 'north' ? 75 : 0))}><span aria-hidden="true">{{ north: '↑', south: '↓', west: '←', east: '→' }[direction]}</span></button>)}
+              <button type="button" className={control} onClick={resetMap}>{text.reset}</button>
+              {(['north', 'south', 'west', 'east'] as const).map(direction => <button type="button" key={direction} className={control} aria-label={text[direction]} onClick={() => panMap(direction === 'east' ? -90 : direction === 'west' ? 90 : 0, direction === 'south' ? -75 : direction === 'north' ? 75 : 0)}><span aria-hidden="true">{{ north: '↑', south: '↓', west: '←', east: '→' }[direction]}</span></button>)}
             </div>
-            {shapes ? <div className="relative isolate overflow-hidden bg-[#edf3f5]" onPointerLeave={() => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); if (!previewEngaged.current) setHovered(null) }}>
-              <svg ref={svg} data-testid="province-map" data-hovered-province={hovered ?? ''} data-focused-province={focusPreview ?? ''} data-selected-province={selected ?? ''} className={`block h-auto w-full outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`} viewBox={`0 0 ${EXPLORER_WIDTH} ${countryHeight}`} role="group" tabIndex={0} aria-labelledby={mapTitle} aria-describedby={mapHelp}
-                style={{ touchAction: 'none', userSelect: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
+            <div className="border-t border-line px-4 py-3">
+              <p data-testid="province-capital-legend" className="flex items-start gap-2 text-xs leading-relaxed text-ink2"><span aria-hidden="true" className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full border border-[#962b27] bg-[#ffd290]" /><span>{text.capitalLegend}</span></p>
+              {wideCountry ? <p id={viewportHelp} data-testid="province-map-scroll-help" className="mt-2 text-xs leading-relaxed text-ink2">{text.wideMapHelp}</p> : null}
+            </div>
+            {shapes ? <div className="relative isolate bg-[#edf3f5]" onPointerLeave={() => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); if (!previewEngaged.current) setHovered(null) }}>
+              <div ref={mapViewport} data-testid="province-map-scrollport" data-map-presentation={wideCountry ? 'wide' : 'fit'} data-map-canvas-width={mapWidth} data-map-viewport-width={viewportWidth} role="region" aria-label={text.mapViewport} aria-describedby={wideCountry ? `${viewportHelp} ${mapHelp}` : mapHelp} tabIndex={wideCountry ? 0 : -1} className={`${wideCountry ? 'overflow-auto' : 'overflow-hidden'} outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral`} style={wideCountry ? { maxHeight: 'min(70svh, 620px)' } : undefined}
+                onKeyDown={event => { if (!wideCountry || event.target !== event.currentTarget) return
+                  const moves: Record<string, [number, number]> = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] }
+                  if (moves[event.key]) { event.preventDefault(); event.currentTarget.scrollBy({ left: moves[event.key][0], top: moves[event.key][1], behavior: 'auto' }) }
+                  else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); event.currentTarget.scrollTo({ left: event.key === 'Home' ? 0 : event.currentTarget.scrollWidth, top: event.key === 'Home' ? 0 : event.currentTarget.scrollHeight, behavior: 'auto' }) }
+                }}>
+              <svg ref={svg} data-testid="province-map" data-hovered-province={hovered ?? ''} data-focused-province={focusPreview ?? ''} data-selected-province={selected ?? ''} data-label-layout={labelStatus} data-label-unplaced={labelLayout.unplaced.length} aria-busy={countryMeasurementPhase === 'pending'} className={`block h-auto outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-coral ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`} viewBox={`0 0 ${EXPLORER_WIDTH} ${countryHeight}`} role="group" tabIndex={0} aria-labelledby={mapTitle} aria-describedby={[mapHelp, wideCountry ? viewportHelp : '', labelStatus === 'placed' ? '' : labelHelp].filter(Boolean).join(' ')}
+                style={{ width: mapWidth, maxWidth: 'none', touchAction: 'none', userSelect: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
                 onLostPointerCapture={event => { if (pointers.current.has(event.pointerId)) end(event, true) }}
                 onKeyDown={event => { if (event.target !== event.currentTarget) return
                   const moves: Record<string, [number, number]> = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 75], ArrowDown: [0, -75] }
-                  if (moves[event.key]) { event.preventDefault(); applyView(panExplorer(currentView.current, ...moves[event.key])) }
+                  if (moves[event.key]) { event.preventDefault(); panMap(...moves[event.key]) }
                   else if (['+', '=', '-', '_'].includes(event.key)) { event.preventDefault(); applyView(zoomExplorer(currentView.current, ['+', '='].includes(event.key) ? 1.35 : 1 / 1.35)) }
-                  else if (event.key === 'Home') { event.preventDefault(); applyView({ ...INITIAL_EXPLORER_VIEW }) }
+                  else if (event.key === 'Home') { event.preventDefault(); resetMap() }
                 }}>
                 <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
                   {shapes.map(item => { const data = profiles.find(value => value.iso === item.iso)!, enabled = visibleIds.has(item.iso)
@@ -358,14 +480,16 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
                       aria-hidden="true" focusable="false" pointerEvents="none" className="motion-reduce:transform-none"
                       style={{ pointerEvents: 'none', filter: 'drop-shadow(0 0 8px rgba(225,15,31,.55)) drop-shadow(0 8px 10px rgba(6,24,49,.32))' }} />
                   </g> : null}
-                  {mapLabels.map(label => <g key={label.id} data-province-label={label.id} data-label-name={label.name} aria-hidden="true" pointerEvents="none">
+                  {mapLabels.map(label => <g key={label.id} data-province-label={label.id} data-label-name={label.name} data-label-display={label.display} data-anchor-x={label.anchor.x} data-anchor-y={label.anchor.y} data-label-box-x={label.box.x} data-label-box-y={label.box.y} data-label-box-width={label.box.width} data-label-box-height={label.box.height} aria-hidden="true" pointerEvents="none">
                     <title>{label.name}</title>
-                    {Math.hypot(label.point.x - label.anchor.x, label.point.y - label.anchor.y) > label.fontSize * 0.75 ? <line x1={label.anchor.x} y1={label.anchor.y} x2={label.point.x} y2={label.point.y} stroke="#456679" strokeWidth={1} vectorEffect="non-scaling-stroke" /> : null}
+                    {label.leader ? <line data-label-leader={label.id} x1={label.leader.start.x} y1={label.leader.start.y} x2={label.leader.end.x} y2={label.leader.end.y} stroke="#456679" strokeWidth={1} vectorEffect="non-scaling-stroke" /> : null}
                     <text data-label-text x={label.point.x} y={label.point.y} textAnchor="middle" dominantBaseline="middle" fontSize={label.fontSize} fontWeight={label.id === 'DO-01' ? 700 : 600} fill={label.id === 'DO-01' ? '#ffe1a1' : '#fff'} stroke="#122c3c" strokeWidth={label.fontSize / 7} paintOrder="stroke" data-testid={label.id === 'DO-01' ? 'national-capital-label' : undefined}>{label.lines.map((line, index) => <tspan key={index} x={label.point.x} dy={index ? label.fontSize * 1.25 : -(label.lines.length - 1) * label.fontSize * 0.625}>{line}{index < label.lines.length - 1 ? ' ' : ''}</tspan>)}</text>
                     {label.id === 'DO-01' ? <circle cx={label.anchor.x} cy={label.anchor.y} r={label.fontSize / 4} fill="#ffd290" stroke="#962b27" strokeWidth={label.fontSize / 10} /> : null}
                   </g>)}
                 </g>
               </svg>
+              </div>
+              {countryMeasurementPhase === 'pending' ? <p id={labelHelp} data-testid="province-label-layout-preparing" role="status" className="border-t border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink2">{text.labelsPreparing}</p> : labelStatus !== 'placed' ? <p id={labelHelp} data-testid="province-label-layout-unavailable" role="status" className="border-t border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink2">{text.labelsUnavailable}</p> : null}
               {hover ? <div ref={previewCard} id={previewId} role="region" aria-label={`${text.preview}: ${hover.name}`} data-testid="province-hover-card" data-preview-iso={hover.iso} data-preview-kind={hovered ? 'pointer' : 'focus'}
                 className={inlinePreview ? "relative mx-3 my-3 rounded-2xl shadow-xl" : "absolute z-10 overflow-y-auto rounded-2xl shadow-xl"}
                 onPointerEnter={() => { previewPointer.current = true; previewEngaged.current = true; if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current) }} onPointerLeave={() => { previewPointer.current = false; previewEngaged.current = previewFocus.current }}
@@ -383,8 +507,8 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
           </div>
         </section>
 
-        <aside id={profileId} data-testid="province-profile" className="min-w-0 lg:col-span-4 lg:row-span-2" aria-label={text.factsSources}>
-          <div className="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-28">
+        <aside id={profileId} data-testid="province-profile" className="min-w-0 xl:col-span-4 xl:row-span-2" aria-label={text.factsSources}>
+          <div className="rounded-3xl border border-line bg-white p-5 shadow-sm sm:p-6 xl:sticky xl:top-28">
             {profile ? <>
               {activeArea && activeArea.level > 2 ? <div className="mb-5 rounded-2xl border border-line bg-paper2 p-3"><h2 data-testid="area-selected-name" className="text-xl font-semibold">{activeArea.name}</h2><p className="mt-1 text-xs leading-relaxed text-ink2">{locale === 'es' ? `Área local seleccionada. Los datos provinciales siguientes corresponden a ${profile.name}, no a esta subdivisión.` : `Selected local area. The province facts below describe ${profile.name}, not this subdivision.`}</p></div> : null}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span className="rounded-full bg-[#edf5f5] px-3 py-1.5 text-[#23666b]">{profile.iso === 'DO-01' ? text.district : text.province}</span><span className="text-ink2">{profile.iso}</span></div>
@@ -426,7 +550,7 @@ export default function ProvinceExplorer({ locale }: { locale: ExplorerLocale })
           </div>
         </aside>
 
-        <section className="min-w-0 rounded-3xl border border-line bg-white p-4 shadow-sm sm:p-5 lg:col-span-8" aria-label={text.list}>
+        <section className="min-w-0 rounded-3xl border border-line bg-white p-4 shadow-sm sm:p-5 xl:col-span-8" aria-label={text.list}>
           <h2 className="text-lg font-semibold">{text.list}</h2>
           {rows.length ? <ul className="mt-3 grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{rows.map(item => <li key={item.iso}><button type="button" data-province-list={item.iso} aria-controls={profileId} aria-pressed={selected === item.iso} onClick={() => choose(item.iso)} className={`flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral motion-safe:transition-colors ${selected === item.iso ? 'border-coral bg-[#fff1eb]' : 'border-line bg-paper hover:border-sea'}`}>
             <span><span className="block text-sm font-semibold">{item.name}</span><span className="mt-1 block text-xs text-ink2">{metricText(item)}</span></span><span className="shrink-0 text-xs font-bold text-sea">{metric === 'geography' ? '↗' : `#${explorerRank(profiles, item.iso, metric)}`}</span>
