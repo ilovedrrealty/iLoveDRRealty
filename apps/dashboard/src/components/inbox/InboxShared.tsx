@@ -16,14 +16,19 @@ export function MemberName({ member }: { member: Member }) {
   const { t } = useTranslation('inbox')
   return <span className="[overflow-wrap:anywhere]">{member.display_name.trim() || t('unnamed_member', { code: member.user_code ?? '—' })}</span>
 }
-export function InboxReadStatus({ read }: { read: InboxRead<unknown> }) {
+export type InboxReadResource = 'policy' | 'unread' | 'conversations' | 'oversight' | 'recipients' | 'preferences' | 'blocks' | 'legacy' | 'conversation_access' | 'history' | 'review_history'
+export function InboxReadStatus({ read, resource }: { read: InboxRead<unknown>; resource: InboxReadResource }) {
   const { t } = useTranslation('inbox'), status = inboxStatus(read.error)
-  const error = read.error instanceof InboxContractError ? 'read_error' : inboxAccessLost(read.error) ? 'access_lost' : status === 410 ? 'review_expired' : status === 429 ? 'rate_limit' : 'read_error'
-  return <div className="space-y-2 text-sm" aria-live="polite">
-    {read.error ? <p role="alert" className="text-red-800">{t(error)}</p> : read.checking ? <p role="status">{t('checking')}</p> : null}
+  const name = t('read_resources.' + resource), error = read.error instanceof InboxContractError ? 'read_failed' : inboxAccessLost(read.error) ? 'access_lost' : status === 410 ? 'review_expired' : status === 429 ? 'rate_limit' : 'read_failed'
+  return <div role="group" className="space-y-2 text-sm" aria-live="polite" aria-label={t('read_status', { resource: name })} data-inbox-read-resource={resource}>
+    <p className="font-semibold">{name}</p>
+    {read.offlineHint ? <p className="text-amber-950">{t('read_offline_hint')}</p> : null}
+    {read.automaticPaused ? <p className="text-ink2">{t('read_automatic_paused', { resource: name })}</p> : null}
+    {read.checking ? <p role="status">{t('read_checking', { resource: name })}</p> : read.error ? <p role="alert" className="text-red-800">{t(error, { resource: name })}</p> : null}
     {read.stale && read.data ? <p className="text-amber-950">{t('stale')}</p> : null}
     {read.checkedAt ? <p className="text-xs text-dim">{t('last_checked')} <InboxDate value={new Date(read.checkedAt).toISOString()} /></p> : null}
-    <button type="button" className={INBOX_BUTTON} disabled={read.checking} onClick={read.refresh}>{t('refresh')}</button>
+    <p className="text-xs text-dim">{t('read_once_help')}</p>
+    <button type="button" className={INBOX_BUTTON} disabled={read.checking} onClick={read.retryReadOnce}>{t('read_once', { resource: name })}</button>
   </div>
 }
 export function InboxPager({ page, total, busy, change }: { page: number; total: number; busy: boolean; change: (page: number) => void }) {

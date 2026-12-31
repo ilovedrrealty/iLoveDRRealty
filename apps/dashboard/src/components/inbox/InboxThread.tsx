@@ -18,9 +18,9 @@ export function InboxEntry({ entry }: { entry: Entry }) {
   </li>
 }
 
-export function InboxThread({ source, reviewId = null, user, freshPolicy }: { source: Source; reviewId?: string | null; user: UserInfo; freshPolicy: boolean }) {
+export function InboxThread({ source, reviewId = null, user, readScope, freshPolicy }: { source: Source; reviewId?: string | null; user: UserInfo; readScope: string; freshPolicy: boolean }) {
   const { t } = useTranslation('inbox'), [cursors, setCursors] = useState<(string | null)[]>([null]), cursor = cursors[cursors.length - 1]
-  const read = useInboxRead(JSON.stringify(['inbox-thread', user.id, source, cursor, reviewId]), signal => getInboxThread(source, cursor, reviewId, signal))
+  const read = useInboxRead(JSON.stringify(['inbox-thread', readScope, user.id, user.role, source, cursor, reviewId]), signal => getInboxThread(source, cursor, reviewId, signal))
   const [body, setBody] = useState(''), [kind, setKind] = useState<Entry['kind']>('message'), [occurred, setOccurred] = useState('')
   const [direction, setDirection] = useState<'incoming' | 'outgoing'>('outgoing'), [outcome, setOutcome] = useState<typeof CALL_OUTCOMES[number]>('unspecified'), [manualConfirmed, setManualConfirmed] = useState(false), [fieldsError, setFieldsError] = useState(false)
   const readDenied = inboxAccessLost(read.error), expired = useReviewExpired(read.data?.review_expires_at ?? null) || inboxStatus(read.error) === 410
@@ -58,7 +58,7 @@ export function InboxThread({ source, reviewId = null, user, freshPolicy }: { so
     if (next && !cursors.includes(next)) setCursors([...cursors, next])
   }
   return <InboxPanel title={t('thread')}><p className="text-sm text-ink2">{t('oversight_notice')}</p><p className="text-sm font-semibold">{t('sources.' + source.kind)}</p>
-    <InboxReadStatus read={read} />{expired ? <p role="alert">{t('review_expired')}</p> : null}
+    <InboxReadStatus read={read} resource={reviewId ? 'review_history' : 'history'} />{expired ? <p role="alert">{t('review_expired')}</p> : null}
     {thread ? <>
       {conversation ? <header className="space-y-2 rounded-xl bg-paper p-4"><h3 className="flex flex-wrap gap-3 font-bold">{conversation.participants.map(member => <MemberName key={member.id} member={member} />)}</h3><p className="text-xs">{t('two_participants')}</p>{conversation.brokerage_subject_id ? <p className="text-xs">{t('assignment_history')}</p> : null}</header> : <p className="text-sm">{t('legacy_read_only')}</p>}
       {thread.read_only_reason ? <p role="status" className="rounded-lg bg-paper p-3 text-sm">{t('reasons.' + thread.read_only_reason)}</p> : null}
@@ -80,7 +80,7 @@ export function InboxThread({ source, reviewId = null, user, freshPolicy }: { so
   </InboxPanel>
 }
 
-export function InboxAuditWorkspace({ source, user, freshPolicy }: { source: Source; user: UserInfo; freshPolicy: boolean }) {
+export function InboxAuditWorkspace({ source, user, readScope, freshPolicy }: { source: Source; user: UserInfo; readScope: string; freshPolicy: boolean }) {
   const { t } = useTranslation('inbox'), [reason, setReason] = useState<'oversight' | 'support'>('oversight'), [reviewId, setReviewId] = useState<string | null>(null), [expires, setExpires] = useState<string | null>(null)
   const command = useInboxCommand<ThreadPage | boolean>({
     load: (receipt, _, signal) => getInboxThread(source, null, receipt.target_id, signal),
@@ -92,13 +92,13 @@ export function InboxAuditWorkspace({ source, user, freshPolicy }: { source: Sou
   useNetworkDraftGuard(command.pending !== null, command.busy)
   if (user.role !== 'admin') return null
   return <div className="space-y-5"><InboxPanel title={t('audited_review')}><p className="text-sm">{t('audit_help')}</p><p className="text-sm font-semibold">{t('sources.' + source.kind)}</p>{expires ? <p className="text-xs">{t('review_deadline')} <InboxDate value={expires} /></p> : null}<label className="block text-sm font-semibold">{t('review_reason')}<select className={INBOX_FIELD} value={reason} disabled={command.busy || command.pending !== null} onChange={event => setReason(event.target.value as typeof reason)}><option value="oversight">{t('review_oversight')}</option><option value="support">{t('review_support')}</option></select></label><button type="button" className={INBOX_PRIMARY} disabled={!freshPolicy || command.busy || command.pending !== null} onClick={() => command.send({ action: 'review_opened', submission_id: crypto.randomUUID(), source, reason })}>{t(reviewId ? 'renew_review' : 'open_review')}</button><InboxCommandStatus command={command} /></InboxPanel>
-    {reviewId && !command.denied ? <InboxThread source={source} reviewId={reviewId} user={user} freshPolicy={freshPolicy} /> : null}
+    {reviewId && !command.denied ? <InboxThread source={source} reviewId={reviewId} user={user} readScope={readScope} freshPolicy={freshPolicy} /> : null}
   </div>
 }
 
-export function InboxNativeConversation({ id, user, freshPolicy }: { id: string; user: UserInfo; freshPolicy: boolean }) {
-  const read = useInboxRead(`inbox-native-header:${user.id}:${id}`, signal => getInboxConversation(id, signal))
-  return <div className="space-y-4"><InboxReadStatus read={read} />{read.data ? read.data.is_observer
-    ? user.role === 'admin' ? <InboxAuditWorkspace source={{ kind: 'native', id, recipient_id: null }} user={user} freshPolicy={freshPolicy && !read.stale && !read.error} /> : null
-    : <InboxThread source={{ kind: 'native', id, recipient_id: null }} user={user} freshPolicy={freshPolicy && !read.stale && !read.error} /> : null}</div>
+export function InboxNativeConversation({ id, user, readScope, freshPolicy }: { id: string; user: UserInfo; readScope: string; freshPolicy: boolean }) {
+  const read = useInboxRead(JSON.stringify(['inbox-native-header', readScope, user.id, user.role, id]), signal => getInboxConversation(id, signal))
+  return <div className="space-y-4"><InboxReadStatus read={read} resource="conversation_access" />{read.data ? read.data.is_observer
+    ? user.role === 'admin' ? <InboxAuditWorkspace source={{ kind: 'native', id, recipient_id: null }} user={user} readScope={readScope} freshPolicy={freshPolicy && !read.stale && !read.error} /> : null
+    : <InboxThread source={{ kind: 'native', id, recipient_id: null }} user={user} readScope={readScope} freshPolicy={freshPolicy && !read.stale && !read.error} /> : null}</div>
 }

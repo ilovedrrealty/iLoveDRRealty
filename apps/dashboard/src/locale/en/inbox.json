@@ -160,5 +160,25 @@
     "error_rate": "Too many requests. Wait before checking again."
   },
   "opening_conversation": "Opening conversation…",
-  "contact_options": "More options"
+  "contact_options": "More options",
+  "read_status": "Read status: {{resource}}",
+  "read_once": "Read {{resource}} once",
+  "read_once_help": "Checks only the named resource once, using your current account and permissions.",
+  "read_checking": "Checking {{resource}}…",
+  "read_failed": "Could not read {{resource}}. Current data was not confirmed. Try another single read.",
+  "read_offline_hint": "This browser reports offline. That hint may not reflect whether this service can respond. You can try one read below.",
+  "read_automatic_paused": "Automatic checks for {{resource}} are paused.",
+  "read_resources": {
+    "policy": "Inbox access policy",
+    "unread": "unread counts",
+    "conversations": "my conversation list",
+    "oversight": "Admin oversight list",
+    "recipients": "eligible member results",
+    "preferences": "Inbox preferences",
+    "blocks": "blocked member list",
+    "legacy": "service history list",
+    "conversation_access": "conversation access",
+    "history": "conversation history",
+    "review_history": "audited review history"
+  }
 }

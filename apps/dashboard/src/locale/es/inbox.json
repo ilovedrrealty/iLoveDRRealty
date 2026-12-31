@@ -160,5 +160,25 @@
     "error_rate": "Demasiadas solicitudes. Espera antes de comprobar de nuevo."
   },
   "opening_conversation": "Abriendo conversación…",
-  "contact_options": "Más opciones"
+  "contact_options": "Más opciones",
+  "read_status": "Estado de consulta: {{resource}}",
+  "read_once": "Consultar {{resource}} una vez",
+  "read_once_help": "Consulta solo el recurso indicado una vez, con tu cuenta y permisos actuales.",
+  "read_checking": "Comprobando {{resource}}…",
+  "read_failed": "No se pudo consultar {{resource}}. No se confirmaron los datos actuales. Intenta otra consulta individual.",
+  "read_offline_hint": "Este navegador indica que está sin conexión. Esa señal puede no reflejar si este servicio responde. Puedes intentar una consulta a continuación.",
+  "read_automatic_paused": "Las comprobaciones automáticas de {{resource}} están en pausa.",
+  "read_resources": {
+    "policy": "política de acceso al buzón",
+    "unread": "recuentos de entradas sin leer",
+    "conversations": "mi lista de conversaciones",
+    "oversight": "lista de supervisión de Admin",
+    "recipients": "resultados de miembros elegibles",
+    "preferences": "preferencias del buzón",
+    "blocks": "lista de miembros bloqueados",
+    "legacy": "lista de historiales de servicios",
+    "conversation_access": "acceso a la conversación",
+    "history": "historial de conversación",
+    "review_history": "historial de revisión auditada"
+  }
 }

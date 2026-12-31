@@ -153,7 +153,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
       // Realtor
       case 'sale-properties': return canBrowseSales(user.role) ? <RealtorSaleProperties /> : <p>{tNav('section_unavailable')}</p>
       case 'pipeline':   return <Pipeline user={user} />
-      case 'clients': return user.role === 'realtor' || user.role === 'admin' ? <RealtorClients /> : <p>{tNav('section_unavailable')}</p>
+      case 'clients': return user.role === 'realtor' || user.role === 'admin' ? <RealtorClients user={user} workspace={role} /> : <p>{tNav('section_unavailable')}</p>
       case 'research':   return <ResearchTools user={user} />
       case 'professional-profile': return <ProfessionalProfile />
       case 'professional-directory': return <ProfessionalDirectory />
