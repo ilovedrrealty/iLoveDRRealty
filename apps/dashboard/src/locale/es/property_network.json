@@ -903,9 +903,10 @@
     "overview_title": "Un espacio para tus conexiones inmobiliarias",
     "overview_own": "Comparte una actualización, agrega fotos o explora los proyectos en los que trabajas.",
     "overview_other": "Lee las novedades de este miembro y explora los trabajos compartidos contigo.",
-    "photos_note": "Fotos de la actividad del perfil en esta página. Explora las páginas de actividad para ver fotos anteriores.",
+    "photos_note": "Explora las publicaciones con fotos que puedes consultar en este perfil. Usa estas páginas para encontrar publicaciones anteriores con fotos.",
     "posts_total": "Publicaciones que puedes consultar: {{count}}",
-    "photos_empty": "No hay fotos en las publicaciones de esta página.",
+    "photo_posts_total": "Publicaciones con fotos que puedes consultar: {{count}}",
+    "photos_empty": "No hay publicaciones con fotos que puedas consultar en esta página.",
     "tabs": {
       "overview": "Resumen",
       "activity": "Actividad",

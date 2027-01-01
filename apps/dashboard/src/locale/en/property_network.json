@@ -903,9 +903,10 @@
     "overview_title": "A place for your property connections",
     "overview_own": "Share an update, add photos or explore the projects you are working on.",
     "overview_other": "Read this member’s updates and explore the work shared with you.",
-    "photos_note": "Photos from the profile activity on this page. Use the activity pages to explore earlier photos.",
+    "photos_note": "Browse posts with photos that are available to you on this profile. Use these pages to find earlier photo posts.",
     "posts_total": "Posts available to you: {{count}}",
-    "photos_empty": "No photos were shared in the activity on this page.",
+    "photo_posts_total": "Posts with photos available to you: {{count}}",
+    "photos_empty": "This page has no posts with photos available to you.",
     "tabs": {
       "overview": "Overview",
       "activity": "Activity",

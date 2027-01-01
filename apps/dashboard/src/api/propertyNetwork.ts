@@ -288,8 +288,13 @@ export function getProfileHistory(userCode: number, params: PageParams = {}, sig
   integer(userCode, 1)
   return readPage(`${PREFIX}/profiles/${userCode}/history`, params, profileWorkHistory, row => row.id.toLowerCase(), signal)
 }
-export function getProfilePosts(userCode: number, params: PageParams = {}, signal?: AbortSignal): Promise<NetworkPage<NetworkPost>> {
-  integer(userCode, 1); return readPage(`${PREFIX}/profiles/${userCode}/posts`, params, raw => { const row = post(raw); return row.profile_user_code === userCode ? row : invalid() }, row => row.id, signal)
+export function getProfilePosts(userCode: number, params: PageParams & { media_only?: boolean } = {}, signal?: AbortSignal): Promise<NetworkPage<NetworkPost>> {
+  integer(userCode, 1)
+  const mediaOnly = params.media_only === undefined ? false : bool(params.media_only)
+  return readPage(`${PREFIX}/profiles/${userCode}/posts`, params, raw => {
+    const row = post(raw)
+    return row.profile_user_code === userCode && (!mediaOnly || row.media_ids.length > 0) ? row : invalid()
+  }, row => row.id, signal, mediaOnly ? { media_only: 'true' } : {})
 }
 export async function createProfilePost(userCode: number, input: CreateProfilePostInput): Promise<NetworkPost> {
   integer(userCode, 1); const row = post((await client.post(`${PREFIX}/profiles/${userCode}/posts`, { ...submission(input, 4000), media_ids: uniqueStrings(input.media_ids, 6, uuid) }, { withCredentials: true })).data)

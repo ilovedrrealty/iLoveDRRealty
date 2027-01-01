@@ -135,8 +135,10 @@ export function MemberProfile({ code, own = false, onBack, browseSales = false, 
 
 function ProfileWall({ profile, own, photosOnly = false, onAccessLost }: { profile: NetworkProfile; own: boolean; photosOnly?: boolean; onAccessLost: () => void }) {
   const { t } = useTranslation('property_network')
-  const [page, setPage] = useState(1), [writeError, setError] = useState(''), [busy, setBusy] = useState(false)
-  const read = useNetworkRead(`wall:${profile.user_code}:${page}`, signal => getProfilePosts(profile.user_code, { page }, signal))
+  const [pages, setPages] = useState({ activity: 1, photos: 1 }), [writeError, setError] = useState(''), [busy, setBusy] = useState(false)
+  const mode = photosOnly ? 'photos' : 'activity', page = pages[mode]
+  const setPage = (next: number) => setPages(current => ({ ...current, [mode]: next }))
+  const read = useNetworkRead(`wall:${profile.user_code}:${mode}:${page}`, signal => getProfilePosts(profile.user_code, { page, ...(photosOnly ? { media_only: true } : {}) }, signal))
   const data = read.data, error = writeError || (read.error ? networkError(read.error) : '')
   const denied = useRef(onAccessLost); denied.current = onAccessLost
   const readDenied = !!read.error && networkError(read.error) === 'error_access'
@@ -148,16 +150,16 @@ function ProfileWall({ profile, own, photosOnly = false, onAccessLost }: { profi
   return <NetworkPanel title={t(photosOnly ? 'social_profile.tabs.photos' : 'wall')}>
     <NetworkFreshness read={read} />
     <p className="text-xs leading-relaxed text-dim">{t(photosOnly ? 'social_profile.photos_note' : 'wall_note')}</p>
-    {data ? <p className="mt-2 text-xs font-semibold text-ink2">{t('social_profile.posts_total', { count: data.total })}</p> : null}
-    {!photosOnly ? <div>
+    {data ? <p className="mt-2 text-xs font-semibold text-ink2">{t(photosOnly ? 'social_profile.photo_posts_total' : 'social_profile.posts_total', { count: data.total })}</p> : null}
+    <div hidden={photosOnly}>
       {own || profile.wall_policy === 'approval_required' ? <div className="mt-5">
         <div className="flex items-center gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sea/10 text-sea"><Edit3 size={18} /></span><p className="text-sm font-semibold text-ink">{t(own ? 'your_wall_post' : 'wall_submission_note')}</p></div>
         <NetworkComposer key={profile.user_code} photos submit={async input => {
           try { return await createProfilePost(profile.user_code, { submission_id: input.submission_id, body: input.body, media_ids: input.media_ids }) }
           catch (cause) { loseAccess(cause); throw cause }
-        }} onSaved={() => { setPage(1); read.refresh() }} />
+        }} onSaved={() => { setPages({ activity: 1, photos: 1 }); read.refresh() }} />
       </div> : <p className="mt-3 text-sm text-dim">{t('wall_owner_only_note')}</p>}
-    </div> : null}
+    </div>
     {error ? <p role="alert" className="mt-4 text-sm text-red-800">{t(error)}</p> : null}
     {!data && !error ? <p role="status" className="mt-4">{t('loading')}</p> : null}
     <div className="mt-5 space-y-5">{posts.map(post => <article key={post.id} className="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
