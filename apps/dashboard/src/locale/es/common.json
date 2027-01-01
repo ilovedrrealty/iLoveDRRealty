@@ -353,5 +353,90 @@
     "uncertain": "No se pudo confirmar si se guardó. Actualiza la guía para comprobarlo.",
     "refresh_confirm": "Al actualizar se reemplazará lo que escribiste por la última versión guardada.",
     "discard_refresh": "Descartar cambios y actualizar"
+  },
+  "onboarding": {
+    "heading": "Tu cuenta y próximos pasos",
+    "explanation": "Elige los servicios que corresponden a tus planes. Tus selecciones orientan estos pasos; no cambian los permisos de tu cuenta.",
+    "authorization_role": "Acceso actual de la cuenta",
+    "unknown_role": "No disponible",
+    "legacy": "Los próximos pasos personalizados no están disponibles actualmente. El acceso actual de tu cuenta no cambia.",
+    "unavailable": "No pudimos confirmar estos pasos. Actualiza tu cuenta o contacta al equipo; no se ha concedido acceso adicional.",
+    "no_selection": "No hay intereses de registro guardados. Puedes seguir usando los servicios disponibles para tu cuenta.",
+    "manager_scope": "Un perfil profesional no concede acceso a la gestión de propiedades ni de hoteles.",
+    "published": "Hay una versión publicada en el directorio. Los cambios del borrador siguen sujetos a revisión.",
+    "not_published": "Este perfil no está publicado actualmente en el directorio.",
+    "access_heading": "Solicitudes de acceso a la cuenta",
+    "access_explanation": "El acceso de propietario y agente requiere revisión del equipo. Enviar los datos de una propiedad es una solicitud de contacto de vendedor distinta.",
+    "loading": "Cargando tus solicitudes guardadas…",
+    "request_uncertain": "No pudimos confirmar la solicitud. Consulta las solicitudes guardadas antes de volver a intentarlo.",
+    "request_unavailable": "No se pudieron cargar tus solicitudes de acceso guardadas.",
+    "check_requests": "Consultar solicitudes guardadas",
+    "no_requests": "No tienes solicitudes de acceso guardadas.",
+    "owner_request_help": "Solicita acceso al espacio de propietario. El equipo revisa la solicitud antes de cambiar los permisos.",
+    "realtor_request_help": "Envía tu experiencia e información de servicios para solicitar acceso de agente.",
+    "request_owner": "Solicitar acceso de propietario",
+    "request_realtor": "Solicitar acceso de agente",
+    "current_access_kept": "Tus permisos actuales no cambian. Contacta al equipo para consultar otro espacio con acceso restringido.",
+    "one_pending": "Ya hay una solicitud de acceso pendiente de revisión. No puedes enviar otra mientras esté pendiente.",
+    "seller_help": "¿Quieres contarnos sobre una propiedad en venta? Este formulario de contacto no solicita ni concede acceso al espacio de propietario.",
+    "seller_contact": "Consultar sobre mi propiedad",
+    "roles": {
+      "buyer": "Cliente",
+      "owner": "Propietario",
+      "realtor": "Agente",
+      "admin": "Administrador"
+    },
+    "types": {
+      "buyer": "Comprar una propiedad",
+      "seller": "Vender una propiedad",
+      "renter": "Alquilar una propiedad",
+      "owner": "Propietario",
+      "investor": "Inversionista",
+      "realtor": "Agente inmobiliario",
+      "professional": "Profesional de propiedades",
+      "property_manager": "Gestor de propiedades"
+    },
+    "statuses": {
+      "available": "Disponible para usar",
+      "approved": "Acceso al espacio aprobado",
+      "review_required": "Se requiere revisión de acceso",
+      "pending_review": "Solicitud de acceso pendiente",
+      "review_rejected": "Solicitud de acceso no aprobada",
+      "profile_setup": "Crea tu borrador profesional",
+      "profile_draft": "Borrador profesional en curso",
+      "profile_pending_review": "Perfil profesional pendiente de revisión",
+      "profile_rejected": "El perfil profesional necesita cambios",
+      "profile_approved": "Perfil profesional aprobado",
+      "profile_suspended": "Perfil profesional suspendido"
+    },
+    "actions": {
+      "browse_properties": "Buscar propiedades",
+      "submit_seller_interest": "Cuéntanos sobre tu propiedad",
+      "submit_rental_interest": "Buscar un alquiler",
+      "open_investment_tools": "Abrir herramientas de inversión",
+      "open_owner_workspace": "Abrir espacio de propietario",
+      "open_realtor_workspace": "Abrir espacio de agente",
+      "submit_access_request": "Solicitar revisión de acceso",
+      "view_access_request": "Ver mis solicitudes de acceso",
+      "contact_team": "Contactar al equipo",
+      "create_professional_profile": "Crear perfil profesional",
+      "edit_professional_profile": "Editar perfil profesional",
+      "wait_for_profile_review": "Ver estado de revisión del perfil"
+    },
+    "request_status": {
+      "pending": "Solicitud pendiente de revisión",
+      "approved": "Solicitud aprobada. Los permisos actuales se muestran en tu cuenta.",
+      "rejected": "Solicitud no aprobada"
+    }
+  },
+  "profile_confirmation": {
+    "rejected": "Se rechazó el cambio del perfil. Tus datos se conservan para que puedas corregirlos.",
+    "uncertain": "No pudimos confirmar si el cambio se guardó. Consulta el perfil guardado; esto no volverá a enviar el cambio.",
+    "readback": "Es posible que el cambio esté guardado, pero no se pudo cargar la confirmación. Consulta el perfil guardado antes de hacer otro cambio.",
+    "mismatch": "Los valores guardados no coinciden con este cambio. Conservamos tu borrador. Consulta otra vez o recarga el perfil guardado antes de editar.",
+    "account": "La confirmación corresponde a otra cuenta. No se aplicó el resultado. Recarga tu cuenta actual.",
+    "check": "Comprobar perfil guardado",
+    "reload": "Recargar perfil guardado",
+    "preflight": "No pudimos cargar el perfil guardado completo. No se envió ningún cambio; conservamos tus datos."
   }
 }

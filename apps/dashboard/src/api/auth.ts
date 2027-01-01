@@ -1,5 +1,5 @@
 import client from './axios'
-import type { UserInfo } from '../lib/auth'
+import type { ProfileUpdate, UserInfo } from '../lib/auth'
 import { retireProjectCreationBodies } from '../lib/projectCreationContinuity'
 
 export async function getMe(signal?: AbortSignal): Promise<UserInfo> {
@@ -12,20 +12,20 @@ export async function logout(): Promise<void> {
   await client.post('/auth/logout')
 }
 
-export async function updateProfile(data: { display_name: string; phone?: string; calendly_url?: string; paypal_email?: string }): Promise<void> {
+export async function updateProfile(data: ProfileUpdate): Promise<void> {
   await client.put('/auth/me', data)
 }
 
-export async function changePassword(current_password: string, new_password: string): Promise<void> {
-  await client.put('/auth/password', { current_password, new_password })
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await client.put('/auth/password', { current_password: (currentPassword), new_password: (newPassword) })
 }
 
-export async function setPassword(new_password: string): Promise<void> {
-  await client.post('/auth/set-password', { new_password })
+export async function setPassword(newPassword: string): Promise<void> {
+  await client.post('/auth/set-password', { new_password: (newPassword) })
 }
 
-export async function linkGoogle(access_token: string): Promise<void> {
-  await client.post('/auth/link-google', { access_token })
+export async function linkGoogle(accessToken: string): Promise<void> {
+  await client.post('/auth/link-google', { access_token: (accessToken) })
 }
 
 export async function unlinkGoogle(): Promise<void> {

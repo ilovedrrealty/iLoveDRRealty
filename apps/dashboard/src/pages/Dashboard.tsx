@@ -42,6 +42,7 @@ import { Shortlists } from './shared/Shortlists'
 import { Viewings } from './shared/Viewings'
 import { TransactionRooms } from './shared/TransactionRooms'
 import { TOOL_WORKSPACE_VIEW, type ToolWorkspace } from '../data/toolHubs'
+import { AccountOnboarding } from '../components/shared/AccountOnboarding'
 
 const ROLE_ORDER: Role[] = ['Buyer', 'Owner', 'Realtor']
 const ROLE_ACCESS: Record<string, Role[]> = {
@@ -168,7 +169,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
       case 'settings':
       case 'settings:connections':
         return <UserSettings user={user} role={role} tone={tone} onUserUpdate={onUserUpdate} initialTab={view === 'settings:connections' ? 'connections' : undefined} />
-      case 'upgrade':    return <Upgrade />
+      case 'upgrade':    return <Upgrade user={user} />
       default: return <section className="rounded-xl border border-line bg-paper p-5"><p className="text-sm text-ink2">{tNav('section_unavailable')}</p><button type="button" onClick={() => go(TOOL_WORKSPACE_VIEW[role === 'Owner' || role === 'Realtor' ? role : 'Buyer'])} className="text-sm text-sea font-semibold underline mt-3">{tNav('open_tools')}</button></section>
     }
   }
@@ -191,6 +192,7 @@ export default function Dashboard({ go, view = 'home', role, user, onUserUpdate,
           hideCalendly={view === 'calendar'}   // the Calendar page already shows its own full-page calendar prompt
         />
       )}
+      {(view === 'home' || view === 'settings') && <AccountOnboarding user={user} />}
       {renderView()}
     </div>
   )

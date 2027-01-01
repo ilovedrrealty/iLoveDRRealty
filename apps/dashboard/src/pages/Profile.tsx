@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Camera, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { PhoneInput } from 'react-international-phone'
@@ -7,18 +7,26 @@ import 'react-international-phone/style.css'
 import toast from 'react-hot-toast'
 import type { Role } from '../App'
 import type { UserInfo } from '../lib/auth'
-import { updateProfile, uploadAvatar } from '../api/auth'
+import { uploadAvatar } from '../api/auth'
+import { useProfileSave } from '../hooks/useProfileSave'
+import { profileFormIntent } from '../lib/profileUpdates'
+import { ProfileSaveFeedback } from '../components/shared/ProfileSaveFeedback'
 
 const inp = 'w-full px-3 py-2.5 rounded-lg border border-line bg-white text-[13.5px] text-ink outline-none transition-colors focus:border-[#0d9488] disabled:bg-[#f4f5f7] disabled:text-dim'
 
-export function Profile({ user, role, tone }: { user: UserInfo; role: Role; tone: string }) {
+export function Profile({ user, role, tone, onUserUpdate }: { user: UserInfo; role: Role; tone: string; onUserUpdate?: (updates: Partial<UserInfo>) => void }) {
   const { t } = useTranslation('common')
   const [displayName, setDisplayName] = useState(user.display_name)
   const [phone, setPhone] = useState(user.phone ?? '')
   const [avatarSrc, setAvatarSrc] = useState(user.avatar_url ?? '')
   const [avatarUploading, setAvatarUploading] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const profileBaseline = useRef({ display_name: user.display_name, phone: user.phone ?? null })
+  const profileSave = useProfileSave(user, onUserUpdate)
   const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    profileBaseline.current = { display_name: user.display_name, phone: user.phone ?? null }
+    setDisplayName(user.display_name); setPhone(user.phone ?? '')
+  }, [user.id])
 
   const initials = (displayName || user.display_name || user.email)[0].toUpperCase()
 
@@ -43,17 +51,16 @@ export function Profile({ user, role, tone }: { user: UserInfo; role: Role; tone
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
+    if (profileSave.blocked) return
     if (!displayName.trim()) { toast.error(t('profile.toast_name_required')); return }
-    if (phone && !isValidPhoneNumber(phone)) { toast.error(t('profile.toast_phone_invalid')); return }
-    setSaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined })
+    const intent = profileFormIntent(user, profileBaseline.current, { display_name: displayName, phone: phone.trim() || null })
+    if (!intent) return
+    if (intent.data.phone && !isValidPhoneNumber(intent.data.phone)) { toast.error(t('profile.toast_phone_invalid')); return }
+    profileSave.save(intent, confirmed => {
+      profileBaseline.current = { display_name: confirmed.display_name, phone: confirmed.phone ?? null }
+      setDisplayName(confirmed.display_name); setPhone(confirmed.phone ?? '')
       toast.success(t('profile.toast_profile_ok'))
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('profile.toast_save_fail'))
-    } finally {
-      setSaving(false)
-    }
+    })
   }
 
   return (
@@ -117,23 +124,30 @@ export function Profile({ user, role, tone }: { user: UserInfo; role: Role; tone
         </div>
 
         {/* Editable form */}
-        <form onSubmit={handleSave} className="px-5.5 py-5 flex flex-col gap-4">
+        <form data-legacy-profile-form onSubmit={handleSave} className="px-5.5 py-5 flex flex-col gap-4">
+
+          <ProfileSaveFeedback error={profileSave.error} pending={profileSave.pending} busy={profileSave.busy} confirm={profileSave.confirm} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_name')}</label>
+              <label htmlFor="legacy-profile-name" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_name')}</label>
               <input
+                id="legacy-profile-name"
                 className={inp}
                 value={displayName}
                 onChange={e => setDisplayName(e.target.value)}
                 placeholder="Your name"
                 maxLength={100}
+                disabled={profileSave.blocked}
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_phone')}</label>
+              <label htmlFor="legacy-profile-phone" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_phone')}</label>
               <PhoneInput
                 defaultCountry="do"
+                allowMaskOverflow
+                inputProps={{ id: 'legacy-profile-phone', autoComplete: 'tel', maxLength: 50 }}
+                disabled={profileSave.blocked}
                 value={phone}
                 onChange={setPhone}
                 inputClassName="!w-full !px-3 !py-2.5 !rounded-r-lg !border-line !bg-white !text-[13.5px] !text-ink !outline-none focus:!border-[#0d9488] !h-auto"
@@ -159,12 +173,12 @@ export function Profile({ user, role, tone }: { user: UserInfo; role: Role; tone
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              disabled={saving}
+              disabled={profileSave.blocked}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-bold text-white border-0 cursor-pointer transition-opacity disabled:opacity-60"
               style={{ background: tone }}
             >
               <Save size={13} />
-              {saving ? t('profile.saving') : t('profile.save')}
+              {profileSave.busy ? t('profile.saving') : t('profile.save')}
             </button>
           </div>
 

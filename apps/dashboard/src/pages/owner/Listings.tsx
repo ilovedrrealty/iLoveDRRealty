@@ -162,7 +162,7 @@ function RequestChangeModal({ listing, onClose }: { listing: Listing; onClose: (
         type: 'seller_interest',
         name: me.display_name,
         email: me.email,
-        phone: me.phone,
+        phone: me.phone ?? undefined,
         property_id: listing.id,
         message: message.trim(),
       })

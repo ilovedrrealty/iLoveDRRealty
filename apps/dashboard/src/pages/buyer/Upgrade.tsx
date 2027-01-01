@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Key, Building2, Clock, CheckCircle, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
@@ -7,8 +8,9 @@ import { isPossiblePhoneNumber } from 'libphonenumber-js'
 import 'react-international-phone/style.css'
 import { submitUpgradeRequest, getMyUpgradeRequests, type RealtorQuestionnaire } from '../../api/upgradeRequests'
 import type { UpgradeRequest } from '../../api/upgradeRequests'
-import { submitLead, getMyLeads } from '../../api/leads'
+import { submitLead } from '../../api/leads'
 import { getMe } from '../../api/auth'
+import type { UserInfo } from '../../lib/auth'
 
 // ── Owner lead form ────────────────────────────────────────────────────────────
 
@@ -73,10 +75,11 @@ export function OwnerLeadModal({ onClose, onDone }: { onClose: () => void; onDon
 
 function OwnerLeadForm({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation('buyer')
-  const [me, setMe] = useState<{ display_name: string; email: string; phone?: string } | null>(null)
+  const [me, setMe] = useState<{ display_name: string; email: string; phone?: string | null } | null>(null)
   const [form, setForm] = useState({ name: '', email: '', location: '', message: '' })
   const [phone, setPhone] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
 
   useEffect(() => {
     getMe().then(data => {
@@ -93,7 +96,10 @@ function OwnerLeadForm({ onBack, onDone }: { onBack: () => void; onDone: () => v
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitLock.current) return
     if (!form.name.trim() || !form.email.trim()) return
+    if (phone && !isPossiblePhoneNumber(phone)) { toast.error(t('upgrade_page.error')); return }
+    submitLock.current = true
     setSubmitting(true)
     try {
       const phoneValue = phone && isPossiblePhoneNumber(phone) ? phone : undefined
@@ -111,6 +117,7 @@ function OwnerLeadForm({ onBack, onDone }: { onBack: () => void; onDone: () => v
     } catch {
       toast.error(t('upgrade_page.error'))
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }
@@ -140,9 +147,11 @@ function OwnerLeadForm({ onBack, onDone }: { onBack: () => void; onDone: () => v
             />
           </div>
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wide text-dim block mb-1">{t('upgrade_page.form_phone')} <span className="normal-case font-normal text-dim">{t('upgrade_page.form_phone_optional')}</span></label>
+            <label htmlFor="owner-lead-phone" className="text-[11px] font-bold uppercase tracking-wide text-dim block mb-1">{t('upgrade_page.form_phone')} <span className="normal-case font-normal text-dim">{t('upgrade_page.form_phone_optional')}</span></label>
             <PhoneInput
               defaultCountry="do"
+              allowMaskOverflow disableDialCodePrefill
+              inputProps={{ id: 'owner-lead-phone', autoComplete: 'tel', maxLength: 50 }}
               value={phone}
               onChange={setPhone}
               inputClassName="!w-full !px-3 !py-2.5 !rounded-r-xl !border-line !bg-white !text-[13px] !text-ink !outline-none focus:!border-gold !h-auto"
@@ -186,7 +195,7 @@ function OwnerLeadForm({ onBack, onDone }: { onBack: () => void; onDone: () => v
 
 // ── Realtor questionnaire modal ────────────────────────────────────────────────
 
-export function RealtorModal({ onClose, onDone }: { onClose: () => void; onDone: (req: UpgradeRequest) => void }) {
+export function RealtorModal({ onClose, onDone, onUncertain }: { onClose: () => void; onDone: (req: UpgradeRequest) => void; onUncertain?: () => void }) {
   const { t } = useTranslation('buyer')
   const [form, setForm] = useState<RealtorQuestionnaire & { years_experience_str: string }>({
     license_number: '',
@@ -197,6 +206,7 @@ export function RealtorModal({ onClose, onDone }: { onClose: () => void; onDone:
     bio: '',
   })
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
 
   function set(k: string) {
     return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -205,6 +215,8 @@ export function RealtorModal({ onClose, onDone }: { onClose: () => void; onDone:
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitLock.current) return
+    submitLock.current = true
     setSubmitting(true)
     try {
       const yearsNum = parseInt(form.years_experience_str)
@@ -217,9 +229,12 @@ export function RealtorModal({ onClose, onDone }: { onClose: () => void; onDone:
       })
       onDone(req)
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      const response = (e as { response?: { status?: number; data?: { detail?: string } } })?.response
+      const msg = response?.data?.detail
       toast.error(msg ?? t('upgrade_page.error'))
+      if (!response?.status || response.status >= 500 || response.status === 408) onUncertain?.()
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }
@@ -326,142 +341,78 @@ export function RealtorModal({ onClose, onDone }: { onClose: () => void; onDone:
 
 // ── Main Upgrade page ──────────────────────────────────────────────────────────
 
-export function Upgrade() {
-  const { t } = useTranslation('buyer')
-  const [pending, setPending]           = useState<UpgradeRequest | null>(null)
-  const [loading, setLoading]           = useState(true)
-  const [ownerFormOpen, setOwnerFormOpen] = useState(false)
-  const [ownerDone, setOwnerDone]       = useState(false)
-  const [ownerPending, setOwnerPending] = useState(false)
-  const [realtorModalOpen, setRealtorModalOpen] = useState(false)
-
+export function Upgrade({ user }: { user: UserInfo }) {
+  const { t } = useTranslation('common')
+  const [params] = useSearchParams()
+  const requested = params.get('requested_role')
+  const [requests, setRequests] = useState<UpgradeRequest[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [realtorOpen, setRealtorOpen] = useState(false)
+  const [sellerOpen, setSellerOpen] = useState(false)
+  const mounted = useRef(true), serial = useRef(0), locked = useRef(false)
+  const actor = useRef(user.id); actor.current = user.id
+  async function refresh() {
+    const number = ++serial.current, id = user.id
+    setLoading(true); setError(false)
+    try {
+      const rows = await getMyUpgradeRequests()
+      if (!mounted.current || actor.current !== id || serial.current !== number) return
+      setRequests(rows); setUncertain(false)
+    } catch {
+      if (mounted.current && actor.current === id && serial.current === number) setError(true)
+    } finally {
+      if (mounted.current && actor.current === id && serial.current === number) setLoading(false)
+    }
+  }
   useEffect(() => {
-    Promise.all([getMyUpgradeRequests(), getMyLeads()])
-      .then(([reqs, leads]) => {
-        const existing = reqs.find(r => r.status === 'pending')
-        if (existing) setPending(existing)
-        if (leads.some(l => l.type === 'seller_interest' && !l.property_id)) {
-          setOwnerPending(true)
-        }
-      })
-      .finally(() => setLoading(false))
-  }, [])
-
-  if (loading) return null
-
-  // Owner submitted lead
-  if (ownerDone) {
-    return (
-      <div className="max-w-md">
-        <div className="bg-paper border border-line rounded-2xl p-7 flex flex-col items-center text-center gap-4">
-          <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: '#fff9ed' }}>
-            <CheckCircle size={26} style={{ color: '#f0a800' }} />
-          </div>
-          <div>
-            <div className="font-sans text-[19px] font-bold text-ink mb-1">{t('upgrade_page.request_received')}</div>
-            <p className="text-[13.5px] text-dim leading-[1.6]">
-              {t('upgrade_page.request_received_sub')}
-            </p>
-          </div>
-        </div>
-      </div>
-    )
+    mounted.current = true; void refresh()
+    return () => { mounted.current = false; serial.current++ }
+  }, [user.id])
+  const pending = requests.find(row => row.status === 'pending')
+  const blocked = user.role !== 'buyer' || !!pending || loading || error || sending || uncertain
+  async function requestOwner() {
+    if (blocked || locked.current) return
+    const id = user.id; locked.current = true; setSending(true)
+    try {
+      await submitUpgradeRequest('owner')
+      if (mounted.current && actor.current === id) { setUncertain(true); await refresh() }
+    } catch {
+      if (mounted.current && actor.current === id) { setUncertain(true); setError(true) }
+    } finally {
+      locked.current = false
+      if (mounted.current && actor.current === id) setSending(false)
+    }
   }
-
-  // Realtor upgrade pending
-  if (pending) {
-    return (
-      <div className="max-w-md">
-        <div className="bg-paper border border-line rounded-2xl p-7 flex flex-col items-center text-center gap-4">
-          <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: '#f0faf4' }}>
-            <Clock size={26} style={{ color: '#1f7a3d' }} />
-          </div>
-          <div>
-            <div className="font-sans text-[19px] font-bold text-ink mb-1">{t('upgrade_page.application_submitted')}</div>
-            <p className="text-[13.5px] text-dim leading-[1.6]">
-              {t('upgrade_page.realtor_pending_sub')}
-            </p>
-          </div>
-          <div
-            className="flex items-center gap-2 px-4 py-2 rounded-full text-[12px] font-semibold"
-            style={{ background: '#f0faf4', color: '#1f7a3d' }}
-          >
-            <CheckCircle size={13} />
-            {t('upgrade_page.pending_review_badge')}
-          </div>
-        </div>
+  return <section data-access-requests className="max-w-2xl space-y-5">
+    <h2 className="text-lg font-bold text-ink">{t('onboarding.access_heading')}</h2>
+    <p className="text-sm text-ink2">{t('onboarding.access_explanation')}</p>
+    {loading ? <p role="status">{t('onboarding.loading')}</p> : null}
+    {error ? <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm"><p>{t(uncertain ? 'onboarding.request_uncertain' : 'onboarding.request_unavailable')}</p><button type="button" className="mt-2 min-h-11 font-semibold underline" disabled={loading} onClick={() => void refresh()}>{t('onboarding.check_requests')}</button></div> : null}
+    {requests.length ? <ul className="space-y-3">{requests.map(row => <li data-access-request={row.requested_role} data-request-status={row.status} key={row.id} className="rounded-xl border border-line p-4">
+      <h3 className="font-semibold">{t(`onboarding.types.${row.requested_role}`)}</h3>
+      <p>{t(`onboarding.request_status.${row.status}`)}</p>
+      {row.status === 'rejected' && row.rejection_reason ? <p className="mt-2 whitespace-pre-wrap text-sm text-ink2">{row.rejection_reason}</p> : null}
+    </li>)}</ul> : null}
+    {!loading && !error && !requests.length ? <p>{t('onboarding.no_requests')}</p> : null}
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div className="rounded-xl border border-line bg-paper p-5" data-request-choice="owner" data-selected={requested === 'owner'}>
+        <h3 className="font-bold">{t('onboarding.types.owner')}</h3>
+        <p className="mt-2 text-sm text-ink2">{t('onboarding.owner_request_help')}</p>
+        <button type="button" disabled={blocked} onClick={() => void requestOwner()} className="mt-3 min-h-11 rounded-lg bg-sea px-4 font-semibold text-white disabled:opacity-50">{t('onboarding.request_owner')}</button>
       </div>
-    )
-  }
-
-  if (ownerFormOpen) {
-    return <OwnerLeadForm onBack={() => setOwnerFormOpen(false)} onDone={() => { setOwnerPending(true); setOwnerDone(true) }} />
-  }
-
-  return (
-    <>
-      <p className="text-[14px] text-dim mb-6 max-w-lg leading-[1.6]">
-        {t('upgrade_page.intro')}
-      </p>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-2xl">
-        {/* Owner card */}
-        <div className="bg-paper border border-line rounded-2xl p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: '#fff9ed' }}>
-              <Key size={20} style={{ color: '#f0a800' }} />
-            </div>
-            <div className="font-sans text-[17px] font-bold text-ink">{t('upgrade_page.owner_title')}</div>
-          </div>
-          <p className="text-[13px] text-dim leading-[1.6] flex-1">
-            {t('upgrade_page.owner_desc')}
-          </p>
-          {ownerPending ? (
-            <div
-              className="w-full py-2.5 rounded-xl text-[13.5px] font-semibold flex items-center justify-center gap-2"
-              style={{ background: '#fff9ed', color: '#b07800' }}
-            >
-              <Clock size={14} />
-              {t('upgrade_page.owner_pending')}
-            </div>
-          ) : (
-            <button
-              onClick={() => setOwnerFormOpen(true)}
-              className="w-full py-2.5 rounded-xl text-[13.5px] font-bold text-white border-0 cursor-pointer"
-              style={{ background: '#f0a800' }}
-            >
-              {t('upgrade_page.owner_cta')}
-            </button>
-          )}
-        </div>
-
-        {/* Realtor card */}
-        <div className="bg-paper border border-line rounded-2xl p-6 flex flex-col gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: '#f0faf4' }}>
-              <Building2 size={20} style={{ color: '#1f7a3d' }} />
-            </div>
-            <div className="font-sans text-[17px] font-bold text-ink">{t('upgrade_page.realtor_title')}</div>
-          </div>
-          <p className="text-[13px] text-dim leading-[1.6] flex-1">
-            {t('upgrade_page.realtor_desc')}
-          </p>
-          <button
-            onClick={() => setRealtorModalOpen(true)}
-            className="w-full py-2.5 rounded-xl text-[13.5px] font-bold text-white border-0 cursor-pointer"
-            style={{ background: '#1f7a3d' }}
-          >
-            {t('upgrade_page.realtor_cta')}
-          </button>
-        </div>
+      <div className="rounded-xl border border-line bg-paper p-5" data-request-choice="realtor" data-selected={requested === 'realtor'}>
+        <h3 className="font-bold">{t('onboarding.types.realtor')}</h3>
+        <p className="mt-2 text-sm text-ink2">{t('onboarding.realtor_request_help')}</p>
+        <button type="button" disabled={blocked} onClick={() => setRealtorOpen(true)} className="mt-3 min-h-11 rounded-lg bg-sea px-4 font-semibold text-white disabled:opacity-50">{t('onboarding.request_realtor')}</button>
       </div>
-
-      {realtorModalOpen && (
-        <RealtorModal
-          onClose={() => setRealtorModalOpen(false)}
-          onDone={req => { setPending(req); setRealtorModalOpen(false) }}
-        />
-      )}
-    </>
-  )
+    </div>
+    {user.role !== 'buyer' ? <p className="text-sm text-ink2">{t('onboarding.current_access_kept')}</p> : null}
+    {pending ? <p className="text-sm text-ink2">{t('onboarding.one_pending')}</p> : null}
+    <div className="border-t border-line pt-4"><p className="text-sm text-ink2">{t('onboarding.seller_help')}</p><button type="button" onClick={() => setSellerOpen(true)} className="min-h-11 font-semibold text-sea underline">{t('onboarding.seller_contact')}</button></div>
+    {sellerOpen ? <OwnerLeadModal onClose={() => setSellerOpen(false)} /> : null}
+    {realtorOpen ? <RealtorModal onClose={() => setRealtorOpen(false)} onUncertain={() => { setRealtorOpen(false); setUncertain(true); setError(true) }} onDone={() => { setRealtorOpen(false); setUncertain(true); void refresh() }} /> : null}
+  </section>
 }

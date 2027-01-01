@@ -110,7 +110,7 @@ export default function Login() {
           </p>
 
           {(professionalJoin || professionalDirectory) && <p className="mb-4 rounded-xl border border-line bg-white p-4 text-sm text-ink2">{tProfessional(professionalJoin ? 'join_auth' : 'directory_auth')}</p>}
-          <div className="bg-paper border border-line rounded-2xl p-8">
+          <div role="form" aria-label={t('login.form.heading')} className="bg-paper border border-line rounded-2xl p-8">
             <div className="mb-4.5">
               <label className="text-xs font-semibold text-ink2 block mb-1.75">{t('login.form.email_label')}</label>
               <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" className={inputCls} />

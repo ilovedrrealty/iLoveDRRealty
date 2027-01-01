@@ -5,8 +5,13 @@ import { PhoneInput } from 'react-international-phone'
 import { isValidPhoneNumber } from 'libphonenumber-js'
 import 'react-international-phone/style.css'
 import toast from 'react-hot-toast'
+import { useTranslation } from 'react-i18next'
 import type { UserInfo } from '../../lib/auth'
-import { changePassword, linkGoogle, setPassword, unlinkGoogle, updateProfile, uploadAvatar } from '../../api/auth'
+import { changePassword, linkGoogle, setPassword, unlinkGoogle, uploadAvatar } from '../../api/auth'
+import { useProfileSave } from '../../hooks/useProfileSave'
+import { profileFormIntent } from '../../lib/profileUpdates'
+import { ProfileSaveFeedback } from '../../components/shared/ProfileSaveFeedback'
+import { AccountOnboarding } from '../../components/shared/AccountOnboarding'
 import { getPlatformSettings, updatePlatformSettings } from '../../api/admin'
 import { TONE } from './shared'
 
@@ -88,14 +93,17 @@ const TABS: { id: AdminTab; label: string }[] = [
 ]
 
 export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUpdate: (updates: Partial<UserInfo>) => void }) {
+  const { t } = useTranslation('common')
   const [tab, setTab] = useState<AdminTab>('profile')
 
   // Profile state
   const [displayName, setDisplayName] = useState(user.display_name)
   const [phone, setPhone] = useState(user.phone ?? '')
+  const profileBaseline = useRef({ display_name: user.display_name, phone: user.phone ?? null })
   const [avatarSrc, setAvatarSrc] = useState(user.avatar_url ?? '')
   const [avatarUploading, setAvatarUploading] = useState(false)
-  const [profileSaving, setProfileSaving] = useState(false)
+  const profileSave = useProfileSave(user, onUserUpdate)
+  const profileSaving = profileSave.busy
   const fileRef = useRef<HTMLInputElement>(null)
   const initials = (displayName || user.display_name || user.email)[0].toUpperCase()
 
@@ -170,18 +178,15 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
 
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault()
-    if (!displayName.trim()) { toast.error('Full name is required'); return }
-    if (phone && !isValidPhoneNumber(phone)) { toast.error('Enter a valid phone number'); return }
-    setProfileSaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: user.calendly_url || undefined, paypal_email: user.paypal_email || undefined })
-      onUserUpdate({ display_name: displayName.trim(), phone: phone || undefined })
-      toast.success('Profile saved')
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save profile')
-    } finally {
-      setProfileSaving(false)
-    }
+    if (!displayName.trim()) { toast.error(t('profile.toast_name_required')); return }
+    const intent = profileFormIntent(user, profileBaseline.current, { display_name: displayName, phone: phone.trim() || null })
+    if (!intent) return
+    if (intent.data.phone && !isValidPhoneNumber(intent.data.phone)) { toast.error(t('profile.toast_phone_invalid')); return }
+    profileSave.save(intent, confirmed => {
+      profileBaseline.current = { display_name: confirmed.display_name, phone: confirmed.phone ?? null }
+      setDisplayName(confirmed.display_name); setPhone(confirmed.phone ?? '')
+      toast.success(t('profile.toast_profile_ok'))
+    })
   }
 
   // Password handlers
@@ -231,6 +236,8 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
 
   return (
     <div className="flex flex-col gap-5">
+      <AccountOnboarding user={user} />
+      <ProfileSaveFeedback {...profileSave} />
 
       {unlinkOpen && (
         <UnlinkGoogleModal
@@ -262,7 +269,7 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
         <div className="max-w-2xl bg-paper border border-line rounded-2xl overflow-hidden">
           <div className="px-5.5 py-4 border-b border-line flex items-center gap-2">
             <Camera size={15} className="text-ink2" />
-            <div className="font-sans text-[16px] font-bold text-ink">Profile</div>
+            <div className="font-sans text-[16px] font-bold text-ink">{t('profile.title')}</div>
           </div>
           <div className="px-5.5 py-5">
             {/* Avatar + identity */}
@@ -321,11 +328,12 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
             </div>
 
             {/* Editable form */}
-            <form onSubmit={handleProfileSave} className="flex flex-col gap-4">
+            <form data-profile-form onSubmit={handleProfileSave} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">Full name</label>
+                  <label htmlFor="admin-display-name" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_name')}</label>
                   <input
+                    id="admin-display-name" disabled={profileSave.blocked}
                     className={inp}
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
@@ -334,9 +342,11 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">Phone</label>
+                  <label htmlFor="admin-profile-phone" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_phone')}</label>
                   <PhoneInput
                     defaultCountry="do"
+                    allowMaskOverflow disableDialCodePrefill disabled={profileSave.blocked}
+                    inputProps={{ id: 'admin-profile-phone', autoComplete: 'tel', maxLength: 50 }}
                     value={phone}
                     onChange={setPhone}
                     inputClassName="!w-full !px-3 !py-2.5 !rounded-r-lg !border-line !bg-white !text-[13.5px] !text-ink !outline-none focus:!border-[#0d9488] !h-auto"
@@ -349,23 +359,23 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">Email</label>
+                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_email')}</label>
                   <input className={inp} value={user.email} disabled />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">Role</label>
-                  <input className={inp} value="Admin" disabled />
+                  <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.label_role')}</label>
+                  <input className={inp} value={t('onboarding.roles.admin')} disabled />
                 </div>
               </div>
               <div className="flex justify-end pt-1">
                 <button
                   type="submit"
-                  disabled={profileSaving}
+                  disabled={profileSave.blocked}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-bold text-white border-0 cursor-pointer transition-opacity disabled:opacity-60"
                   style={{ background: TONE }}
                 >
                   <Save size={13} />
-                  {profileSaving ? 'Saving…' : 'Save changes'}
+                  {t(profileSaving ? 'profile.saving' : 'profile.save')}
                 </button>
               </div>
             </form>
@@ -558,4 +568,3 @@ export function AdminSettings({ user, onUserUpdate }: { user: UserInfo; onUserUp
     </div>
   )
 }
-

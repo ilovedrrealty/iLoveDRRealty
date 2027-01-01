@@ -43,7 +43,9 @@ export default function Contact() {
 
   const [tab, setTab] = useState<'buyer' | 'seller'>('buyer')
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('type') === 'sell') switchTab('seller')
+    const intent = new URLSearchParams(window.location.search).get('type')
+    if (intent === 'sell') switchTab('seller')
+    else if (intent === 'rent') { switchTab('buyer'); setForm(previous => ({ ...previous, interest: 'Renting a property' })) }
   }, [])
   const interestValues = tab === 'seller' ? SELLER_INTEREST_VALUES : BUYER_INTEREST_VALUES
   const interestOptions = tab === 'seller' ? sellerInterestOptions : buyerInterestOptions
@@ -196,7 +198,7 @@ export default function Contact() {
           </div>
 
           {/* Right — form */}
-          <div className="bg-paper border border-line rounded-2xl p-5 sm:p-9">
+          <div role="form" aria-label={t('form.heading')} className="bg-paper border border-line rounded-2xl p-5 sm:p-9">
             {sent ? (
               <div className="text-center py-10 px-5">
                 <div className="text-5xl mb-4">✅</div>
@@ -235,13 +237,15 @@ export default function Contact() {
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-ink2">{t('form.phone_label')}</label>
+                      <label htmlFor="contact-phone" className="text-xs font-semibold text-ink2">{t('form.phone_label')}</label>
                       {phoneValid && (
                         <span className="text-[10.5px] font-semibold text-brand">{t('form.phone_valid')}</span>
                       )}
                     </div>
                     <PhoneInput
                       defaultCountry="do"
+                      allowMaskOverflow disableDialCodePrefill
+                      inputProps={{ id: 'contact-phone', autoComplete: 'tel', maxLength: 50 }}
                       value={form.phone}
                       onChange={(phone, metadata) => {
                         setPhoneDialCode(metadata.country.dialCode)

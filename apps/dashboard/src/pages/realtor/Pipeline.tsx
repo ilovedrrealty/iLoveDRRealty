@@ -204,7 +204,7 @@ export function Pipeline({ user }: { user?: UserInfo }) {
         onStatusUpdated={handleStatusUpdate}
         allowedStatuses={['schedule', 'contacted', 'closed']}
         updateStatusFn={updateRealtorLeadStatus}
-        calendlyUrl={user?.calendly_url}
+        calendlyUrl={user?.calendly_url ?? undefined}
       />
     </div>
   )

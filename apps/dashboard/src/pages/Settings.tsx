@@ -8,7 +8,10 @@ import toast from 'react-hot-toast'
 import { useTranslation } from 'react-i18next'
 import type { UserInfo } from '../lib/auth'
 import type { Role } from '../App'
-import { changePassword, deactivateAccount, linkGoogle, requestAccountDeletion, setPassword, unlinkGoogle, updateProfile, uploadAvatar } from '../api/auth'
+import { changePassword, deactivateAccount, linkGoogle, requestAccountDeletion, setPassword, unlinkGoogle, uploadAvatar } from '../api/auth'
+import { useProfileSave } from '../hooks/useProfileSave'
+import { connectionIntent, profileFormIntent } from '../lib/profileUpdates'
+import { ProfileSaveFeedback } from '../components/shared/ProfileSaveFeedback'
 import { ConfirmModal } from '../components/shared/ConfirmModal'
 import { SaleCatalogLink } from '../components/shared/SaleCatalogLink'
 import { ManagementNavigation } from '../components/shared/ManagementNavigation'
@@ -88,16 +91,18 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
   // Profile state
   const [displayName, setDisplayName] = useState(user.display_name)
   const [phone, setPhone] = useState(user.phone ?? '')
+  const profileBaseline = useRef({ display_name: user.display_name, phone: user.phone ?? null })
   const [calendlyUrl, setCalendlyUrl] = useState(user.calendly_url ?? '')
   const [calendlyInput, setCalendlyInput] = useState('')
-  const [calendlySaving, setCalendlySaving] = useState(false)
+  const profileSave = useProfileSave(user, onUserUpdate)
+  const calendlySaving = profileSave.busy
   const [pickedProvider, setPickedProvider] = useState<SchedulingProvider>('calendly')
   // Once connected, the stored URL decides the provider; the picker only matters while connecting.
   const connectedProvider = calendlyUrl ? schedulingProvider(calendlyUrl) : null
   const providerLabel = SCHEDULING_LABEL[connectedProvider ?? pickedProvider]
   const [paypalEmail, setPaypalEmail] = useState(user.paypal_email ?? '')
   const [paypalEmailInput, setPaypalEmailInput] = useState('')
-  const [paypalEmailSaving, setPaypalEmailSaving] = useState(false)
+  const paypalEmailSaving = profileSave.busy
 
   async function handleCalendlyConnect() {
     const url = validateSchedulingUrl(calendlyInput, pickedProvider)
@@ -107,33 +112,19 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
         : 'Please enter a valid Calendly URL (https://calendly.com/...)')
       return
     }
-    setCalendlySaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: url, paypal_email: paypalEmail.trim() || undefined })
-      setCalendlyUrl(url)
+    profileSave.save(connectionIntent(user, 'calendly_url', url), confirmed => {
+      setCalendlyUrl(confirmed.calendly_url ?? '')
       setCalendlyInput('')
-      onUserUpdate({ calendly_url: url })
       toast.success(`${SCHEDULING_LABEL[pickedProvider]} connected`)
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to connect')
-    } finally {
-      setCalendlySaving(false)
-    }
+    })
   }
 
   async function handleCalendlyDisconnect() {
-    setCalendlySaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: undefined, paypal_email: paypalEmail.trim() || undefined })
-      setCalendlyUrl('')
+    profileSave.save(connectionIntent(user, 'calendly_url', null), confirmed => {
+      setCalendlyUrl(confirmed.calendly_url ?? '')
       setCalendlyInput('')
-      onUserUpdate({ calendly_url: undefined })
       toast.success(`${providerLabel} disconnected`)
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to disconnect')
-    } finally {
-      setCalendlySaving(false)
-    }
+    })
   }
 
   async function handlePaypalConnect() {
@@ -142,38 +133,24 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
       toast.error('Please enter a valid PayPal email address')
       return
     }
-    setPaypalEmailSaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: calendlyUrl.trim() || undefined, paypal_email: email })
-      setPaypalEmail(email)
+    profileSave.save(connectionIntent(user, 'paypal_email', email), confirmed => {
+      setPaypalEmail(confirmed.paypal_email ?? '')
       setPaypalEmailInput('')
-      onUserUpdate({ paypal_email: email })
       toast.success('PayPal email saved')
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save')
-    } finally {
-      setPaypalEmailSaving(false)
-    }
+    })
   }
 
   async function handlePaypalDisconnect() {
-    setPaypalEmailSaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: calendlyUrl.trim() || undefined, paypal_email: undefined })
-      setPaypalEmail('')
+    profileSave.save(connectionIntent(user, 'paypal_email', null), confirmed => {
+      setPaypalEmail(confirmed.paypal_email ?? '')
       setPaypalEmailInput('')
-      onUserUpdate({ paypal_email: undefined })
       toast.success('PayPal email removed')
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Failed to remove')
-    } finally {
-      setPaypalEmailSaving(false)
-    }
+    })
   }
 
   const [avatarSrc, setAvatarSrc] = useState(user.avatar_url ?? '')
   const [avatarUploading, setAvatarUploading] = useState(false)
-  const [profileSaving, setProfileSaving] = useState(false)
+  const profileSaving = profileSave.busy
   const fileRef = useRef<HTMLInputElement>(null)
   const initials = (displayName || user.display_name || user.email)[0].toUpperCase()
 
@@ -246,17 +223,14 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault()
     if (!displayName.trim()) { toast.error(t('profile.err_name')); return }
-    if (phone && !isValidPhoneNumber(phone)) { toast.error(t('profile.err_phone')); return }
-    setProfileSaving(true)
-    try {
-      await updateProfile({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: calendlyUrl.trim() || undefined, paypal_email: paypalEmail.trim() || undefined })
-      onUserUpdate({ display_name: displayName.trim(), phone: phone || undefined, calendly_url: calendlyUrl.trim() || undefined, paypal_email: paypalEmail.trim() || undefined })
+    const intent = profileFormIntent(user, profileBaseline.current, { display_name: displayName, phone: phone.trim() || null })
+    if (!intent) return
+    if (intent.data.phone && !isValidPhoneNumber(intent.data.phone)) { toast.error(t('profile.err_phone')); return }
+    profileSave.save(intent, confirmed => {
+      profileBaseline.current = { display_name: confirmed.display_name, phone: confirmed.phone ?? null }
+      setDisplayName(confirmed.display_name); setPhone(confirmed.phone ?? '')
       toast.success(t('profile.toast_saved'))
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t('profile.err_upload'))
-    } finally {
-      setProfileSaving(false)
-    }
+    })
   }
 
   // Security handlers
@@ -332,6 +306,7 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
 
   return (
     <div className="max-w-2xl flex flex-col gap-5">
+      <ProfileSaveFeedback {...profileSave} />
 
       {unlinkOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => !unlinking && setUnlinkOpen(false)}>
@@ -450,11 +425,12 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
 
           <div className="mb-4"><SaleCatalogLink accountRole={user.role} /></div>
           <ManagementNavigation accountRole={user.role} workspace={role} accountId={user.id} appearance="profile" />
-          <form onSubmit={handleProfileSave} className="flex flex-col gap-4">
+          <form data-profile-form onSubmit={handleProfileSave} className="flex flex-col gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.full_name')}</label>
+                <label htmlFor="account-display-name" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.full_name')}</label>
                 <input
+                  id="account-display-name" disabled={profileSave.blocked}
                   className={inp}
                   value={displayName}
                   onChange={e => setDisplayName(e.target.value)}
@@ -463,9 +439,11 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
                 />
               </div>
               <div>
-                <label className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.phone')}</label>
+                <label htmlFor="account-phone" className="block text-[12px] font-semibold text-dim uppercase tracking-wide mb-1.5">{t('profile.phone')}</label>
                 <PhoneInput
                   defaultCountry="do"
+                  allowMaskOverflow disableDialCodePrefill disabled={profileSave.blocked}
+                  inputProps={{ id: 'account-phone', autoComplete: 'tel', maxLength: 50 }}
                   value={phone}
                   onChange={setPhone}
                   inputClassName="!w-full !px-3 !py-2.5 !rounded-r-lg !border-line !bg-white !text-[13.5px] !text-ink !outline-none focus:!border-[#0d9488] !h-auto"
@@ -489,7 +467,7 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
             <div className="flex justify-end pt-1">
               <button
                 type="submit"
-                disabled={profileSaving}
+                disabled={profileSave.blocked}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-bold text-white border-0 cursor-pointer transition-opacity disabled:opacity-60"
                 style={{ background: tone }}
               >
@@ -776,7 +754,7 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
                   </div>
                   <button
                     type="button"
-                    disabled={calendlySaving}
+                    disabled={profileSave.blocked}
                     onClick={handleCalendlyDisconnect}
                     className="shrink-0 text-[12px] font-semibold text-red-500 hover:text-red-700 bg-transparent border-0 cursor-pointer p-0 disabled:opacity-50"
                   >
@@ -819,7 +797,7 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
                     />
                     <button
                       type="button"
-                      disabled={calendlySaving}
+                      disabled={profileSave.blocked}
                       onClick={handleCalendlyConnect}
                       className="shrink-0 px-4 py-2 rounded-lg text-[12.5px] font-bold text-white border-0 cursor-pointer disabled:opacity-50"
                       style={{ background: SCHEDULING_COLOR[pickedProvider] }}
@@ -863,7 +841,7 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
                     </div>
                     <button
                       type="button"
-                      disabled={paypalEmailSaving}
+                      disabled={profileSave.blocked}
                       onClick={handlePaypalDisconnect}
                       className="shrink-0 text-[12px] font-semibold text-red-500 hover:text-red-700 bg-transparent border-0 cursor-pointer p-0 disabled:opacity-50"
                     >
@@ -880,12 +858,12 @@ export function UserSettings({ user, role, tone, onUserUpdate, initialTab }: { u
                         value={paypalEmailInput}
                         onChange={e => setPaypalEmailInput(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && handlePaypalConnect()}
-                        placeholder="your@paypal.com"
+                        placeholder="you@example.com"
                         maxLength={255}
                       />
                       <button
                         type="button"
-                        disabled={paypalEmailSaving || !paypalEmailInput.trim()}
+                        disabled={profileSave.blocked || !paypalEmailInput.trim()}
                         onClick={handlePaypalConnect}
                         className="shrink-0 px-4 py-2 rounded-lg text-[12.5px] font-bold text-white border-0 cursor-pointer bg-[#003087] disabled:opacity-50"
                       >

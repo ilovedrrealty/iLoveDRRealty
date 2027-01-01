@@ -24,7 +24,7 @@ function DashboardPage() {
   const { view = 'home' } = useParams<{ view?: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { data: user, loading, error, updateUser } = useCurrentUser()
+  const { data: user, loading, error, updateUser } = useCurrentUser(view)
   const loginHint = dashboardLoginHint(view, searchParams)
 
   useEffect(() => {

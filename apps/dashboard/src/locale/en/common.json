@@ -353,5 +353,90 @@
     "uncertain": "The save couldn’t be confirmed. Refresh the guide to check whether it was saved.",
     "refresh_confirm": "Refreshing replaces the instructions you typed with the latest saved version.",
     "discard_refresh": "Discard changes and refresh"
+  },
+  "onboarding": {
+    "heading": "Your account and next steps",
+    "explanation": "Choose the services that fit your plans. Your selections guide these next steps; they do not change account permissions.",
+    "authorization_role": "Current account access",
+    "unknown_role": "Unavailable",
+    "legacy": "Personalized next steps are not currently available. Your current account access is unchanged.",
+    "unavailable": "We could not confirm these next steps. Refresh your account or contact the team; no extra access has been granted.",
+    "no_selection": "No signup interests were recorded. You can still use the services available to your account.",
+    "manager_scope": "A professional profile does not grant property-management or hotel access.",
+    "published": "A published directory version is available. Draft changes still follow review.",
+    "not_published": "This profile is not currently published in the directory.",
+    "access_heading": "Account access requests",
+    "access_explanation": "Owner and Realtor access require team review. Submitting property details is a separate seller contact request.",
+    "loading": "Loading your saved requests…",
+    "request_uncertain": "We could not confirm the request. Check your saved requests before trying again.",
+    "request_unavailable": "Your saved access requests could not be loaded.",
+    "check_requests": "Check saved requests",
+    "no_requests": "You have no saved access requests.",
+    "owner_request_help": "Request access to the owner workspace. The team reviews the request before permissions change.",
+    "realtor_request_help": "Send your experience and service information for Realtor access review.",
+    "request_owner": "Request owner access",
+    "request_realtor": "Apply for Realtor access",
+    "current_access_kept": "Your current permissions are unchanged. Contact the team about a different privileged workspace.",
+    "one_pending": "One access request is already awaiting review. You cannot submit another while it is pending.",
+    "seller_help": "Want to tell us about a property for sale? This contact form does not request or grant owner workspace access.",
+    "seller_contact": "Contact us about my property",
+    "roles": {
+      "buyer": "Client",
+      "owner": "Owner",
+      "realtor": "Realtor",
+      "admin": "Administrator"
+    },
+    "types": {
+      "buyer": "Buy a property",
+      "seller": "Sell a property",
+      "renter": "Rent a property",
+      "owner": "Property owner",
+      "investor": "Investor",
+      "realtor": "Realtor",
+      "professional": "Property professional",
+      "property_manager": "Property manager"
+    },
+    "statuses": {
+      "available": "Ready to use",
+      "approved": "Workspace access approved",
+      "review_required": "Access review required",
+      "pending_review": "Access request awaiting review",
+      "review_rejected": "Access request was not approved",
+      "profile_setup": "Create your professional draft",
+      "profile_draft": "Professional draft in progress",
+      "profile_pending_review": "Professional profile awaiting review",
+      "profile_rejected": "Professional profile needs changes",
+      "profile_approved": "Professional profile approved",
+      "profile_suspended": "Professional profile suspended"
+    },
+    "actions": {
+      "browse_properties": "Browse properties",
+      "submit_seller_interest": "Tell us about your property",
+      "submit_rental_interest": "Find a rental",
+      "open_investment_tools": "Open investment tools",
+      "open_owner_workspace": "Open owner workspace",
+      "open_realtor_workspace": "Open Realtor workspace",
+      "submit_access_request": "Request access review",
+      "view_access_request": "View my access requests",
+      "contact_team": "Contact the team",
+      "create_professional_profile": "Create professional profile",
+      "edit_professional_profile": "Edit professional profile",
+      "wait_for_profile_review": "View profile review status"
+    },
+    "request_status": {
+      "pending": "Request awaiting review",
+      "approved": "Request approved. Current permissions are shown on your account.",
+      "rejected": "Request not approved"
+    }
+  },
+  "profile_confirmation": {
+    "rejected": "The profile update was rejected. Your entries are kept so you can correct them.",
+    "uncertain": "We could not confirm whether the update was saved. Check the saved profile; this will not resend the update.",
+    "readback": "The update may be saved, but its confirmation could not be loaded. Check the saved profile before making another update.",
+    "mismatch": "The saved values do not match this update. Your draft is kept. Check again or reload the saved profile before editing.",
+    "account": "The confirmation belongs to a different account. No result was applied. Reload your current account.",
+    "check": "Check saved profile",
+    "reload": "Reload saved profile",
+    "preflight": "We could not load a complete saved profile. No update was sent; your entries are kept."
   }
 }

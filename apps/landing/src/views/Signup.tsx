@@ -161,7 +161,7 @@ export default function Signup() {
               <PhoneInput
                 defaultCountry="do"
                 allowMaskOverflow
-                inputProps={{ id: 'signup-phone', autoComplete: 'tel' }}
+                inputProps={{ id: 'signup-phone', autoComplete: 'tel', maxLength: 50 }}
                 value={phone}
                 onChange={v => { setPhone(v); clearField('phone') }}
                 placeholder="+1 (809) 000-0000"

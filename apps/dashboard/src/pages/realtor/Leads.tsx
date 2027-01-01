@@ -420,7 +420,7 @@ export function RealtorLeads({ go, user, onOpenTransaction }: { go?: (v: string)
         onStatusUpdated={handleStatusUpdate}
         allowedStatuses={['contacted', 'closed']}
         updateStatusFn={updateRealtorLeadStatus}
-        calendlyUrl={user?.calendly_url}
+        calendlyUrl={user?.calendly_url ?? undefined}
         onOpenValuation={setValuationLeadId}
         onOpenTransaction={onOpenTransaction && selectedLead?.assigned_realtor_id === user?.id ? onOpenTransaction : undefined}
       />
