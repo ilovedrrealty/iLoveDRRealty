@@ -14,7 +14,7 @@ function exact(value: Record<string, unknown>, keys: string[]) {
 }
 export function decodeContact(value: unknown): ShareContact {
   const row = object(value); exact(row, ['name', 'email', 'phone'])
-  if (typeof row.name !== 'string' || row.name.length > 240
+  if (typeof row.name !== 'string' || row.name.length > 480 || /[\ud800-\udfff]/u.test(row.name) || [...row.name].length > 240
     || !(row.email === null || typeof row.email === 'string' && row.email.length <= 254)
     || !(row.phone === null || typeof row.phone === 'string' && row.phone.length <= 160)) throw new Error('Contact unavailable')
   return { name: row.name, email: row.email as string | null, phone: row.phone as string | null }

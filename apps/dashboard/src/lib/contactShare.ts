@@ -7,7 +7,7 @@ export type ContactLabels = { name: string; email: string; phone: string }
 export const minimalContactSelection = (): ContactSelection => ({ name: true, email: false, phone: false })
 
 export function shareableContact(value: ShareContact): { name: string; email: string; phone: string } {
-  const name = typeof value.name === 'string' && !/[\r\n\u0000-\u001f\u007f]/.test(value.name) ? value.name.trim().slice(0, 240) : ''
+  const name = typeof value.name === 'string' && !/[\r\n\u0000-\u001f\u007f\ud800-\udfff]/u.test(value.name) ? [...value.name.trim().slice(0, 480)].slice(0, 240).join('') : ''
   const email = typeof value.email === 'string' && value.email.length <= 254
     && /^[^<>()\[\]\\,;:\s@?&#"\u0000-\u001f\u007f]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(value.email) ? value.email : ''
   let phone = ''
@@ -36,7 +36,7 @@ export function contactPreview(value: ShareContact, selected: ContactSelection, 
 
 /** Opens the user's composer. These links cannot establish that anything was sent. */
 export function contactComposeLinks(preview: string, subject: string): { email: string; whatsapp: string } | null {
-  if (!preview.trim() || preview.length > 2000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(preview)
+  if (!preview.trim() || preview.length > 2000 || /[\ud800-\udfff]/u.test(preview) || /[\ud800-\udfff]/u.test(subject) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(preview)
     || /[\r\n\u0000-\u001f\u007f]/.test(subject) || subject.length > 160) return null
   return { email: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(preview)}`,
     whatsapp: `https://wa.me/?text=${encodeURIComponent(preview)}` }
